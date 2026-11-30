@@ -2,17 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {resolvePracticeLesson} from '../src/lib/og-course-access.ts'
 import {readFile} from 'node:fs/promises'
-import {ogPracticeCourses,readPracticeProgress,writePracticeProgress,practiceProgressStorageKey,practiceProjectLesson,getPracticeResume,practicePath,practiceMatches,practiceTopics,practiceSections,visiblePracticeCourses} from '../src/lib/og-practice.ts'
+import {ogPracticeCourses,ogPracticeDemoCourses,readPracticeProgress,writePracticeProgress,practiceProgressStorageKey,practiceProjectLesson,getPracticeResume,practicePath,practiceMatches,practiceTopics,practiceSections,visiblePracticeCourses} from '../src/lib/og-practice.ts'
 
 test('OG directory describes every lesson without eagerly loading the books',async()=>{
  const books=JSON.parse(await readFile(new URL('../content/ai-practice-2026-10-25/paths.json',import.meta.url),'utf8'))
- assert.deepEqual(ogPracticeCourses.filter(c=>c.key!=='gamedev-starter').map(c=>({key:c.key,lessons:c.lessons.map(l=>l.key)})),books.courses.map(c=>({key:c.key,lessons:c.lessons.map(l=>l.key)})))
+ assert.deepEqual(ogPracticeDemoCourses.map(c=>({key:c.key,lessons:c.lessons.map(l=>l.key)})),books.courses.map(c=>({key:c.key,lessons:c.lessons.map(l=>l.key)})))
  assert.equal(JSON.stringify(ogPracticeCourses).includes('body'),false)
  assert.ok(JSON.stringify(ogPracticeCourses).length<20000)
  const offer={id:42,title:'AI GameDev Starter'}
  assert.equal(visiblePracticeCourses([],false).length,5)
  assert.equal(visiblePracticeCourses([offer],true).length,5)
  assert.equal(visiblePracticeCourses([offer],false).at(-1).key,'gamedev-starter')
+ const video=ogPracticeCourses.find(course=>course.key==='video-editing-workshop')
+ const videoOffer={id:43,title:video.title}
+ assert.equal(visiblePracticeCourses([videoOffer],true).length,5)
+ assert.deepEqual(visiblePracticeCourses([videoOffer],false).slice(5),[video])
+ assert.deepEqual(visiblePracticeCourses([offer,videoOffer],false).slice(5).map(course=>course.key),['gamedev-starter','video-editing-workshop'])
+ assert.ok(practiceMatches(video,'Видео','pyscenedetect mcp'))
 })
 
 const scopedStorage = () => {const data = new Map(); return {data, getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value)}}

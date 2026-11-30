@@ -15,7 +15,7 @@ export function PracticeArtwork({courseKey, compact = false}: {courseKey: string
  if (courseKey === 'gamedev-starter') return <div className={`og-practice-art${compact ? ' is-compact' : ''}`} aria-hidden="true">
   <img src="/courses/gamedev-starter/arena.webp" alt="" className="block h-full w-full object-cover" width={960} height={500}/>
  </div>
- return <PracticeVectorArtwork courseKey={courseKey} compact={compact}/>
+ return <PracticeVectorArtwork courseKey={courseKey === 'video-editing-workshop' ? 'media' : courseKey} compact={compact}/>
 }
 
 function PracticeVectorArtwork({courseKey, compact}: {courseKey: string; compact: boolean}) {
