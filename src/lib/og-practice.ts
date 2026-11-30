@@ -1,21 +1,24 @@
 import directory from '../../content/ai-practice-2026-10-25/course-directory.json' with {type:'json'}
 
 import gamedevCourse from './gamedev-course.json' with {type:'json'}
+import videoEditingCourse from './video-editing-course.json' with {type:'json'}
 import { resolvePracticeCourse } from './og-course-access.ts'
 import type { Course } from './types'
 
 export const ogPracticeDemoCourses = directory
-export const ogPracticeCourses = [...ogPracticeDemoCourses, gamedevCourse]
+const liveOnlyCourses = [gamedevCourse, videoEditingCourse]
+export const ogPracticeCourses = [...ogPracticeDemoCourses, ...liveOnlyCourses]
 export type PracticeCourse = typeof ogPracticeCourses[number]
 
 export function visiblePracticeCourses(courses: Course[], demo: boolean): PracticeCourse[] {
- return !demo && resolvePracticeCourse(gamedevCourse, courses) ? ogPracticeCourses : ogPracticeDemoCourses
+ if (demo) return ogPracticeDemoCourses
+ return [...ogPracticeDemoCourses, ...liveOnlyCourses.filter(outline => resolvePracticeCourse(outline, courses))]
 }
 export type PracticeProgress = {done: string[]; lastLesson: string | null}
 export const practiceTopics = ['Все', 'С нуля', 'Текст', 'Дизайн', 'Видео', 'Код', 'Автоматизация']
 const topics: Record<string, string[]> = {
  foundations: ['С нуля'], text: ['Текст', 'Дизайн'], media: ['Дизайн', 'Видео'],
- coding: ['Код'], 'gamedev-starter': ['Код'], automation: ['Автоматизация'],
+ coding: ['Код'], 'gamedev-starter': ['Код'], 'video-editing-workshop': ['Видео'], automation: ['Автоматизация'],
 }
 const lessonKeys = new Set(ogPracticeCourses.flatMap(course => course.lessons.map(lesson => lesson.key)))
 export type PracticeProgressScope = {userId: string | number | undefined; mode: 'demo' | 'live'}
@@ -71,7 +74,7 @@ export function subscribePracticeProgress(scope: PracticeProgressScope, listener
  return () => { window.removeEventListener(changeEvent, listener); window.removeEventListener('storage', onStorage) }
 }
 /** The project assignment is not necessarily the last lesson: some courses have extra applications. */
-const projectLessons: Record<string, string> = {foundations: 'foundations-compare', text: 'text-project', media: 'media-project', coding: 'block-agent-reach', automation: 'automation-project', 'gamedev-starter': 'gamedev-project'}
+const projectLessons: Record<string, string> = {foundations: 'foundations-compare', text: 'text-project', media: 'media-project', coding: 'block-agent-reach', automation: 'automation-project', 'gamedev-starter': 'gamedev-project', 'video-editing-workshop': 'video-editing-project'}
 export function practiceProjectLesson(course: PracticeCourse) {
  return course.lessons.find(lesson => lesson.key === projectLessons[course.key]) ?? null
 }
