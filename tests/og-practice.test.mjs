@@ -19,6 +19,13 @@ test('OG directory describes every lesson without eagerly loading the books',asy
  assert.deepEqual(visiblePracticeCourses([videoOffer],false).slice(5),[video])
  assert.deepEqual(visiblePracticeCourses([offer,videoOffer],false).slice(5).map(course=>course.key),['gamedev-starter','video-editing-workshop'])
  assert.ok(practiceMatches(video,'Видео','pyscenedetect mcp'))
+ assert.ok(practiceMatches(video,'С нуля','opencode ollama'))
+ for (const [index, lesson] of video.lessons.entries()) {
+  for (const title of [lesson.previousTitle, lesson.title]) {
+   const row = {id:227+index, kind:'lesson', title, course_id:videoOffer.id, published:true, free_preview:false, completed:true}
+   assert.equal(resolvePracticeLesson(videoOffer, lesson, [row])?.id, row.id)
+  }
+ }
 })
 
 const scopedStorage = () => {const data = new Map(); return {data, getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value)}}
