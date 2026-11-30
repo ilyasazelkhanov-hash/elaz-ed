@@ -18,7 +18,7 @@ export type PracticeProgress = {done: string[]; lastLesson: string | null}
 export const practiceTopics = ['Все', 'С нуля', 'Текст', 'Дизайн', 'Видео', 'Код', 'Автоматизация']
 const topics: Record<string, string[]> = {
  foundations: ['С нуля'], text: ['Текст', 'Дизайн'], media: ['Дизайн', 'Видео'],
- coding: ['Код'], 'gamedev-starter': ['Код'], 'video-editing-workshop': ['Видео'], automation: ['Автоматизация'],
+ coding: ['Код'], 'gamedev-starter': ['Код'], 'video-editing-workshop': ['С нуля', 'Видео'], automation: ['Автоматизация'],
 }
 const lessonKeys = new Set(ogPracticeCourses.flatMap(course => course.lessons.map(lesson => lesson.key)))
 export type PracticeProgressScope = {userId: string | number | undefined; mode: 'demo' | 'live'}

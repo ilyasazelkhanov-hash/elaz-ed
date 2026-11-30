@@ -1,85 +1,99 @@
 {
   "key": "video-editing-workshop",
   "title": "Монтаж видео: от референса до финального кадра",
-  "goal": "Подключи ИИ к Resolve или Premiere, собери черновик из исходников и разбери монтаж референса по склейкам, ритму и звуку.",
-  "project": "Готовый MP4, карта склеек референса и редактируемый таймлайн с черновиком, собранным ИИ.",
+  "goal": "Дай агенту свои клипы и получи готовый ролик. Начни с Claude Code, Codex, Antigravity или бесплатного OpenCode.",
+  "project": "Вертикальный MP4 с чистым голосом, субтитрами и монтажным листом, по которому агент может повторить сборку.",
   "emoji": "🎬",
   "search_terms": [
     "видеомонтаж",
     "монтаж видео",
-    "DaVinci Resolve",
-    "Premiere",
-    "Runway",
-    "Veo",
-    "Google Flow",
-    "генерация",
-    "референсы",
-    "цветокоррекция",
-    "саунд-дизайн",
-    "Fairlight",
-    "SKILL.md",
-    "MCP",
-    "Codex",
+    "с нуля",
+    "ИИ монтаж",
     "Claude Code",
-    "AI Assistant",
-    "PySceneDetect",
-    "Whisper",
+    "Codex",
+    "Antigravity",
+    "OpenCode",
+    "Ollama",
+    "бесплатные модели",
+    "DaVinci Resolve",
     "FFmpeg",
-    "OpenFX",
-    "Neat Video",
-    "Scene Edit Detection",
-    "Gemini"
+    "Whisper",
+    "PySceneDetect",
+    "MCP",
+    "SKILL.md",
+    "HyperFrames",
+    "Remotion",
+    "Ghost Editor",
+    "Clyper",
+    "Video Analyzer",
+    "Viral Radar",
+    "Creator OS",
+    "Relight",
+    "ComfyUI",
+    "Taste Skill",
+    "Impeccable",
+    "референсы"
   ],
   "lessons": [
     {
       "key": "video-editing-resolve",
-      "title": "1. ИИ-монтаж в Resolve через официальный MCP",
-      "minutes": 45
+      "title": "1. Первый ролик из двух клипов",
+      "minutes": 25,
+      "previousTitle": "1. ИИ-монтаж в Resolve через официальный MCP"
     },
     {
       "key": "video-editing-premiere",
-      "title": "2. ИИ-монтаж и навыки в Premiere",
-      "minutes": 40
+      "title": "2. Монтаж по речи и первый навык",
+      "minutes": 25,
+      "previousTitle": "2. ИИ-монтаж и навыки в Premiere"
     },
     {
       "key": "video-editing-tools",
-      "title": "3. Codex, Claude Code, FFmpeg и Whisper",
-      "minutes": 45
+      "title": "3. OpenCode, локальные модели и MCP",
+      "minutes": 30,
+      "previousTitle": "3. Codex, Claude Code, FFmpeg и Whisper"
     },
     {
       "key": "video-editing-cut",
-      "title": "4. Как проверять монтажные решения ИИ",
-      "minutes": 30
+      "title": "4. Правки агенту по таймкодам",
+      "minutes": 20,
+      "previousTitle": "4. Как проверять монтажные решения ИИ"
     },
     {
       "key": "video-editing-references",
-      "title": "5. Разбор чужого ролика по кадрам и звуку",
-      "minutes": 45
+      "title": "5. Разбор чужого монтажа и перенос приёмов",
+      "minutes": 35,
+      "previousTitle": "5. Разбор чужого ролика по кадрам и звуку"
     },
     {
       "key": "video-editing-generation",
-      "title": "6. Генерация кадров по фото, видео и движению",
-      "minutes": 40
+      "title": "6. Генерация недостающих кадров и Relight",
+      "minutes": 30,
+      "previousTitle": "6. Генерация кадров по фото, видео и движению"
     },
     {
       "key": "video-editing-sound",
-      "title": "7. ИИ для звука, расшифровки и титров",
-      "minutes": 35
+      "title": "7. Звук, субтитры, Ghost Editor и Clyper",
+      "minutes": 30,
+      "previousTitle": "7. ИИ для звука, расшифровки и титров"
     },
     {
       "key": "video-editing-match",
-      "title": "8. Цвет, сведение кадров и плагины OpenFX",
-      "minutes": 40
+      "title": "8. Графика в HyperFrames и Remotion",
+      "minutes": 35,
+      "previousTitle": "8. Цвет, сведение кадров и плагины OpenFX"
     },
     {
       "key": "video-editing-export",
-      "title": "9. Перекадрирование, экспорт и проверка файла",
-      "minutes": 30
+      "title": "9. Экспорт и проверка MP4 на телефоне",
+      "minutes": 20,
+      "previousTitle": "9. Перекадрирование, экспорт и проверка файла"
     },
     {
       "key": "video-editing-project",
-      "title": "10. От исходников до готового проекта",
-      "minutes": 45
+      "title": "10. Финальный проект и DaVinci по желанию",
+      "minutes": 30,
+      "previousTitle": "10. От исходников до готового проекта"
     }
   ]
 }
