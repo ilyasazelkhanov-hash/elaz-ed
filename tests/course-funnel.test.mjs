@@ -274,19 +274,14 @@ test('a replaced server lesson mapping cannot be overwritten by an old completio
 })
 
 
-test('course catalogue opens with the cursor scene and opt-in discovery, not a settings wall', () => {
+test('course catalogue exposes search and topics while keeping the learning scene available', () => {
  const h=setup()
  const root=h.mount(h.load('screens/home/OGPractice.tsx').OGPractice,{path:'/og-practice',go(){}})
  const tree=root.render()
- const panel=find(tree,node=>node.type==='details' && node.props.className==='course-discovery group my-3')
- assert.ok(panel)
- assert.equal(panel.props.open,undefined)
- assert.ok(find(panel,node=>node.type==='input' && node.props['aria-label']==='Найти учебную тему'))
+ assert.ok(find(tree,node=>node.type==='input' && node.props['aria-label']==='Найти учебную тему'))
+ assert.ok(find(tree,node=>node.props['aria-label']==='Темы обучения'))
  assert.ok(find(tree,node=>node.props['data-og-course']==='foundations'))
- assert.ok(find(tree,node=>node.type==='h1' && node.props.className==='sr-only'))
- assert.ok(find(panel,node=>node.type==='button' && String(node.props.children).includes('Начать бесплатно')) || JSON.stringify(panel).includes('Начать бесплатно'))
- const count=find(tree,node=>node.type==='div' && node.props.className==='sr-only')
- assert.ok(count)
- assert.equal(find(count,node=>node.type==='button'),undefined)
+ assert.ok(find(tree,node=>node.type==='h1' && String(node.props.children).includes('Курсы с практикой')))
+ assert.ok(find(tree,node=>node.type==='details' && JSON.stringify(node).includes('Начать бесплатно')))
  root.unmount()
 })

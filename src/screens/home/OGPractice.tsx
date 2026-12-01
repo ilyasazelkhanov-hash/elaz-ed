@@ -1,5 +1,5 @@
 import {learningScope} from '../../lib/learning-next'
-import {ArrowLeft, ArrowRight, BookOpen, Check, Clock3, ChevronDown, LockKeyhole, Search, X} from 'lucide-react'
+import {ArrowLeft, ArrowRight, BookOpen, Check, Clock3, LockKeyhole, Search, X} from 'lucide-react'
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {api, ApiError, errorText, isDemo} from '../../lib/api'
 import {canOpenPracticeLesson, practiceOffer, resolvePracticeCourse, resolvePracticeLesson} from '../../lib/og-course-access'
@@ -58,22 +58,25 @@ export function OGPractice({path, go}: {path: string; go: Route}) {
  if (course && lesson) return <SecurePracticeLesson key={`${scopeKey}:${course.key}/${lesson.key}`} course={course} lesson={lesson} go={go}/>
  if (course) return <PracticeProgram course={course} go={go}/>
  return <section aria-label="Курсы OG Cre8r">
-  <h1 className="sr-only">Курсы с практикой</h1>
-  <LearningScene/>
+  <div className="mb-4">
+   <h1 className="font-display text-[26px] font-semibold leading-tight">Курсы с практикой</h1>
+   <p className="mt-2 text-sm leading-relaxed text-mute">Выбери задачу и создай свой проект с ИИ.</p>
+  </div>
   {isDemo && <p role="note" className="mt-2 text-xs leading-relaxed text-mute">Демо: короткие примеры, без списания звёзд. Настоящие цены доступны в Telegram.</p>}
   {resume && <Tap onClick={() => go(practicePath(resume.course.key, resume.lesson.key))} className="mt-4 flex min-h-20 w-full items-center gap-3 rounded-2xl border border-violet/20 bg-violet/8 p-4 text-left"><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-violet">Продолжить обучение</span><b className="mt-1 block text-sm leading-snug">{resume.lesson.title}</b><span className="mt-1 block text-xs text-mute">{resume.course.title}{isDemo ? ' · место чтения на этом устройстве' : ''}</span></span><ArrowRight size={18} className="shrink-0 text-violet"/></Tap>}
-  <details className="course-discovery group my-3">
-   <summary tabIndex={0} className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm text-mute [&::-webkit-details-marker]:hidden"><span>Подобрать курс{query || filter !== 'Все' ? ' · фильтры выбраны' : ''}</span><ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"/></summary>
-   <div className="pb-2">
-  <label className="mt-2 flex min-h-12 items-center gap-3 rounded-2xl border border-line bg-card pl-4 pr-1"><Search size={17} className="shrink-0 text-mute"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Найти курс, инструмент или урок" aria-label="Найти учебную тему" className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none"/>{query && <Tap aria-label="Очистить поиск" onClick={() => setQuery('')} className="grid h-11 w-11 shrink-0 place-items-center text-mute"><X size={17}/></Tap>}</label>
-  <div className="no-bar my-4 flex gap-2 overflow-x-auto pb-1" aria-label="Темы обучения">{practiceTopics.map(item => <Tap key={item} aria-pressed={filter === item} onClick={() => setFilter(item)} className={chip(filter === item)}>{item}</Tap>)}</div>
+  <div className="my-4">
+   <label className="flex min-h-12 items-center gap-3 rounded-2xl border border-line bg-card pl-4 pr-1 focus-within:border-violet focus-within:ring-2 focus-within:ring-violet/20"><Search size={17} className="shrink-0 text-mute"/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Курс, инструмент или урок" aria-label="Найти учебную тему" className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none"/>{query && <Tap aria-label="Очистить поиск" onClick={() => setQuery('')} className="grid h-11 w-11 shrink-0 place-items-center text-mute"><X size={17}/></Tap>}</label>
+   <div className="no-bar mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Темы обучения">{practiceTopics.map(item => <Tap key={item} aria-pressed={filter === item} onClick={() => setFilter(item)} className={chip(filter === item)}>{item}</Tap>)}</div>
+   <details className="mt-2 border-b border-line">
+    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-violet">Как проходит обучение</summary>
+    <LearningScene/>
     <Tap onClick={() => go('/start')} className="flex min-h-11 items-center gap-1 text-sm font-semibold text-violet">Начать бесплатно<ArrowRight size={14}/></Tap>
-    <details className="border-t border-line">
-     <summary tabIndex={0} className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-violet">Помочь с маршрутом</summary>
-     <CoursePathway key={learningScope(user, isDemo)} scope={learningScope(user, isDemo)} mode="practice" go={go}/>
-    </details>
-   </div>
-  </details>
+   </details>
+   <details className="border-b border-line">
+    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-violet">Помочь с маршрутом</summary>
+    <CoursePathway key={learningScope(user, isDemo)} scope={learningScope(user, isDemo)} mode="practice" go={go}/>
+   </details>
+  </div>
   <div className={query || filter !== 'Все' ? "mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1" : "sr-only"}>
    <p role="status" className="min-w-0 break-words text-xs text-mute">{query || filter !== 'Все' ? `Найдено: ${courses.length}${filter !== 'Все' ? ' · ' + filter : ''}${query ? ' · «' + query + '»' : ''}` : `${courses.length} программ`}</p>
    {query || filter !== 'Все' ? <Tap onClick={() => {setFilter('Все'); setQuery('')}} className="min-h-11 text-xs font-semibold text-violet">Сбросить фильтры</Tap> : null}

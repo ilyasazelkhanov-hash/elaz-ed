@@ -85,7 +85,7 @@ export function CoursePaymentAction({course, compact = false}: {course: Course; 
   {message && <div role="status" aria-live="polite" className="rounded-2xl border border-violet/20 bg-violet/8 p-3"><p className="text-sm font-semibold">{message.title}</p><p className="mt-1 text-xs leading-relaxed text-mute">{message.description}</p>{unresolved && state?.status !== 'opening' && <p className="mt-2 text-xs leading-relaxed text-mute">Если доступ долго не появляется, открой чат с ботом и отправь /paysupport.</p>}</div>}
   {state?.error && <p role="alert" className="mt-2 text-xs leading-relaxed text-mute">{state.error}</p>}
   {state && <Tap disabled={!!busy} onClick={() => void checkAccess(scope, course.id)} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-violet/35 px-3 text-sm font-semibold text-violet disabled:opacity-60"><RefreshCw size={16} className={state.checking ? 'animate-spin' : ''}/>{state.checking ? 'Проверяем доступ…' : 'Проверить доступ'}</Tap>}
-  {!unresolved && <Tap onClick={purchase} disabled={!!busy} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet px-3 text-sm font-semibold text-on-violet disabled:opacity-60">{practiceOffer(course).action}<ArrowRight size={17}/></Tap>}
+  {!unresolved && <Tap onClick={purchase} disabled={!!busy} className={'mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-3 text-sm font-semibold disabled:opacity-60 '+(compact ? 'border border-violet/35 text-violet' : 'bg-violet text-on-violet')}>{practiceOffer(course).action}<ArrowRight size={17}/></Tap>}
  </div>
 }
 
