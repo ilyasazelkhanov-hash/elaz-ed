@@ -40,7 +40,7 @@ function CourseWindow({initialPath}:{initialPath?:string}){
  })}
  useEffect(()=>{const listener=()=>back();window.addEventListener('og:courses-back',listener);return()=>window.removeEventListener('og:courses-back',listener)})
  useEffect(()=>{scroller.current?.scrollTo({top:0});scroller.current?.focus({preventScroll:true})},[path])
- const title=area==='start'?'Бесплатный старт':area==='og-practice'?'Платные курсы':area==='lessons'||area==='assessments'||area==='read'?'Урок курса':area==='my-learning'||area==='projects'?'Моё обучение':area==='admin'?'Управление курсами':'Курсы'
+ const title=area==='start'?'Бесплатный старт':area==='og-practice'?'Курсы с практикой':area==='lessons'||area==='assessments'||area==='read'?'Урок курса':area==='my-learning'||area==='projects'?'Моё обучение':area==='admin'?'Управление курсами':'Курсы'
  return <section className="og-course-screen academy absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Курсы OG CRE8R">
   <header className="flex shrink-0 items-center gap-3 border-b border-line px-5 pb-3" style={{paddingTop:'calc(var(--top) + 12px)'}}><Tap onClick={back} aria-label="Назад" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft size={21}/></Tap><p className="flex-1 font-display text-base font-semibold">{title}</p>{area!=='og-practice'&&area!=='start'&&<Tap onClick={()=>go('/my-learning')} aria-label="Моё обучение" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><BookOpen size={20}/></Tap>}</header>
   <main ref={scroller} tabIndex={-1} key={path} className="scroll min-h-0 flex-1 px-5 py-5" style={{paddingBottom:'calc(32px + var(--bottom))'}}>

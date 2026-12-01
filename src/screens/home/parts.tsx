@@ -1,4 +1,5 @@
 import { Check, Lock, Star } from 'lucide-react'
+import {courseCoverKey, courseCoverUrl} from '../../lib/og-course-cover'
 import { plainDashes } from '../../lib/plain-dashes'
 import { GRADIENTS, iconFor, lessonsWord } from '../../lib/game'
 import type { Card, Course } from '../../lib/types'
@@ -45,17 +46,18 @@ export function StoryBubble({ card, index }: { card: Card; index: number }) {
 
 export function CourseCard({ course, single }: { course: Course; single: boolean }) {
   const push = useStore((s) => s.push)
+  const cover = courseCoverKey(course)
   const g = GRADIENTS[course.gradient] ?? GRADIENTS.ocean
   return (
     <Tap
       onClick={(e) => push({ type: 'course', id: course.id, from: insetOf(e.currentTarget) })}
       className={`sheen relative h-[176px] shrink-0 snap-center overflow-hidden rounded-[28px] p-5 text-left ${single ? 'w-full' : 'w-[82%]'}`}
-      style={{ background: g.css, color: g.ink, boxShadow: `0 14px 30px -16px ${g.glow}` }}
+      style={{ background: g.css, color: cover ? '#fff' : g.ink, boxShadow: `0 14px 30px -16px ${g.glow}` }}
     >
-      <Pattern name={course.gradient} full />
+      {cover ? <><img src={courseCoverUrl(cover)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover"/><div aria-hidden="true" className="absolute inset-0 bg-linear-to-r from-black/90 via-black/65 to-black/10"/></> : <><Pattern name={course.gradient} full />
       <div className="floaty absolute -right-2 bottom-1">
         <Emoji char={course.emoji} size={104} />
-      </div>
+      </div></>}
       <div className="relative flex h-full flex-col">
         <span className="flex w-fit items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">
           {course.access ? <Check size={12} strokeWidth={3.5} /> : <Lock size={11} strokeWidth={3} />}

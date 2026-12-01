@@ -132,3 +132,12 @@ test('reader sections preserve Markdown fences and separate practice from the ex
  assert.ok(sections.resources.includes('[Файл]'))
  assert.equal(sections.reading.includes('Сделай файл.'),false)
 })
+
+test('live outlines use published lesson keys while demo keeps its complete examples', () => {
+ const textCourse = ogPracticeDemoCourses.find(outline => outline.key === 'text')
+ const published = textCourse.lessons.slice(0, 6)
+ const course = {id: 4, title: textCourse.title, practice_key: 'text', practice_lessons: published}
+ assert.deepEqual(visiblePracticeCourses([course], false).find(item => item.key === 'text').lessons, published)
+ assert.equal(visiblePracticeCourses([course], true).find(item => item.key === 'text').lessons.length, 8)
+ assert.ok(practiceMatches(ogPracticeCourses.find(item => item.key === 'video-editing-workshop'), 'Видео', 'reanimate'))
+})
