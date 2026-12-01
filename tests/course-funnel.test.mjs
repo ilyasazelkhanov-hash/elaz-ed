@@ -5,6 +5,7 @@ import vm from 'node:vm'
 import {rolldown} from 'rolldown'
 import {fileURLToPath} from 'node:url'
 import {learningScope} from '../src/lib/learning-next.ts'
+import * as courseCover from '../src/lib/og-course-cover.ts'
 import * as learningDrafts from '../src/lib/learning-drafts.ts'
 import {discoveryEvent} from '../src/lib/discovery-events.ts'
 import {ogPracticeCourses, practiceMatches, practiceTopics, practiceProgressStorageKey, practiceProjectLesson} from '../src/lib/og-practice.ts'
@@ -50,7 +51,7 @@ function setup() {
   tg:{get canPayStars(){return behavior.canPay},inTelegram:true,haptic:{success(){},tap(){},error(){}},confirmDialog:async()=>true,async openInvoice(){calls.open++;return behavior.status}},
   track:{track:(name,props,lessonId)=>events.push(discoveryEvent(name,props,lessonId))},
   game:{iconFor:()=> '✨',GRADIENTS:{ocean:{css:'blue',ink:'white'}},lessonsWord:()=> 'уроков',plural:()=> 'друзей'},
-  'learning-drafts':learningDrafts, 'learning-next':{learningScope},
+  'og-course-cover':courseCover, 'learning-drafts':learningDrafts, 'learning-next':{learningScope},
   links:{appLink:()=>null},sfx:{sfx:{levelUp(){}}},content:{isBlogPost:()=>false},'plain-dashes':{plainDashes},
   'og-practice':{ogPracticeCourses:practiceOutlines,visiblePracticeCourses:()=>practiceOutlines,practiceMatches,practiceTopics,practiceProgressStorageKey,practiceProjectLesson,readPracticeProgress:()=>({done:[]}),subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null,practicePath:(...parts)=>'/og-practice/'+parts.join('/'),writePracticeProgress(){}},
  }

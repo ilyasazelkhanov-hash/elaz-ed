@@ -12,7 +12,13 @@ export type PracticeCourse = typeof ogPracticeCourses[number]
 
 export function visiblePracticeCourses(courses: Course[], demo: boolean): PracticeCourse[] {
  if (demo) return ogPracticeDemoCourses
- return [...ogPracticeDemoCourses, ...liveOnlyCourses.filter(outline => resolvePracticeCourse(outline, courses))]
+ const published = [...ogPracticeDemoCourses, ...liveOnlyCourses.filter(outline => resolvePracticeCourse(outline, courses))]
+ return published.map(outline => {
+  const mapped = resolvePracticeCourse(outline, courses)?.practice_lessons
+  if (!mapped) return outline
+  const keys = new Set(mapped.map(lesson => lesson.key))
+  return {...outline, lessons: outline.lessons.filter(lesson => keys.has(lesson.key))}
+ })
 }
 export type PracticeProgress = {done: string[]; lastLesson: string | null}
 export const practiceTopics = ['Все', 'С нуля', 'Текст', 'Дизайн', 'Видео', 'Код', 'Автоматизация']
@@ -97,10 +103,19 @@ export function getPracticeResume(progress: PracticeProgress, canOpen: (course: 
  return null
 }
 const searchable = (value: string) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е')
+const courseTools: Record<string, string> = {
+ foundations: 'Agent Skills, Agentic Creator OS',
+ text: 'Manim, Agent Reach, Gamma',
+ media: 'anidoodle, Clyper, Ghost Editor, WhisperX, Openverse, librosa, Video ShotCraft, HyperFrames',
+ coding: 'Impeccable, Taste Skill, Context7, three.quarks, react-postprocessing, Tweakpane',
+ automation: 'n8n, Viral Radar',
+ 'gamedev-starter': 'GUT, Playwright MCP, anidoodle, blender-skills',
+ 'video-editing-workshop': 'reanimate, motion-design-skill, Creator MCP, WhisperX, Remotion Skills, EffectCraft',
+}
 export function practiceMatches(course: Omit<PracticeCourse, 'search_terms'> & {search_terms?: string[]}, topic: string, query: string) {
  if (topic !== 'Все' && !topics[course.key]?.includes(topic)) return false
  const terms = course.search_terms ?? ogPracticeCourses.find(item => item.key === course.key)?.search_terms ?? []
- const text = searchable([course.title, course.goal, course.project, ...course.lessons.map(lesson => lesson.title), ...terms].join(' '))
+ const text = searchable([course.title, course.goal, course.project, ...course.lessons.map(lesson => lesson.title), ...terms, courseTools[course.key] ?? ''].join(' '))
  return searchable(query).trim().split(/\s+/).every(term => text.includes(term))
 }
 export type PracticeSection = 'reading' | 'practice' | 'check' | 'resources'

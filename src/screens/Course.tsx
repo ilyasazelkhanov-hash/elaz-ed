@@ -7,6 +7,7 @@ import { appLink } from '../lib/links'
 import { sfx } from '../lib/sfx'
 import { canPayStars, confirmDialog, haptic, inTelegram, openInvoice, shareLink } from '../lib/tg'
 import { track } from '../lib/track'
+import {courseCoverKey, courseCoverUrl} from '../lib/og-course-cover'
 import { Markdown } from '../Markdown'
 import { insetOf, useStore, type Inset } from '../store'
 import { Bar, celebrate, Cta, Emoji, Pattern, Tap } from '../ui'
@@ -48,6 +49,7 @@ export function CourseScreen({ id, from }: { id: number; from?: Inset }) {
   useCourseViewTelemetry(course?.id)
 
   if (!course) return null
+  const cover = courseCoverKey(course)
   const g = GRADIENTS[course.gradient] ?? GRADIENTS.ocean
   const next = lessons.find((l) => !l.completed)
   const finished = course.access && lessons.length > 0 && !next
@@ -159,17 +161,17 @@ export function CourseScreen({ id, from }: { id: number; from?: Inset }) {
       transition={{ type: 'spring', stiffness: 300, damping: 34, mass: 0.9 }}
     >
       <div className="scroll h-full" style={{ paddingBottom: `calc(${course.access ? 120 : panel}px + var(--bottom))` }}>
-        <div className="relative overflow-hidden px-5 pb-14" style={{ background: g.css, color: g.ink, paddingTop: 'calc(var(--top) + 62px)' }}>
-          <Pattern name={course.gradient} full />
+        <div className="relative overflow-hidden px-5 pb-14" style={{ background: g.css, color: cover ? '#fff' : g.ink, paddingTop: 'calc(var(--top) + 62px)' }}>
+          {cover ? <><img src={courseCoverUrl(cover)} alt="" className="absolute inset-0 h-full w-full object-cover"/><div aria-hidden="true" className="absolute inset-0 bg-linear-to-r from-black/90 via-black/65 to-black/10"/></> : <Pattern name={course.gradient} full />}
           <div className="relative flex items-end gap-4">
             <div className="min-w-0 flex-1">
               <p className="w-fit rounded-full bg-black/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Курс · {course.lessons} {lessonsWord(course.lessons)}</p>
               <h1 className="mt-3 font-display text-[27px] font-semibold leading-[1.1]">{course.title}</h1>
               {course.subtitle && <p className="mt-2 text-[15px] font-medium leading-snug opacity-85">{course.subtitle}</p>}
             </div>
-            <div className="floaty -mb-2 shrink-0">
+            {!cover && <div className="floaty -mb-2 shrink-0">
               <Emoji char={course.emoji} size={96} animated />
-            </div>
+            </div>}
           </div>
         </div>
 
