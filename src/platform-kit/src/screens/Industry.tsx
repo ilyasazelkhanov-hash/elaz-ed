@@ -1,3 +1,4 @@
+import '../../../showcase.css'
 import { useState } from 'react'
 import { usePlatform } from '../platform/store.ts'
 import { demoMode } from '../platform/client.ts'
@@ -6,6 +7,13 @@ import { EntityCard, MemberCard } from './Home.tsx'
 import { useBrand } from '../platform/brand-context.ts'
 import { industries, resolveIndustryKey } from '../platform/industries.ts'
 export { industries } from '../platform/industries.ts'
+const demoSteps = {
+  coffee: 'Выберите напиток и оформите пробный предзаказ.',
+  fashion: 'Сохраните размеры и посмотрите подборку.',
+  construction: 'Измените площадь и получите пример расчёта.',
+  company: 'Выберите маршрут и откройте материалы для команды.',
+  expert: 'Выберите цель и посмотрите учебный маршрут.',
+} as const
 export function IndustryPicker() {
   const { push } = usePlatform()
   return (
@@ -81,21 +89,20 @@ export default function Industry({ id }: { id: string }) {
     })
     if (result) {
       setRequest(crypto.randomUUID())
-      message('Заявка сохранена. Статус - в профиле.')
+      message(demoMode() ? 'Демо-заявка сохранена на этом устройстве.' : 'Заявка сохранена. Статус - в профиле.')
     }
   }
   return (
     <>
       <PageHeader title={title} subtitle={sub} />
       <div className="az-page-body az-expansion">
-        <section className="az-industry-intro">
+        {demoMode() ? <section className={`az-showcase-hero az-showcase-hero--${key}`} aria-label={`Демо: ${title}`}>
+          <div className={`business-showcase-image business-showcase-image--${key}`} aria-hidden="true" />
+          <div className="az-showcase-hero-copy"><span>ДЕМО / {title.toUpperCase()}</span><h2>{sub}</h2><p>{demoSteps[key]} Действия сохраняются только в демо.</p></div>
+        </section> : <section className="az-industry-intro">
           <Art kind={cover} />
-          <div>
-            <span className="az-eyebrow">{demoMode() ? 'ДЕМОНСТРАЦИОННЫЙ СЦЕНАРИЙ' : 'ВАШЕ ПРОСТРАНСТВО'}</span>
-            <h2>{title}</h2>
-            <p>{sub}</p>
-          </div>
-        </section>
+          <div><span className="az-eyebrow">ВАШЕ ПРОСТРАНСТВО</span><h2>{title}</h2><p>{sub}</p></div>
+        </section>}
         {key === 'coffee' && (
           <>
             {has('loyalty') && <MemberCard brand={brand} />}
@@ -334,7 +341,7 @@ export default function Industry({ id }: { id: string }) {
               <EntityCard key={e.id} entity={e} />
             ))}
             <p>
-              Откройте урок, выполните задание и отправьте работу наставнику. Решение о проверке сохраняется сервером.
+              {demoMode() ? 'Откройте урок и посмотрите, как устроена практика. Проверка здесь работает на демонстрационных данных.' : 'Откройте урок, выполните задание и отправьте работу наставнику. Решение о проверке сохраняется сервером.'}
             </p>
             {events.map((e) => (
               <EntityCard key={e.id} entity={e} />
