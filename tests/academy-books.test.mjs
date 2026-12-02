@@ -48,5 +48,7 @@ test('the Academy book index links to public programs and distinguishes the intr
  assert.match(index,/\[Открыть публичные программы курсов\]\(https:\/\/elaz-ed\.vercel\.app\/courses\)/)
  assert.match(index,/\[Демо первого модуля\]\(https:\/\/elaz-ed\.vercel\.app\/\?demo#\/academy\)/)
  assert.doesNotMatch(index,/learning\/academy\/videos|Файлы MP4/)
- assert.equal(index,await readFile(new URL('../docs/ai-academy/README.md',import.meta.url),'utf8'))
+ // Windows checkouts can convert the tracked Markdown to CRLF.
+ const checkedIn=await readFile(new URL('../docs/ai-academy/README.md',import.meta.url),'utf8')
+ assert.equal(index,checkedIn.replaceAll('\r\n','\n'))
 })
