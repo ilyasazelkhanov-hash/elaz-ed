@@ -62,5 +62,15 @@
     }
   ],
   "provenance_limits": "External license/package facts are from the supplied read-only source review. Default-branch links are mutable; pin exact commits and inspect applicable notices before any future vendoring. No exhaustive dependency, runtime security or license audit is claimed.",
-  "non_goals": ["Installing a design daemon", "Replacing the OG brand with a catalog preset", "Creating a duplicate token sheet", "Changing rewards, access or payments", "Granting publication or account permissions"]
+  "non_goals": ["Installing a design daemon", "Replacing the OG brand with a catalog preset", "Creating a duplicate token sheet", "Changing rewards, access or payments", "Granting publication or account permissions"],
+  "amendments": [
+    {
+      "recorded_on": "2026-12-02",
+      "base_commit": "89270b5",
+      "summary": "Audit decisions: filled selected chip, gradient variables as background, clamp for a display headline at 320px, compact advent garland, main landmark on tabs.",
+      "section": "DESIGN.md, Решения аудита 2 декабря 2026",
+      "fixtures": ["L01", "C01", "K01", "B01", "A03"],
+      "report": "docs/audits/2026-12-02-platform/README.md"
+    }
+  ]
 }
