@@ -34,7 +34,7 @@ function setup() {
  const course={id:40,title:'Основы ИИ',practice_key:'foundations',price_stars:250,invite_unlock:0,lessons:1,done:0,gradient:'ocean',access:false,request:null}
  const card={id:90,kind:'lesson',course_id:40,title:'Первый урок',category:'',position:1,published:true,free_preview:true,completed:false,minutes:5,quiz:[],body:'Server lesson',gradient:'ocean'}
  course.practice_lessons=[{...card,key:'one'}]
- const state={phase:'ok',courses:[course],feed:[card],me:{id:7,invited:0,xp:0},pop(){},push(){},toast(value){toasts.push(value)},guard(error){guarded.push(error)},async boot(){calls.boot++;return 'ok'},setMe(me){calls.setMe++;state.me=me},patchCard(_id,patch){calls.patch++;Object.assign(card,patch);Object.assign(course.practice_lessons[0],patch)},setReward(){calls.reward++}}
+ const state={phase:'ok',courses:[course],feed:[card],me:{id:7,invited:0,xp:0},pop(){},push(){},toast(value){toasts.push(value)},guard(error){guarded.push(error)},async boot(){calls.boot++;return 'ok'},setMe(me){calls.setMe++;state.me=me},patchCard(_id,patch){calls.patch++;Object.assign(card,patch);Object.assign(course.practice_lessons[0],patch)},markLessonCompleted(_id){calls.patch++;card.completed=true;course.practice_lessons[0].completed=true},setReward(){calls.reward++}}
  const useStore=selector=>selector(state);useStore.getState=()=>state;useStore.subscribe=()=>()=>{}
  const window=new EventTarget(),document=new EventTarget(),storage=new Map()
  window.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}
