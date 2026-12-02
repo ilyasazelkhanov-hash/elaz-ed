@@ -96,6 +96,7 @@ export interface Course {
   practice_key?: string
   /** Public outline only. Lesson bodies still require the authenticated lesson API. */
   practice_lessons?: PracticeLessonOutline[]
+  birthday_offer?: {server_now: string; next_at: string; temporary: boolean; discount_percent?: 71; regular_stars?: number}
   title: string
   subtitle: string
   description: string
@@ -532,7 +533,7 @@ export interface Api {
   shareMessage(kind: ServerShareKind, lessonId?: number): Promise<string | null>
   courseRequest(id: number): Promise<void>
   /** Ссылка на счёт в звёздах; null — демо-режим, оплата условная. */
-  courseInvoice(id: number): Promise<string | null>
+  courseInvoice(id: number, expectedStars?: number): Promise<string | null>
   adminAnalytics(): Promise<Analytics>
   adminCourses(): Promise<{ courses: AdminCourse[]; requests: AccessRequest[] }>
   adminCourseSave(course: CourseDraft): Promise<AdminCourse>

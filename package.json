@@ -39,6 +39,7 @@
     "test:roadmap": "node --experimental-strip-types --test tests/discovery-events.test.mjs tests/track-queue.test.mjs tests/editorial.test.mjs tests/discovery-server.test.mjs tests/discovery-database.test.mjs tests/discovery-analytics.test.mjs tests/course-funnel.test.mjs tests/release-operations.test.mjs",
     "release:manifest": "node scripts/release-manifest.mjs",
     "release:smoke": "node --use-env-proxy scripts/release-smoke.mjs",
+    "test:og-birthday": "node --test tests/og-birthday.test.mjs",
     "test:all": "node scripts/test-all.mjs",
     "news:publish": "node --experimental-strip-types scripts/publish-news.mjs",
     "test:learning-resilience": "node --experimental-strip-types --test tests/platform-learning-resilience.test.mjs tests/platform-modal-focus.test.mjs tests/unit/learning-drafts.test.mjs",

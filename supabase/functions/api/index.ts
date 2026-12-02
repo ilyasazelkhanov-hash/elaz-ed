@@ -368,18 +368,26 @@ async function canRead(row: Row, les: Row): Promise<boolean> {
   if (await hasAccess(row.id, les.course_id)) return true
   const { data, error } = await db.from('lesson_access').select('lesson_id').eq('user_id', row.id).eq('lesson_id', les.id).maybeSingle()
   if (error) throw new HttpError(500, 'db')
-  return !!data
+  if (data) return true
+  const birthday = await db.rpc('og_birthday_open', { p_course: les.course_id })
+  if (birthday.error) throw new HttpError(500, 'db')
+  return birthday.data === true
 }
 
 async function buildCourses(row: Row, feed: Row[]) {
-  const [courses, access, requests, settings] = await Promise.all([
+  const [courses, access, requests, settings, birthday] = await Promise.all([
     db.from('courses').select('*').eq('published', true).order('position').order('id'),
     db.from('course_access').select('course_id').eq('user_id', row.id),
     db.from('access_requests').select('course_id,status').eq('user_id', row.id),
     getSettings(),
+    db.rpc('og_birthday_offers', { p_user: row.id }),
   ])
   // Сбой чтения не должен показать купленный курс закрытым или каталог пустым.
-  if (courses.error || access.error || requests.error) throw new HttpError(500, 'db')
+  if (courses.error || access.error || requests.error || birthday.error) throw new HttpError(500, 'db')
+  const birthdayOffers = new Map<number, Row>()
+  if (Array.isArray(birthday.data)) {
+    for (const offer of birthday.data as Row[]) birthdayOffers.set(offer.course_id, offer)
+  }
   // The import receipt is the identity source; titles, positions and numeric ID ranges are not.
   const receipt = settings['content_revision:ai-practice-paths-2026-11-01-v5']
     ?? settings['content_revision:ai-practice-paths-2026-10-26-v4']
@@ -404,19 +412,27 @@ async function buildCourses(row: Row, feed: Row[]) {
       const lesson = lessons.find(l => l.id === id && l.kind === 'lesson' && l.published)
       return lesson ? [{key, id: lesson.id, title: lesson.title, minutes: lesson.minutes, free_preview: !!lesson.free_preview, completed: !!lesson.completed, position: lesson.position}] : []
     }).sort((a, b) => a.position - b.position || a.id - b.id).map(({position: _position, ...lesson}) => lesson) : []
+    const offer = birthdayOffers.get(c.id)
+    const permanent = row.is_admin || has.has(c.id) || (c.price_stars === 0 && lessons.length > 0 && lessons.every((l) => l.free_preview))
+    const temp = offer?.free_now === true && !permanent
+    const discounted = !permanent && offer?.discount_percent === 71 && Number.isSafeInteger(offer.stars) && offer.stars > 0 && offer.stars < c.price_stars
     out.push({
       id: c.id,
+      ...(!permanent && offer?.next_at && offer.server_now ? { birthday_offer: {
+        server_now: offer.server_now, next_at: offer.next_at, temporary: temp,
+        ...(discounted ? { discount_percent: 71, regular_stars: c.price_stars } : {}),
+      } } : {}),
       ...(practiceKey ? {practice_key: practiceKey, practice_lessons: outline} : {}),
       title: c.title,
       subtitle: c.subtitle,
       description: c.description,
       emoji: c.emoji,
       gradient: c.gradient,
-      price_stars: c.price_stars,
+      price_stars: discounted ? offer.stars : c.price_stars,
       invite_unlock: c.invite_unlock,
       lessons: lessons.length,
       done: lessons.filter((l) => l.completed).length,
-      access: row.is_admin || has.has(c.id) || (c.price_stars === 0 && lessons.length > 0 && lessons.every((l) => l.free_preview)),
+      access: permanent || temp,
       request: asked.get(c.id) ?? null,
     })
   }
@@ -901,7 +917,12 @@ async function courseInvoice(body: Row) {
   if (courseError) throw new HttpError(500, 'db')
   if (!c?.published || c.price_stars <= 0) throw new HttpError(400, 'not_for_sale')
   if (row.is_admin || (await hasAccess(row.id, id))) throw new HttpError(400, 'already_open')
-  const { data: intent, error } = await db.rpc('course_purchase_intent', { p_user: row.id, p_course: id })
+  const quoted = body.expectedStars
+  if (quoted !== undefined && (!Number.isSafeInteger(quoted) || quoted <= 0)) throw new HttpError(400, 'course_quote_changed')
+  const { data: intent, error } = quoted === undefined
+    ? await db.rpc('course_purchase_intent', { p_user: row.id, p_course: id })
+    : await db.rpc('course_purchase_intent_quoted', { p_user: row.id, p_course: id, p_expected: quoted })
+  if (error?.message === 'already_open' || error?.message === 'course_quote_changed' || error?.message === 'not_for_sale') throw new HttpError(409, error.message)
   if (error || !intent) throw new HttpError(500, 'db')
   if (intent.link) return { link: intent.link }
   const r = await tg('createInvoiceLink', {
@@ -1566,7 +1587,7 @@ async function health() {
   const schemaReady=!!s['release_schema:og-roadmap-v1']
   return json({ ok: !error, token: !!BOT_TOKEN, db: !error, channel: s.channel?.title ?? null, app_url: s.app_url ?? null,
     release:{api:'og-roadmap-v1',content_revision:s['content_revision:ai-practice-paths-2026-11-01-v5']?'ai-practice-paths-2026-11-01-v5':null,receipt_present:!!s['content_revision:ai-practice-paths-2026-11-01-v5'],schema_ready:schemaReady,
-      capabilities:['blog_newest','practice_outline','discovery_events',...(schemaReady?['editorial_metadata','discovery_analytics']:[])]} })
+      capabilities:['blog_newest','practice_outline','discovery_events',...(schemaReady?['editorial_metadata','discovery_analytics']:[]),...(s['schema:og-birthday-campaign-v1']===true?['course_birthday_offer_v1']:[])]} })
 }
 
 // ---------- Адвент-календарь ----------

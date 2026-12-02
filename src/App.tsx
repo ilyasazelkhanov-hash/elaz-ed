@@ -108,6 +108,47 @@ function Shell() {
   const share = useStore((s) => s.share)
   const pop = useStore((s) => s.pop)
   const feed = useStore((s) => s.feed)
+  const courses = useStore((s) => s.courses)
+  const promotionClocks = useRef(new Map<number, {key: string; due: number; wall: number}>())
+  useEffect(() => {
+    const clocks = new Map<number, {key: string; due: number; wall: number}>()
+    for (const course of courses) {
+      const offer = course.birthday_offer
+      if (!offer) continue
+      const delta = Date.parse(offer.next_at) - Date.parse(offer.server_now)
+      if (!(delta > 0)) continue
+      const key = offer.server_now + '|' + offer.next_at
+      const prior = promotionClocks.current.get(course.id)
+      clocks.set(course.id, prior?.key === key ? prior : {key, due: performance.now() + delta, wall: Date.now() + delta})
+    }
+    promotionClocks.current = clocks
+    if (!clocks.size) return
+    let timer: number
+    const remaining = (clock: {due: number; wall: number}) => Math.min(clock.due - performance.now(), clock.wall - Date.now())
+    const schedule = () => {
+      const delay = Math.min(...Array.from(clocks.values(), remaining))
+      timer = window.setTimeout(() => {
+        if (Array.from(clocks.values(), remaining).every(value => value > 0)) { schedule(); return }
+        // Never retain a temporary entitlement or stale discounted quote while a refresh is pending.
+        useStore.setState(state => ({courses: state.courses.map(course => {
+          const clock = clocks.get(course.id), offer = course.birthday_offer
+          if (!clock || !offer || clock.key !== offer.server_now + '|' + offer.next_at || remaining(clock) > 0) return course
+          return {...course, birthday_offer: undefined, access: offer.temporary ? false : course.access, price_stars: offer.regular_stars ?? course.price_stars}
+        })}))
+        void useStore.getState().boot()
+      }, Math.min(2_147_483_647, Math.max(1, Math.ceil(delay))))
+    }
+    const resume = () => {
+      if (document.visibilityState !== 'visible') return
+      window.clearTimeout(timer)
+      schedule()
+      // A paused WebView may not advance its monotonic clock while suspended.
+      void useStore.getState().boot()
+    }
+    schedule()
+    document.addEventListener('visibilitychange', resume)
+    return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', resume) }
+  }, [courses])
 
   useEffect(() => bindBack(stack.length > 0 ? () => {
     if (stack[stack.length - 1]?.type === 'learning') window.dispatchEvent(new Event('og:courses-back'))

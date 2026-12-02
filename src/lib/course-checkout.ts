@@ -9,7 +9,7 @@ export type CourseAccessDeps = {
   demo: boolean
   canPay: boolean
   confirm: (text: string) => Promise<boolean>
-  invoice: (courseId: number) => Promise<string | null | undefined>
+  invoice: (courseId: number, expectedStars: number) => Promise<string | null | undefined>
   openInvoice: (link: string) => Promise<InvoiceStatus>
   request: (courseId: number) => Promise<unknown>
   refresh: () => Promise<unknown>
@@ -114,7 +114,7 @@ async function buy(course: AccessCourse, deps: CourseAccessDeps): Promise<Course
     deps.track('checkout_start', { course_id: id, source: 'course' })
     started = true
     if (!deps.demo) deps.onPaymentStatus?.('opening')
-    const link = await deps.invoice(id)
+    const link = await deps.invoice(id, course.price_stars)
     if (!link) {
       if (!deps.demo) throw new Error('Не удалось открыть счёт. Попробуй ещё раз.')
       await deps.refresh()

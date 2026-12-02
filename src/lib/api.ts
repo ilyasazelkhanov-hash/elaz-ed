@@ -90,7 +90,7 @@ const httpApi: Api = {
   courseRequest: async (id) => {
     await call('course_request', { id })
   },
-  courseInvoice: async (id) => (await call<{ link: string }>('course_invoice', { id })).link,
+  courseInvoice: async (id, expectedStars) => (await call<{ link: string }>('course_invoice', { id, expectedStars })).link,
   adminAnalytics: () => call('admin_analytics'),
   adminCourses: () => call('admin_courses'),
   adminCourseSave: (course) => call('admin_course_save', { course }),
@@ -249,6 +249,8 @@ export function errorText(e: unknown) {
       return 'Дата старта - в формате ГГГГ-ММ-ДД'
     case 'paid_only':
       return 'Этот курс открывается за звёзды'
+    case 'course_quote_changed':
+      return 'Цена изменилась. Обнови каталог перед оплатой.'
     case 'already_open':
       return 'Курс уже открыт. Обнови приложение'
     case 'refund_pending':

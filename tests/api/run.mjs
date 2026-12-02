@@ -122,6 +122,36 @@ const test = (name, fn) => tests.push({ name, fn })
 
 // ---------- Вход и роутер ----------
 
+test('birthday sale opens only scoped lessons, retains progress and honors exact viewer quote', async () => {
+  await everyoneBoots()
+  const times = { server_now: '2031-01-06T00:00:00Z', next_at: '2031-01-08T13:00:00Z' }
+  state.tables.test_birthday_offers = [{user_id:BUYER,course_id:1,stars:500,free_now:true,...times}]
+  const active = await call('boot', {}, BUYER)
+  const offer = active.body.courses.find(c=>c.id===1)
+  assert.equal(offer.access,true)
+  assert.deepEqual(offer.birthday_offer,{temporary:true,...times})
+  assert.equal((await call('lesson',{id:10},BUYER)).status,200)
+  assert.equal((await call('complete',{id:10,answers:[]},BUYER)).status,200)
+  assert.deepEqual(await call('course_invoice',{id:1,expectedStars:500},BUYER),{status:409,body:{error:'already_open'}})
+  assert.equal(sent('createInvoiceLink').length,0)
+  assert.equal(access(BUYER,1).length,0)
+
+  state.tables.test_birthday_offers=[{user_id:BUYER,course_id:1,stars:145,discount_percent:71,free_now:false,...times}]
+  const ended=await call('boot',{},BUYER)
+  const after=ended.body.courses.find(c=>c.id===1)
+  assert.equal(after.access,false)
+  assert.equal(after.done,1)
+  assert.equal(after.price_stars,145)
+  assert.equal(after.birthday_offer.regular_stars,500)
+  assert.equal((await call('lesson',{id:10},BUYER)).status,403)
+  assert.equal((await call('lesson',{id:11},BUYER)).status,200)
+  assert.deepEqual(await call('course_invoice',{id:1,expectedStars:500},BUYER),{status:409,body:{error:'course_quote_changed'}})
+  assert.equal(sent('createInvoiceLink').length,0)
+  assert.equal((await call('course_invoice',{id:1,expectedStars:145},BUYER)).status,200)
+  assert.equal(sent('createInvoiceLink')[0].payload.prices[0].amount,145)
+  assert.equal((await call('boot',{},OTHER)).body.courses.find(c=>c.id===1).price_stars,500)
+})
+
 test('без подписи Telegram запрос не проходит', async () => {
   assert.deepEqual(await call('boot'), { status: 401, body: { error: 'no_auth' } })
 })
