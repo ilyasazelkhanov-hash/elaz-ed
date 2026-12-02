@@ -8,7 +8,7 @@ import {learningScope} from '../src/lib/learning-next.ts'
 import * as courseCover from '../src/lib/og-course-cover.ts'
 import * as learningDrafts from '../src/lib/learning-drafts.ts'
 import {discoveryEvent} from '../src/lib/discovery-events.ts'
-import {ogPracticeCourses, practiceMatches, practiceTopics, practiceProgressStorageKey, practiceProjectLesson} from '../src/lib/og-practice.ts'
+import {ogPracticeCourses, practiceMatches, findPracticeMatchingLesson, practiceTopics, practiceProgressStorageKey, practiceProjectLesson} from '../src/lib/og-practice.ts'
 
 const compiledScreens={}
 for(const file of ['screens/Course.tsx','screens/home/OGPractice.tsx','screens/home/CoursePayment.tsx','screens/Lesson.tsx','lib/og-course-access.ts','lib/course-checkout.ts','lib/course-payment-state.ts']){
@@ -53,7 +53,7 @@ function setup() {
   game:{iconFor:()=> '✨',GRADIENTS:{ocean:{css:'blue',ink:'white'}},lessonsWord:()=> 'уроков',plural:()=> 'друзей'},
   'og-course-cover':courseCover, 'learning-drafts':learningDrafts, 'learning-next':{learningScope},
   links:{appLink:()=>null},sfx:{sfx:{levelUp(){}}},content:{isBlogPost:()=>false},'plain-dashes':{plainDashes},
-  'og-practice':{ogPracticeCourses:practiceOutlines,visiblePracticeCourses:()=>practiceOutlines,practiceMatches,practiceTopics,practiceProgressStorageKey,practiceProjectLesson,readPracticeProgress:()=>({done:[]}),subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null,practicePath:(...parts)=>'/og-practice/'+parts.join('/'),writePracticeProgress(){}},
+  'og-practice':{ogPracticeCourses:practiceOutlines,visiblePracticeCourses:()=>practiceOutlines,practiceMatches,findPracticeMatchingLesson,practiceTopics,practiceProgressStorageKey,practiceProjectLesson,readPracticeProgress:()=>({done:[]}),subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null,practicePath:(...parts)=>'/og-practice/'+parts.join('/'),writePracticeProgress(){}},
  }
  const cache={}
  function load(file) {
@@ -276,12 +276,25 @@ test('a replaced server lesson mapping cannot be overwritten by an old completio
 
 test('course catalogue exposes search and topics while keeping the learning scene available', () => {
  const h=setup()
- const root=h.mount(h.load('screens/home/OGPractice.tsx').OGPractice,{path:'/og-practice',go(){}})
+ const routes=[]
+ const root=h.mount(h.load('screens/home/OGPractice.tsx').OGPractice,{path:'/og-practice',go:path=>routes.push(path)})
  const tree=root.render()
  assert.ok(find(tree,node=>node.type==='input' && node.props['aria-label']==='Найти учебную тему'))
  assert.ok(find(tree,node=>node.props['aria-label']==='Темы обучения'))
  assert.ok(find(tree,node=>node.props['data-og-course']==='foundations'))
  assert.ok(find(tree,node=>node.type==='h1' && String(node.props.children).includes('Курсы с практикой')))
- assert.ok(find(tree,node=>node.type==='details' && JSON.stringify(node).includes('Начать бесплатно')))
+ const freeStart=find(tree,node=>node.type==='Tap' && JSON.stringify(node).includes('Начать бесплатно'))
+ assert.ok(freeStart)
+ assert.ok(!find(tree,node=>node.type==='details' && JSON.stringify(node).includes('Начать бесплатно')))
+ assert.ok(find(tree,node=>node.type==='details' && JSON.stringify(node).includes('Как проходит обучение')))
+ freeStart.props.onClick()
+ const article=find(tree,node=>node.props['data-og-course']==='foundations')
+ const taps=[article.props.children].flat(Infinity).filter(node=>node?.type==='Tap')
+ assert.equal(taps.length,1)
+ assert.equal(taps[0].props['aria-label'],'Смотреть программу: Основы ИИ')
+ assert.ok(JSON.stringify(taps[0]).includes('Смотреть программу'))
+ taps[0].props.onClick()
+ assert.deepEqual(routes,['/start','/og-practice/foundations'])
+ assert.ok(find(article,node=>node.props.course?.id===40 && node.props.compact===true))
  root.unmount()
 })

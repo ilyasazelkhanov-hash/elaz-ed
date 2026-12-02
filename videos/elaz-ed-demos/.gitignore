@@ -7,3 +7,6 @@ dist
 out
 .npm-cache
 .node_modules-incomplete.local
+
+# Remotion bundle from npm run build.
+/build/

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { createActionQueue } from '../src/platform-kit/src/platform/action-queue.ts'
 import { homeworkDraftKey, readHomeworkDraft, writeHomeworkDraft, clearSubmittedHomework } from '../src/platform-kit/src/platform/learning-draft.ts'
 import { usePlatform } from '../src/platform-kit/src/platform/store.ts'
@@ -109,3 +110,142 @@ test('quiz external-store snapshots stay stable until an update and prior snapsh
  assert.deepEqual(pending.feedback,[])
  assert.equal(draft.get().done,true)
 })
+
+// Compile the actual detail screens and run their callbacks against a synthetic store.
+// In particular the old screen remains mounted while the exit animation runs.
+const detailPaths = ['src/platform-kit/src/screens/Detail.tsx']
+const masterDetail = 'Azelkhanov-master/src/screens/Detail.tsx'
+// OG's isolated test-all checkout deliberately excludes the independent master project.
+if (existsSync(new URL('../'+masterDetail, import.meta.url))) detailPaths.push(masterDetail)
+for (const path of detailPaths) {
+ test(path + ' matches lesson action and keeps delayed rewards, certificates and bookings on their routes', async () => {
+  const {fileURLToPath}=await import('node:url')
+  const {default:vm}=await import('node:vm')
+  const {rolldown}=await import('rolldown')
+  const bundle=await rolldown({input:fileURLToPath(new URL('../'+path,import.meta.url)),external:(_id,parent)=>!!parent,transform:{jsx:{runtime:'automatic'}}})
+  let code
+  try {code=(await bundle.generate({format:'cjs',exports:'named'})).output[0].code} finally {await bundle.close()}
+
+  let pos=0, hooks=[], effects=[]
+  const jsx=(type,props)=>({type,props})
+  const react={
+   useState(initial){
+    const i=pos++
+    if(!(i in hooks))hooks[i]=typeof initial==='function'?initial():initial
+    return [hooks[i],value=>{hooks[i]=value}]
+   },
+   useRef(initial){const i=pos++;return hooks[i]??={current:initial}},
+   useEffect(fn,deps){
+    const i=pos++,old=hooks[i]
+    if(!old||deps.some((dep,index)=>!Object.is(dep,old.deps[index]))) {
+     hooks[i]={deps,cleanup:old?.cleanup}
+     effects.push(()=>{hooks[i].cleanup?.();hooks[i].cleanup=fn()})
+    }
+   },
+  }
+  const course={id:'course',kind:'course',title:'Course',data:{},price:0}
+  const lesson={id:'lesson',kind:'lesson',title:'Lesson',data:{courseId:course.id,order:1,xp:15},price:0}
+  const reward={id:'gift',kind:'reward',title:'Gift',data:{},price:5}
+  const event={id:'event',kind:'event',title:'Event',data:{},price:0}
+  const snapshot={config:{id:'app'},me:{id:'learner',name:'Learner',points:10},entities:[course,lesson,reward,event],progress:[],favorites:[],reactions:[],bookings:[],homework:[]}
+  const makeStack=id=>[{type:'home'},{type:'entity',id}]
+  const calls=[], celebration=[], navigated=[]
+  let pending
+  const state={
+   snapshot,stack:makeStack(lesson.id),
+   act(action,payload){calls.push([action,Object.assign({},payload)]);return pending??Promise.resolve({ok:true})},
+   push(view){navigated.push(Object.assign({},view));state.stack=[...state.stack,view]},
+   celebrate(value){celebration.push(value)},
+   message(){},
+  }
+  const usePlatform=()=>state
+  usePlatform.getState=()=>state
+  const modules={
+   'react':react,'react/jsx-runtime':{jsx,jsxs:jsx},'store.ts':{usePlatform},
+   'brand-context.ts':{useBrand:()=>({name:'Synthetic'})},
+   'ui.tsx':{Button:'button'},
+   'client.ts':{demoMode:()=>true},
+   'learning-draft.ts':{homeworkDraftKey:()=>''},
+   'use-homework-draft.ts':{useHomeworkDraft:()=>({body:'',file:''})},
+   'entity-tag.ts':{entityTag:()=>''}, 'meeting-time.ts':{formatMeetingDateTime:()=>''},
+  }
+  const inert=new Proxy({}, {get:(_target,key)=>String(key)})
+  const module={exports:{}}
+  vm.runInNewContext(code,{module,exports:module.exports,crypto,location:{origin:'https://example.invalid'},
+   require:id=>modules[id]??modules[id.split('/').at(-1)]??inert})
+  function render(id) {
+   pos=0
+   const tree=module.exports.default({id})
+   effects.splice(0).forEach(run=>run())
+   return tree
+  }
+  const children=node=>[node?.props?.children].flat(Infinity)
+  const text=node=>node==null||typeof node==='boolean'?'':typeof node==='object'?children(node).map(text).join(''):String(node)
+  function find(node,predicate) {
+   if(!node||typeof node!=='object')return
+   if(predicate(node))return node
+   for(const child of children(node)){const value=find(child,predicate);if(value)return value}
+  }
+  function button(tree,name) {
+   const result=find(tree,n=>n.type==='button'&&text(n).includes(name))
+   assert.ok(result, name)
+   return result
+  }
+  const plain=render(lesson.id)
+  assert.doesNotMatch(text(plain),/Проверить себя/)
+  await button(plain,'Завершить урок · +15 XP').props.onClick()
+  assert.deepEqual(calls,[['content.complete',{entityId:lesson.id}]])
+  lesson.data.hasQuiz=true
+  button(render(lesson.id),'Проверить себя · +15 XP').props.onClick()
+  assert.deepEqual(navigated,[{type:'quiz',id:lesson.id}])
+  assert.equal(calls.length,1)
+
+  snapshot.progress=[{entityId:lesson.id,userId:snapshot.me.id}]
+  state.stack=makeStack(course.id)
+  celebration.length=0
+  render(course.id) // flush route-reset effects
+  const issue=button(render(course.id),'Получить сертификат').props.onClick
+  let resolve
+  pending=new Promise(yes=>{resolve=yes})
+  const afterLeave=issue()
+  state.push({type:'profile'})
+  resolve({code:'LATE-CERTIFICATE'})
+  await afterLeave
+  assert.deepEqual(calls[1],['certificate.issue',{courseId:course.id}])
+  assert.deepEqual(celebration,[])
+  assert.doesNotMatch(text(render(course.id)),/LATE-CERTIFICATE/)
+  await issue() // fading-out button; not even a new server request
+  assert.equal(calls.length,2)
+
+  state.stack=makeStack(course.id)
+  pending=Promise.resolve({code:'CURRENT-CERTIFICATE'})
+  await issue()
+  assert.match(text(render(course.id)),/CURRENT-CERTIFICATE/)
+  assert.deepEqual(celebration,['У вас получилось. Это ваш сертификат!'])
+
+  for(const [entity, label, action, success] of [
+   [reward,'Это моё','reward.claim','Ваш подарок уже в кошельке'],
+   [event,'Я с вами','event.book','Ещё один хороший план в вашем календаре'],
+  ]) {
+   celebration.length=0
+   state.stack=makeStack(entity.id)
+   render(entity.id)
+   const run=button(render(entity.id),label).props.onClick
+   pending=new Promise(yes=>{resolve=yes})
+   const afterLeaving=run()
+   const originalStack=state.stack
+   state.stack=[...originalStack,{type:'profile'}]
+   // Back may restore the same screen before its first exit completes, but this is a new visit.
+   state.stack=originalStack.slice()
+   resolve({ok:true})
+   await afterLeaving
+   assert.deepEqual(calls.at(-1),[action,{entityId:entity.id}])
+   assert.equal(state.stack.at(-1).id,entity.id)
+   assert.deepEqual(celebration,[])
+   pending=Promise.resolve({ok:true})
+   await run()
+   assert.deepEqual(celebration,[success])
+   assert.equal(state.stack.at(-1).type,entity===reward?'wallet':'entity')
+  }
+ })
+}

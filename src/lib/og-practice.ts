@@ -103,6 +103,14 @@ export function getPracticeResume(progress: PracticeProgress, canOpen: (course: 
  return null
 }
 const searchable = (value: string) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е')
+const practiceTokens = (query: string) => searchable(query).trim().split(/\s+/).filter(Boolean)
+export function findPracticeMatchingLesson(course: Pick<PracticeCourse, 'lessons'>, query: string) {
+ const tokens = practiceTokens(query)
+ return tokens.length ? course.lessons.find(lesson => {
+  const title = searchable(lesson.title)
+  return tokens.every(token => title.includes(token))
+ }) : undefined
+}
 const courseTools: Record<string, string> = {
  foundations: 'Agent Skills, Agentic Creator OS',
  text: 'Manim, Agent Reach, Gamma',
@@ -116,7 +124,7 @@ export function practiceMatches(course: Omit<PracticeCourse, 'search_terms'> & {
  if (topic !== 'Все' && !topics[course.key]?.includes(topic)) return false
  const terms = course.search_terms ?? ogPracticeCourses.find(item => item.key === course.key)?.search_terms ?? []
  const text = searchable([course.title, course.goal, course.project, ...course.lessons.map(lesson => lesson.title), ...terms, courseTools[course.key] ?? ''].join(' '))
- return searchable(query).trim().split(/\s+/).every(term => text.includes(term))
+ return practiceTokens(query).every(term => text.includes(term))
 }
 export type PracticeSection = 'reading' | 'practice' | 'check' | 'resources'
 /** Keep complete Markdown sections, including fenced examples, together when switching reader views. */

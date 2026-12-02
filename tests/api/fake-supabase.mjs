@@ -22,8 +22,9 @@ const AUTO_ID = ['payments', 'events', 'courses', 'lessons', 'advent_tickets', '
 
 export const state = {
   tables: {},
-  /** Один раз вернуть ошибку базы для указанной операции: { table, op }. */
+  /** Один раз вернуть ошибку базы для указанной операции: { table, op, skip? }. */
   failNext: null,
+  readCaps: {},
   uploads: [],
   academyCalls: [],
   academyReply: null,
@@ -32,6 +33,7 @@ export const state = {
 export function reset(tables) {
   state.tables = structuredClone(tables)
   state.failNext = null
+  state.readCaps = {}
   state.uploads = []
   state.academyCalls = []
   state.academyReply = null
@@ -191,14 +193,19 @@ class Query {
     const t = table(this.name)
     const fail = state.failNext
     if (fail && fail.table === this.name && fail.op === this.op) {
-      state.failNext = null
-      return { data: null, error: { code: 'XX000', message: 'injected' } }
+      if (fail.skip > 0) fail.skip--
+      else {
+        state.failNext = null
+        return { data: null, error: { code: 'XX000', message: 'injected' } }
+      }
     }
     switch (this.op) {
       case 'select': {
         const rows = t.filter((r) => this.match(r))
         if(this.orders)rows.sort((a,b)=>{for(const {key,ascending=true,nullsFirst=false} of this.orders){if(a[key]===b[key])continue;if(a[key]==null)return nullsFirst?-1:1;if(b[key]==null)return nullsFirst?1:-1;return (a[key]<b[key]?-1:1)*(ascending?1:-1)}return 0})
         if (this.opts.head) return { data: null, error: null, count: rows.length }
+        const cap = state.readCaps[this.name]
+        if (cap) this.max = Math.min(this.max ?? cap, cap)
         return this.shape(rows)
       }
       case 'insert': {
@@ -273,6 +280,14 @@ export function createClient() {
     // Функции базы здесь не проверяются: их логика живёт в миграциях.
     _rpc: async (name, args) => {
       if (state.failNext?.rpc === name) { state.failNext = null; return { data: null, error: { message: 'injected' } } }
+      if (name === 'toggle_like') {
+        const likes = table('likes')
+        const index = likes.findIndex(like => like.user_id === args.p_user && like.lesson_id === args.p_lesson)
+        const liked = index < 0
+        if (liked) likes.push({ user_id: args.p_user, lesson_id: args.p_lesson })
+        else likes.splice(index, 1)
+        return { data: [{ liked, likes: likes.filter(like => like.lesson_id === args.p_lesson).length }], error: null }
+      }
       if (name === 'az_rate_limit') {
         if (state.failNext?.table === 'az_rate_limits' && state.failNext.op === 'rpc') { state.failNext = null; return { data: null, error: { message: 'injected' } } }
         const limits = table('az_rate_limits'), now = Date.now()

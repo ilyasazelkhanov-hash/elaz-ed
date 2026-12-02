@@ -1,0 +1,129 @@
+{
+  "baseline": "3e8b1d85536348a75aaf8feb2cccdfdb00248e9a",
+  "inventory": {
+    "dirs": {
+      ".claude": {
+        "files": 1,
+        "bytes": 574,
+        "utf8_files": 1,
+        "lines": 23,
+        "json_parsed": 1
+      },
+      "(root)": {
+        "files": 17,
+        "bytes": 254883,
+        "utf8_files": 17,
+        "lines": 4918,
+        "json_parsed": 5
+      },
+      ".github": {
+        "files": 7,
+        "bytes": 11919,
+        "utf8_files": 7,
+        "lines": 328
+      },
+      "Azelkhanov-master": {
+        "files": 157,
+        "bytes": 2025539,
+        "utf8_files": 154,
+        "lines": 30689,
+        "json_parsed": 10,
+        "not_utf8_text": 3
+      },
+      "content": {
+        "files": 519,
+        "bytes": 31277890,
+        "utf8_files": 443,
+        "lines": 219428,
+        "json_parsed": 133,
+        "not_utf8_text": 76
+      },
+      "docs": {
+        "files": 377,
+        "bytes": 13633327,
+        "utf8_files": 320,
+        "lines": 51353,
+        "not_utf8_text": 57,
+        "json_parsed": 19
+      },
+      "public": {
+        "files": 482,
+        "bytes": 22307289,
+        "not_utf8_text": 171,
+        "utf8_files": 311,
+        "lines": 10149,
+        "json_parsed": 34
+      },
+      "scripts": {
+        "files": 56,
+        "bytes": 365969,
+        "utf8_files": 56,
+        "lines": 4161
+      },
+      "server": {
+        "files": 8,
+        "bytes": 13860,
+        "utf8_files": 8,
+        "lines": 111,
+        "json_parsed": 1
+      },
+      "src": {
+        "files": 296,
+        "bytes": 2520805,
+        "utf8_files": 296,
+        "lines": 44877,
+        "json_parsed": 27
+      },
+      "supabase": {
+        "files": 59,
+        "bytes": 612985,
+        "utf8_files": 59,
+        "lines": 8211
+      },
+      "tests": {
+        "files": 137,
+        "bytes": 1080265,
+        "utf8_files": 137,
+        "lines": 15125
+      },
+      "videos": {
+        "files": 84,
+        "bytes": 15421662,
+        "utf8_files": 66,
+        "lines": 14673,
+        "json_parsed": 6,
+        "not_utf8_text": 18
+      }
+    },
+    "totals": {
+      "files": 2200,
+      "bytes": 89526967,
+      "utf8_files": 1875,
+      "lines": 404046,
+      "json_parsed": 236,
+      "not_utf8_text": 325
+    },
+    "invalid_json": [],
+    "json_duplicate_key_paths": []
+  },
+  "format_checks": {
+    "checks": {
+      "YAML-parse": 6,
+      "raster-format": 284,
+      "JS-syntax": 387,
+      "Python-syntax": 14,
+      "SVG-XML": 248,
+      "media-container": 14,
+      "zip-crc": 19,
+      "font-signature": 8
+    },
+    "fails": [],
+    "other_binaries": []
+  },
+  "literal_relative_imports": {
+    "files": 761,
+    "checked": 1715,
+    "misses": []
+  },
+  "note": "Coverage is mechanical inventory and stated format checks, not a semantic or per-line manual review. Scoped runtime/document reviews and release limits are in README.md."
+}

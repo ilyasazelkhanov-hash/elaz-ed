@@ -42,3 +42,11 @@ test('module maps and matching screenshots show teaching examples while unknown 
  assert.doesNotMatch(second,/screenshots\/core-start/)
  assert.doesNotMatch([...files.values()].join('\n'),/PRIVATE_SCREENSHOT_KEY|PRIVATE_INVALID_VISUAL|PRIVATE_TRAVERSAL_VISUAL/)
 })
+
+test('the Academy book index links to public programs and distinguishes the introductory demo',async()=>{
+ const index=courseBookFiles(base,packs).get('README.md')
+ assert.match(index,/\[Открыть публичные программы курсов\]\(https:\/\/elaz-ed\.vercel\.app\/courses\)/)
+ assert.match(index,/\[Демо первого модуля\]\(https:\/\/elaz-ed\.vercel\.app\/\?demo#\/academy\)/)
+ assert.doesNotMatch(index,/learning\/academy\/videos|Файлы MP4/)
+ assert.equal(index,await readFile(new URL('../docs/ai-academy/README.md',import.meta.url),'utf8'))
+})

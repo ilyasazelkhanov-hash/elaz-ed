@@ -27,7 +27,7 @@ const out = path.resolve('test-results/app-navigation-ui')
     })
     await check('catalogue-course-lesson-back-forward', async () => {
       await nav().getByRole('button', { name: 'Курсы', exact: true }).click()
-      await page.getByRole('button', { name: 'Программа курса: Основы ИИ и инструменты', exact: true }).click()
+      await page.getByRole('button', { name: 'Смотреть программу: Основы ИИ и инструменты', exact: true }).click()
       await active().getByRole('button', { name: /Бесплатный пробный урок|Начать курс|Продолжить курс/ }).first().click()
       await page.waitForFunction(() => location.hash.includes('/foundations/'))
       const lesson = new URL(page.url()).hash
@@ -43,7 +43,11 @@ const out = path.resolve('test-results/app-navigation-ui')
       await hash('#/courses/start/first-request'); await active().getByRole('heading', { name: 'Первый запрос, который помогает', exact: true }).waitFor()
       await page.reload(); await active().getByRole('heading', { name: 'Первый запрос, который помогает', exact: true }).waitFor()
       await hash('#/profile'); await page.getByRole('heading', { name: 'Профиль', exact: true }).waitFor()
-      await hash('#/unknown'); await page.getByRole('heading', { name: /OG CRE8R/ }).waitFor()
+      // Unknown routes are replaced with the canonical home URL by the app,
+      // so do not wait for the transient unknown hash to remain visible.
+      await page.evaluate(() => { location.hash = '#/unknown' })
+      await page.waitForFunction(() => location.hash === '')
+      await page.getByRole('heading', { name: /OG CRE8R/ }).waitFor()
     })
     await check('profile-keyboard-disclosure-and-320-360-390-layout', async () => {
       await hash('#/profile'); await page.getByRole('heading', { name: 'Профиль', exact: true }).waitFor()
