@@ -53,9 +53,9 @@ export function friendUnlock(course: Pick<Course, 'access' | 'invite_unlock'> | 
 
 export function practiceOffer(course: Course | null): {label: string; action: string; available: boolean} {
  if (!course) return {label: 'Пока недоступен', action: 'Продажи пока не открыты', available: false}
- if (course.access) return {label: 'Доступ открыт', action: 'Продолжить обучение', available: true}
+ if (course.access) return {label: course.birthday_offer?.temporary ? 'Бесплатно в честь дня рождения' : 'Доступ открыт', action: 'Продолжить обучение', available: true}
  const friends = friendUnlock(course, 0)
- if (Number.isFinite(course.price_stars) && course.price_stars > 0) return {label: `${course.price_stars} ⭐${friends ? ` или ${friendsWord(friends.need)}` : ''}`, action: `Открыть курс за ${course.price_stars} ⭐`, available: true}
+ if (Number.isFinite(course.price_stars) && course.price_stars > 0) return {label: `${course.price_stars} ⭐${course.birthday_offer?.discount_percent === 71 ? ' · скидка 71%' : ''}${friends ? ` или ${friendsWord(friends.need)}` : ''}`, action: `Открыть курс за ${course.price_stars} ⭐`, available: true}
  return {label: course.request === 'pending' ? 'Заявка отправлена' : friends ? `Заявка или ${friendsWord(friends.need)}` : 'Доступ по заявке', action: 'Условия доступа', available: true}
 }
 

@@ -79,7 +79,8 @@ export function CourseScreen({ id, from }: { id: number; from?: Inset }) {
   const waitForAccess = async () => {
     for (let i = 0; i < 8; i++) {
       await boot()
-      if (useStore.getState().courses.find((c) => c.id === id)?.access) return true
+      const current = useStore.getState().courses.find((c) => c.id === id)
+      if (current?.access && !current.birthday_offer?.temporary) return true
       await wait(1200)
     }
     return false
@@ -100,7 +101,7 @@ export function CourseScreen({ id, from }: { id: number; from?: Inset }) {
       setBusy('buy')
       track('checkout_start', {course_id: id, source: 'course'})
       started = true
-      const link = await api.courseInvoice(id)
+      const link = await api.courseInvoice(id, course.price_stars)
       if (!link) {
         if (!isDemo) throw new Error('Не удалось открыть счёт. Попробуй ещё раз.')
         await boot()

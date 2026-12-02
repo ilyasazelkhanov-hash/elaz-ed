@@ -34,9 +34,9 @@ function dependencies(scope: string, id: number): CourseAccessDeps {
     resolve(status)
    }, reject).finally(() => clearTimeout(timeout))
   }),
-  invoice: courseId => {
+  invoice: (courseId, expectedStars) => {
    if (!active()) throw new ApiError('bad_auth', 401)
-   return api.courseInvoice(courseId)
+   return api.courseInvoice(courseId, expectedStars)
   },
   request: courseId => api.courseRequest(courseId),
   refresh: async () => {
@@ -46,7 +46,10 @@ function dependencies(scope: string, id: number): CourseAccessDeps {
    if (!active()) throw new ApiError('bad_auth', 401)
    if (phase !== 'ok' || state.refreshErrorCode) throw new ApiError(state.refreshErrorCode ?? state.errorCode ?? 'network', 0)
   },
-  hasAccess: courseId => active() && !!useStore.getState().courses.find(course => course.id === courseId)?.access,
+  hasAccess: courseId => {
+   const course = useStore.getState().courses.find(course => course.id === courseId)
+   return active() && course?.access === true && !course.birthday_offer?.temporary
+  },
   paymentStatus: () => payments.get(scope, id)?.status,
   onPaymentStatus: status => {
    if (!isDemo) payments.set(scope, id, status ? {status, updatedAt: Date.now()} : null)
@@ -98,7 +101,7 @@ export function useCoursePaymentRecovery() {
   const reconcile = () => {
    if (currentScope() !== scope) return
    for (const course of useStore.getState().courses) {
-    if (course.access && payments.get(scope, course.id)) payments.set(scope, course.id, null)
+    if (course.access && !course.birthday_offer?.temporary && payments.get(scope, course.id)) payments.set(scope, course.id, null)
    }
   }
   let lastCheck = 0

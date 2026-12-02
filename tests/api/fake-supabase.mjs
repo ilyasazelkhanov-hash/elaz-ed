@@ -356,10 +356,16 @@ export function createClient() {
         if(prior){prior.manual_source=prior.manual_source==='admin'?'admin':args.p_source==='advent'?(prior.manual_source??'advent'):args.p_source;return {data:null,error:null}}
         return await new Query('course_access').upsert({user_id:args.p_user,course_id:args.p_course,source:args.p_source,manual_source:args.p_source},{ignoreDuplicates:true})
       }
-      if(name==='course_purchase_intent'){
+      if(name==='og_birthday_offers') return {data:table('test_birthday_offers').filter(o=>o.user_id===args.p_user),error:null}
+      if(name==='og_birthday_open') return {data:table('test_birthday_offers').some(o=>o.course_id===args.p_course&&o.free_now),error:null}
+      if(name==='course_purchase_intent'||name==='course_purchase_intent_quoted'){
         const c=table('courses').find(c=>c.id===args.p_course)
-        let i=table('course_purchase_intents').find(i=>i.user_id===args.p_user&&i.course_id===args.p_course&&i.stars===c.price_stars)
-        if(!i){i={user_id:args.p_user,course_id:args.p_course,stars:c.price_stars,payload:'purchase:'+crypto.randomUUID(),link:null};table('course_purchase_intents').push(i)}
+        const offer=table('test_birthday_offers').find(o=>o.course_id===args.p_course&&o.user_id===args.p_user)
+        if(offer?.free_now)return {data:null,error:{message:'already_open'}}
+        const stars=offer?.stars??c.price_stars
+        if(name==='course_purchase_intent_quoted'&&args.p_expected!==stars)return {data:null,error:{message:'course_quote_changed'}}
+        let i=table('course_purchase_intents').find(i=>i.user_id===args.p_user&&i.course_id===args.p_course&&i.stars===stars)
+        if(!i){i={user_id:args.p_user,course_id:args.p_course,stars,payload:'purchase:'+crypto.randomUUID(),link:null};table('course_purchase_intents').push(i)}
         return {data:i,error:null}
       }
       if(name==='course_purchase_link'){
