@@ -1,4 +1,5 @@
 import type { GradientName } from './types'
+import { comboPoints } from '../../supabase/functions/_shared/game.ts'
 
 export interface Gradient {
   label: string
@@ -25,31 +26,8 @@ export const GRADIENTS: Record<GradientName, Gradient> = {
 
 export const GRADIENT_NAMES = Object.keys(GRADIENTS) as GradientName[]
 
-export const LEVELS = [
-  { xp: 0, title: 'Новичок', emoji: '🐣' },
-  { xp: 100, title: 'Искатель', emoji: '🧭' },
-  { xp: 250, title: 'Вайбкодер', emoji: '⚡' },
-  { xp: 500, title: 'Промптер', emoji: '🧠' },
-  { xp: 900, title: 'Билдер', emoji: '🛠️' },
-  { xp: 1500, title: 'Архитектор', emoji: '🚀' },
-  { xp: 2500, title: 'Нейромаг', emoji: '🔮' },
-  { xp: 4000, title: 'Легенда', emoji: '👑' },
-]
-
-export function levelOf(xp: number) {
-  let i = 0
-  while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1].xp) i++
-  const cur = LEVELS[i]
-  const next = LEVELS[i + 1] ?? null
-  return {
-    index: i + 1,
-    title: cur.title,
-    emoji: cur.emoji,
-    next,
-    left: next ? next.xp - xp : 0,
-    progress: next ? (xp - cur.xp) / (next.xp - cur.xp) : 1,
-  }
-}
+// Уровни и формулы наград общие с Edge API: одно определение на интерфейс и на бота.
+export { LEVELS, levelOf, comboPoints, dailyReward } from '../../supabase/functions/_shared/game.ts'
 
 export const ACHIEVEMENTS: { code: string; title: string; desc: string; emoji: string }[] = [
   { code: 'first', title: 'Первый шаг', desc: 'Пройди первый урок', emoji: '🚀' },
@@ -64,9 +42,6 @@ export const ACHIEVEMENTS: { code: string; title: string; desc: string; emoji: s
 ]
 
 export const achievement = (code: string) => ACHIEVEMENTS.find((a) => a.code === code)
-
-/** Очки за верный ответ: серия без ошибок поднимает награду с 10 до 20. Формула совпадает с серверной. */
-export const comboPoints = (combo: number) => 10 + 5 * Math.min(Math.max(combo, 1) - 1, 2)
 
 export function quizScore(correct: number[], answers: number[]) {
   let combo = 0
@@ -83,9 +58,6 @@ export function quizScore(correct: number[], answers: number[]) {
   })
   return { score, bonus }
 }
-
-/** Награда за бонус дня при данном стрике — та же формула, что на сервере. */
-export const dailyReward = (streak: number) => 10 + Math.min(Math.max(streak, 1), 7) * 5
 
 export function plural(n: number, forms: [string, string, string]) {
   const a = Math.abs(n) % 100
