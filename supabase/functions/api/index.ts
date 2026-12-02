@@ -551,11 +551,13 @@ async function learningReminders(req: Request) {
   if (!s.cron_key || !safeEqual(req.headers.get('x-cron-key') ?? '', String(s.cron_key))) return json({ ok: false }, 401)
   if (!s.app_url) return json({ ok: true, sent: 0, disabled: 0, reason: 'off' })
   const now = new Date()
-  const query = () => db.from('users').select('id,learning_goal,learning_reminder_day,learning_reminder_hour,learning_timezone,learning_reminder_week').eq('learning_reminders', true).eq('subscribed', true)
-  const { data: first, error } = await query().range(0, 499)
+  // Updating reminder eligibility removes rows from this query, so an offset can skip users.
+  const pageSize = 500
+  const query = () => db.from('users').select('id,learning_goal,learning_reminder_day,learning_reminder_hour,learning_timezone,learning_reminder_week').eq('learning_reminders', true).eq('subscribed', true).order('id').limit(pageSize)
+  const { data: first, error } = await query()
   if (error) throw new HttpError(500, 'db')
   let sent = 0, disabled = 0
-  let users = first ?? [], offset = 0
+  let users = first ?? []
   while (users.length) {
    for (const user of users) {
     const parts = learningLocalParts(String(user.learning_timezone || 'UTC'), now)
@@ -580,13 +582,12 @@ async function learningReminders(req: Request) {
       if (!updateError) sent++
     } else if (Number(result.error_code) === 403 || Number(result.error_code) === 400 && /chat not found|user is deactivated|PEER_ID_INVALID/i.test(String(result.description ?? ''))) {
       // Только недоставляемый получатель отключает напоминания. Прочие 400 - ошибка нашего сообщения, её повторит следующий запуск.
-      await db.from('users').update({ learning_reminders: false, learning_reminder_claimed_at: null }).eq('id', user.id)
-      disabled++
+      const { error: updateError } = await db.from('users').update({ learning_reminders: false, learning_reminder_claimed_at: null }).eq('id', user.id)
+      if (!updateError) disabled++
     } else await db.from('users').update({ learning_reminder_claimed_at: null }).eq('id', user.id)
    }
-   if (users.length < 500) break
-   offset += users.length
-   const page = await query().range(offset, offset + 499)
+   if (users.length < pageSize) break
+   const page = await query().gt('id', users[users.length - 1].id)
    if (page.error) throw new HttpError(500, 'db')
    users = page.data ?? []
   }
@@ -749,10 +750,19 @@ async function daily(body: Row) {
 
 async function like(body: Row) {
   const row = await member(body)
-  const { data } = await db.rpc('toggle_like', { p_user: row.id, p_lesson: Number(body.id) })
+  const value = body.id
+  const id = typeof value === 'number' || (typeof value === 'string' && /^[1-9]\d*$/.test(value)) ? Number(value) : 0
+  if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(400, 'bad_id')
+  const { data: les, error: lessonError } = await db.from('lessons').select('id,published,course_id,free_preview').eq('id', id).maybeSingle()
+  if (lessonError) throw new HttpError(500, 'db')
+  if (!les || (!les.published && !row.is_admin)) throw new HttpError(404, 'not_found')
+  if (!(await canRead(row, les))) throw new HttpError(403, 'course_locked')
+  const { data, error } = await db.rpc('toggle_like', { p_user: row.id, p_lesson: id })
   const res = Array.isArray(data) ? data[0] : data
-  if (res?.liked) await logEvent(row.id, 'like', Number(body.id))
-  return { liked: !!res?.liked, likes: res?.likes ?? 0 }
+  // A lost database response must not be presented as a successful removal.
+  if (error || typeof res?.liked !== 'boolean' || !Number.isSafeInteger(res.likes) || res.likes < 0) throw new HttpError(500, 'db')
+  if (res.liked) await logEvent(row.id, 'like', id)
+  return { liked: res.liked, likes: res.likes }
 }
 
 // События с клиента: только из белого списка и небольшими пачками.
@@ -1159,13 +1169,32 @@ async function adminList(body: Row) {
   return {lessons:items,next:scope&&(lessons.data??[]).length>30?page.at(-1)!.id:null,stats:{users:users.count??0,subscribed:subs.count??0,active:active.count??0,completions:done.count??0}}
 }
 
+async function paymentStarsSummary() {
+  const stars = { total: 0, count: 0 }
+  let beforeId: number | null = null
+  // Page below the default PostgREST row cap. Descending IDs keep new payments
+  // created during this request from extending the scan.
+  for (;;) {
+    let query = db.from('payments').select('id,stars').is('refunded_at', null).order('id', { ascending: false }).limit(500)
+    if (beforeId !== null) query = query.lt('id', beforeId)
+    const { data: page, error } = await query
+    if (error || !page) throw new HttpError(500, 'db')
+    if (!page.length) return stars
+    const last = page[page.length - 1].id
+    if (!Number.isSafeInteger(last) || last <= 0 || (beforeId !== null && last >= beforeId)) throw new HttpError(500, 'db')
+    for (const payment of page) {
+      stars.total += payment.stars
+      stars.count++
+    }
+    beforeId = last
+  }
+}
+
 async function adminAnalytics(body: Row) {
   await member(body, true)
   const { data, error } = await db.rpc('analytics_summary', { p_days: 14, p_tz: clampTz(body.tz) })
   if (error) throw new HttpError(500, 'db')
-  const { data: pays, error: paymentError } = await db.from('payments').select('stars').is('refunded_at', null)
-  if (paymentError) throw new HttpError(500, 'db')
-  const stars = { total: (pays ?? []).reduce((n, p) => n + p.stars, 0), count: (pays ?? []).length }
+  const stars = await paymentStarsSummary()
   const discovery=await db.rpc('discovery_summary')
   if(discovery.error) console.error('discovery_summary unavailable',discovery.error.code ?? 'db')
   return { ...data, stars, discovery:discovery.error || !discovery.data ? {available:false} : discovery.data }
@@ -2490,12 +2519,12 @@ async function adventPush(req: Request) {
 
   const cursor = Number(state.cursor) || 0
 
-  const [door, done, usersRes] = await Promise.all([
+  const [door, usersRes] = await Promise.all([
     db.from('advent_doors').select('title,emoji,kind,xp').eq('season', cfg.season).eq('day', today).maybeSingle(),
-    db.from('advent_opens').select('user_id').eq('season', cfg.season).eq('day', today),
     db.from('users').select('id').eq('subscribed', true).gt('id', cursor).order('id').limit(PUSH_BATCH),
   ])
 
+  if (door.error || usersRes.error) throw new HttpError(500, 'db')
   if (!door.data) return json({ ok: true, sent: 0, reason: 'no_door' })
   const users = usersRes.data ?? []
   if (!users.length) {
@@ -2505,8 +2534,15 @@ async function adventPush(req: Request) {
     return json({ ok: true, sent: 0, reason: 'completed', day: today, type })
   }
 
-  const skip = new Set((done.data ?? []).map((o) => o.user_id))
-  const ids = users.map((u) => u.id).filter((id) => !skip.has(id))
+  // Only this page matters. Bounded ID batches fit URL and response limits.
+  const userIds = users.map((u) => u.id)
+  const skip = new Set<number>()
+  for (let i = 0; i < userIds.length; i += 100) {
+    const { data: done, error } = await db.from('advent_opens').select('user_id').eq('season', cfg.season).eq('day', today).in('user_id', userIds.slice(i, i + 100))
+    if (error) throw new HttpError(500, 'db')
+    for (const open of done ?? []) skip.add(open.user_id)
+  }
+  const ids = userIds.filter((id) => !skip.has(id))
 
   const kindHints: Record<string, string> = {
     quiz: '🧠 Внутри квиз: ответь без ошибок и получи билет «догнать»!',

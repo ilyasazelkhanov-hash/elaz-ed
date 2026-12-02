@@ -3,9 +3,11 @@ const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-accessibility')
 ;(async () => {
  const browser = await chromium.launch({headless:true})
  const failures=[],results=[]
+ await fs.mkdir(output,{recursive:true})
  try {
   for (const width of [390,1024]) for (const scenario of ['focus','bonus','bonus-space','bonus-pointer','contrast']) {
    if(process.env.UI_CASE && scenario!==process.env.UI_CASE)continue
@@ -22,8 +24,18 @@ const path = require('node:path')
      const post=page.getByRole('region',{name:'Публикация блога'})
      await post.waitFor()
      assert.equal(await post.evaluate(el=>el.contains(document.activeElement)),true,'opening must focus the article')
-     for(const key of ['Tab','Shift+Tab'])for(let i=0;i<25;i++){await page.keyboard.press(key);assert.equal(await post.evaluate(el=>el.contains(document.activeElement)),true,'Tab stays inside article')}
-     assert.equal(await page.getByRole('navigation',{name:'Основные разделы',includeHidden:true}).evaluate(el=>!!el.closest('[inert]')),true)
+     const articleDialog=page.getByRole('dialog',{name:'Публикация',exact:true})
+     const nav=page.getByRole('navigation',{name:'Основные разделы',exact:true,includeHidden:true})
+     assert.equal(await nav.count(),1,'only the active screen mounts its navigation')
+     const articleNav=articleDialog.getByRole('navigation',{name:'Основные разделы',exact:true})
+     assert.equal(await articleNav.count(),1,'the article dialog owns the active navigation')
+     let reachedNav=false
+     for(const key of ['Tab','Shift+Tab'])for(let i=0;i<25;i++){
+      await page.keyboard.press(key)
+      assert.equal(await articleDialog.evaluate(el=>el.contains(document.activeElement)),true,'Tab stays inside the article dialog')
+      reachedNav ||= await articleNav.evaluate(el=>el.contains(document.activeElement))
+     }
+     assert.equal(reachedNav,true,'keyboard navigation reaches the active dock')
      const share=post.getByRole('button',{name:'Поделиться публикацией'})
      await share.focus()
      // Blog share opens Telegram directly. Open the app's share sheet with a synthetic card.
@@ -64,13 +76,12 @@ const path = require('node:path')
       return stops.flatMap(gradient=>gradient.slice(1).flatMap((end,i)=>Array.from({length:101},(_,j)=>gradient[i].map((v,k)=>v+(end[k]-v)*j/100)))).map(c=>(Math.max(lum(c),lum(color))+.05)/(Math.min(lum(c),lum(color))+.05))
      });assert.ok(ratios.every(r=>r>=4.5),`CTA contrast: ${ratios}`)
     }
-    const out=path.resolve('docs/audits/2026-10-30-remediation/ui');await fs.mkdir(out,{recursive:true});await page.screenshot({path:path.join(out,`${scenario}-${width}.png`)})
+    await page.screenshot({path:path.join(output,`${scenario}-${width}.png`)})
     console.log(`PASS ${scenario} ${width}`)
     results.push({scenario,width,passed:true})
    } catch(e){failures.push(`${scenario} ${width}: ${e.message}`);console.error(e.stack);console.error(await page.evaluate(()=>({active:document.activeElement?.outerHTML.slice(0,250),layers:[...document.querySelectorAll('[data-focus-layer]')].map(e=>({label:e.getAttribute('aria-label'),inert:e.inert}))})));console.error(`FAIL ${failures.at(-1)}`)} finally{await page.close()}
   }
  }finally{await browser.close()}
- await fs.mkdir(path.resolve('docs/audits/2026-10-30-remediation/ui'),{recursive:true})
- await fs.writeFile(path.resolve('docs/audits/2026-10-30-remediation/ui/checks.json'),JSON.stringify({results,failures},null,2))
+ await fs.writeFile(path.join(output,'checks.json'),JSON.stringify({results,failures},null,2))
  if(failures.length)throw Error(failures.join('\n'))
 })().catch(e=>{console.error(e);process.exitCode=1})

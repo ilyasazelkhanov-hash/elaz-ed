@@ -80,6 +80,13 @@ export default function EntityDetail({ id }: { id: string }) {
       required: i < 2,
       type: 'text',
     }))) as { id: string; label: string; required?: boolean; type?: string; options?: string[] }[]
+  const captureDetailScreen = () => {
+    const generation = screenGeneration.current
+    const stack = usePlatform.getState().stack
+    if (stack.at(-1)?.type !== 'entity' || stack.at(-1)?.id !== id) return
+    // The detail can remain mounted during the exit animation after navigation.
+    return () => generation === screenGeneration.current && usePlatform.getState().stack === stack
+  }
   const purchase = async () => {
     const result = await act('stars.invoice', { entityId: e.id })
     if (!result) return
@@ -312,8 +319,10 @@ export default function EntityDetail({ id }: { id: string }) {
                 <Button
                   tone="lime"
                   onClick={async () => {
+                    const isCurrentDetail = captureDetailScreen()
+                    if (!isCurrentDetail) return
                     const result = await act('certificate.issue', { courseId: id })
-                    if (result?.code) {
+                    if (result?.code && isCurrentDetail()) {
                       setCertificate(String(result.code))
                       celebrate('У вас получилось. Это ваш сертификат!')
                     }
@@ -366,7 +375,7 @@ export default function EntityDetail({ id }: { id: string }) {
                   </>
                 ) : (
                   <>
-                    Проверить себя · +{String(e.data.xp ?? 25)} XP
+                    {e.data.hasQuiz ? 'Проверить себя' : 'Завершить урок'} · +{String(e.data.xp ?? 25)} XP
                     <ArrowRight size={18} />
                   </>
                 )}
@@ -470,7 +479,8 @@ export default function EntityDetail({ id }: { id: string }) {
               <Button
                 disabled={s.me.points < Number(e.data.pointsCost ?? e.price)}
                 onClick={async () => {
-                  if (await act('reward.claim', { entityId: id })) {
+                  const isCurrentDetail = captureDetailScreen()
+                  if (isCurrentDetail && await act('reward.claim', { entityId: id }) && isCurrentDetail()) {
                     celebrate('Ваш подарок уже в кошельке')
                     push({ type: 'wallet' })
                   }
@@ -629,7 +639,10 @@ export default function EntityDetail({ id }: { id: string }) {
               ) : (
                 <Button
                   onClick={async () => {
-                    if (await act('event.book', { entityId: id })) celebrate('Ещё один хороший план в вашем календаре')
+                    const isCurrentDetail = captureDetailScreen()
+                    if (isCurrentDetail && await act('event.book', { entityId: id }) && isCurrentDetail()) {
+                      celebrate('Ещё один хороший план в вашем календаре')
+                    }
                   }}
                 >
                   Я с вами

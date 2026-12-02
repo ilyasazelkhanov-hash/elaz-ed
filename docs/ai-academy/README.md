@@ -4,7 +4,7 @@
 
 **[Как проходить курс: порядок уроков и примеры экранов](how-to-learn.md)**
 
-**[Открыть программы курсов](https://elaz-ed.vercel.app/academy)** · **[Смотреть видео](https://elaz-ed.vercel.app/learning/academy/videos/index.html)** · [Файлы MP4 в репозитории](../../public/learning/academy/videos)
+**[Открыть публичные программы курсов](https://elaz-ed.vercel.app/courses)** · **[Демо первого модуля](https://elaz-ed.vercel.app/?demo#/academy)**
 
 В репозитории готовы **112/112 модулей** и **448/448 занятий**. Открой курс, затем модуль: там сами объяснения, практика, подсказки и файлы, а не только отчёт о работе.
 

@@ -180,6 +180,25 @@ test('недельное напоминание учитывает выполн�
   assert.equal(sent('sendMessage').length, 1)
 })
 
+test('weekly reminders do not skip the second page when a first-page user is disabled', async () => {
+  state.tables.settings.push({ key: 'cron_key', value: 'secret-cron' })
+  await handler(new Request(`${SUPABASE_URL}/functions/v1/api/advent_push`, { method: 'POST' }))
+  const now = new Date()
+  const timezone = ['UTC', 'Etc/GMT+12', 'Etc/GMT-12'].find(zone => { const hour = learningLocalParts(zone, now).hour; return hour >= 8 && hour <= 21 })
+  const { day } = learningLocalParts(timezone, now)
+  const users = Array.from({ length: 501 }, (_, index) => ({ id: index + 10, subscribed: true, learning_reminders: true, learning_timezone: timezone,
+    learning_reminder_day: index === 0 || index === 500 ? day : (day + 1) % 7, learning_reminder_hour: 8 }))
+  state.tables.users.push(...users)
+  // A publicly accessible lesson in buildFeed; no access or provider data needed.
+  state.tables.lessons.push({ id: 12, kind: 'lesson', title: 'Тестовый открытый урок', course_id: null, published: true, xp: 0 })
+  replies.sendMessage = payload => payload.chat_id === 10 ? { ok: false, error_code: 403 } : { ok: true, result: true }
+  const res = await handler(new Request(`${SUPABASE_URL}/functions/v1/api/learning_reminders`, { method: 'POST', headers: { 'x-cron-key': 'secret-cron' } }))
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { ok: true, sent: 1, disabled: 1 })
+  assert.deepEqual(sent('sendMessage').map(call => call.payload.chat_id), [10, 510])
+  assert.equal(state.tables.users.find(user => user.id === 10).learning_reminders, false)
+})
+
 test('админские адреса закрыты для обычного подписчика', async () => {
   await everyoneBoots()
   for (const route of ['admin_list', 'admin_courses', 'admin_payments', 'admin_refund', 'admin_save', 'admin_delete', 'admin_course_save', 'admin_course_delete', 'admin_grant', 'admin_request', 'admin_analytics', 'admin_announce', 'admin_advent_theme', 'admin_advent_save', 'admin_advent_reward_save', 'admin_advent_reward_delete', 'admin_advent_pulse', 'admin_advent_winners', 'admin_advent_ticket_grant', 'admin_advent_points', 'admin_advent_point_save', 'admin_advent_point_delete']) {
@@ -724,6 +743,29 @@ test('сбой чтения доступа, урока или прогресса
   assert.equal((await call('boot', {}, BUYER)).status, 200)
 })
 
+test('like uses lesson visibility and access, keeps successful toggles, and reports database failures', async () => {
+  await everyoneBoots()
+  const post = { id: 12, kind: 'lesson', course_id: null, published: true }
+  state.tables.lessons.push(post, { ...post, id: 13, published: false })
+  for (const id of [undefined, null, true, 0, 1.1, [12], '12.0', Number.MAX_SAFE_INTEGER + 1]) {
+    assert.deepEqual(await call('like', { id }, BUYER), { status: 400, body: { error: 'bad_id' } })
+  }
+  for (const id of [13, 999]) assert.deepEqual(await call('like', { id }, BUYER), { status: 404, body: { error: 'not_found' } })
+  assert.deepEqual(await call('like', { id: 10 }, BUYER), { status: 403, body: { error: 'course_locked' } })
+  assert.equal(state.tables.likes.length, 0)
+  assert.deepEqual(await call('like', { id: '12' }, BUYER), { status: 200, body: { liked: true, likes: 1 } })
+  state.failNext = { rpc: 'toggle_like' }
+  assert.deepEqual(await call('like', { id: 12 }, BUYER), { status: 500, body: { error: 'db' } })
+  assert.equal(state.tables.likes.length, 1)
+  assert.deepEqual(await call('like', { id: 12 }, BUYER), { status: 200, body: { liked: false, likes: 0 } })
+  state.failNext = { table: 'lessons', op: 'select' }
+  assert.deepEqual(await call('like', { id: 11 }, BUYER), { status: 500, body: { error: 'db' } })
+  assert.deepEqual(await call('like', { id: 11 }, BUYER), { status: 200, body: { liked: true, likes: 1 } })
+  state.tables.course_access.push({ user_id: BUYER, course_id: 1, source: 'stars' })
+  assert.deepEqual(await call('like', { id: 10 }, BUYER), { status: 200, body: { liked: true, likes: 1 } })
+  assert.deepEqual(await call('like', { id: 13 }, ADMIN), { status: 200, body: { liked: true, likes: 1 } })
+})
+
 test('сбой чтения курса или заявки не выглядит как отказ и не создаёт повторную заявку', async () => {
   await everyoneBoots()
   const paid = state.tables.courses.find((c) => c.published && c.price_stars > 0)
@@ -1087,6 +1129,23 @@ test('вебхук ставится на адрес своего проекта,
   assert.equal(res.status, 200)
   assert.equal(sent('setWebhook')[0].payload.url, `${SUPABASE_URL}/functions/v1/api/webhook`)
   assert.ok(!JSON.stringify(await res.json()).includes(TOKEN))
+})
+
+test('advent push leaves its cursor alone if the subscriber page or opened doors fail to load', async () => {
+  await everyoneBoots()
+  adventOn()
+  state.tables.settings.push({ key: 'cron_key', value: 'secret-cron' })
+  const run = () => handler(new Request(`${SUPABASE_URL}/functions/v1/api/advent_push`, { method: 'POST', headers: { 'x-cron-key': 'secret-cron' } }))
+  for (const table of ['advent_doors', 'users', 'advent_opens']) {
+    state.failNext = { table, op: 'select' }
+    const res = await run()
+    assert.equal(res.status, 500, table)
+    assert.deepEqual(await res.json(), { error: 'db' })
+    assert.equal(sent('sendMessage').length, 0)
+    assert.equal(state.tables.settings.some(setting => setting.key === 'advent_push_morning'), false)
+  }
+  assert.equal((await run()).status, 200)
+  assert.deepEqual(sent('sendMessage').map(call => call.payload.chat_id), [ADMIN, BUYER, OTHER])
 })
 
 test('напоминание о двери: утренний пуш с подсказкой и вечернее напоминание', async () => {
@@ -1752,6 +1811,19 @@ test('admin financial summary keeps successful empty and nonempty results', asyn
   assert.deepEqual((await call('admin_analytics', {}, ADMIN)).body.stars, { total: 0, count: 0 })
   state.tables.payments.push({id:1,stars:100,refunded_at:null},{id:2,stars:50,refunded_at:null},{id:3,stars:700,refunded_at:'2026-11-01'})
   assert.deepEqual((await call('admin_analytics', {}, ADMIN)).body.stars, { total: 150, count: 2 })
+})
+
+test('admin payment totals cross PostgREST page limits and exclude refunded payments', async () => {
+  await everyoneBoots()
+  state.readCaps.payments = 450
+  state.tables.payments.push(...Array.from({ length: 1050 }, (_, index) => ({
+    id: index + 1, stars: index + 1, refunded_at: index === 0 || index === 700 ? '2026-11-01' : null,
+  })))
+  const result = await call('admin_analytics', {}, ADMIN)
+  assert.equal(result.status, 200)
+  assert.deepEqual(result.body.stars, { total: 1050 * 1051 / 2 - 1 - 701, count: 1048 })
+  state.failNext = { table: 'payments', op: 'select', skip: 1 }
+  assert.deepEqual(await call('admin_analytics', {}, ADMIN), { status: 500, body: { error: 'db' } })
 })
 
 for (const table of ['courses', 'course_access', 'access_requests']) test(`admin courses does not invent empty access data when ${table} fails`, async () => {

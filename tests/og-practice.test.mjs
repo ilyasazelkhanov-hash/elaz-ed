@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {resolvePracticeLesson} from '../src/lib/og-course-access.ts'
 import {readFile} from 'node:fs/promises'
-import {ogPracticeCourses,ogPracticeDemoCourses,readPracticeProgress,writePracticeProgress,practiceProgressStorageKey,practiceProjectLesson,getPracticeResume,practicePath,practiceMatches,practiceTopics,practiceSections,visiblePracticeCourses} from '../src/lib/og-practice.ts'
+import {ogPracticeCourses,ogPracticeDemoCourses,readPracticeProgress,writePracticeProgress,practiceProgressStorageKey,practiceProjectLesson,getPracticeResume,practicePath,practiceMatches,findPracticeMatchingLesson,practiceTopics,practiceSections,visiblePracticeCourses} from '../src/lib/og-practice.ts'
 
 test('OG directory describes every lesson without eagerly loading the books',async()=>{
  const books=JSON.parse(await readFile(new URL('../content/ai-practice-2026-10-25/paths.json',import.meta.url),'utf8'))
@@ -140,4 +140,16 @@ test('live outlines use published lesson keys while demo keeps its complete exam
  assert.deepEqual(visiblePracticeCourses([course], false).find(item => item.key === 'text').lessons, published)
  assert.equal(visiblePracticeCourses([course], true).find(item => item.key === 'text').lessons.length, 8)
  assert.ok(practiceMatches(ogPracticeCourses.find(item => item.key === 'video-editing-workshop'), 'Видео', 'reanimate'))
+})
+
+
+test('catalog and lesson hints use the same normalized token matching',()=>{
+ const video=ogPracticeCourses.find(item=>item.key==='video-editing-workshop')
+ assert.ok(practiceMatches(video,'Все','первый из клипов'))
+ assert.match(findPracticeMatchingLesson(video,'ПЕРВЫЙ   ИЗ  КЛИПОВ').title,/Первый ролик из двух клипов/)
+ assert.equal(findPracticeMatchingLesson(video,'  '),undefined)
+ const onlyTitle={lessons:[{title:'Сборка: Чёткий голос'}]}
+ assert.equal(findPracticeMatchingLesson(onlyTitle,'голос четкий').title,'Сборка: Чёткий голос')
+ assert.ok(practiceMatches(video,'Все','reanimate'))
+ assert.equal(findPracticeMatchingLesson(video,'reanimate'),undefined)
 })

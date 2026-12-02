@@ -11,7 +11,7 @@ class Element {
   matches() { return !!this.disabled }
   closest() { return this.hidden || this.inert || this.ariaHidden ? this : null }
   getClientRects() { return this.noLayout ? [] : [{}] }
-  querySelectorAll() { return this.children }
+  querySelectorAll(selector) { return this.children.filter(child => child.tag !== 'summary' || selector.split(', ').includes('summary')) }
   contains(node) { return node === this || this.children.includes(node) }
   focus() { this.ownerDocument.activeElement = this; this.ownerDocument.dispatch('focusin', { target: this }) }
 }
@@ -97,4 +97,16 @@ test('Modal close callback updates do not tear down its focus scope', () => {
   const source = readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8')
   assert.match(source, /useLayoutEffect\(\(\) => \{ close.current = onClose \}, \[onClose\]\)/)
   assert.match(source, /mountModalFocus\(ref.current, \(\) => close.current\(\)\)[\s\S]*?\}, \[present\]\)/)
+})
+
+test('native summary can receive focus in the admin editor modal', () => {
+  const { doc, root, first, key } = setup()
+  const summary = new Element(doc, { tag: 'summary' })
+  root.children = [summary, first]
+  const cleanup = mountModalFocus(root, () => {})
+  assert.equal(key('Tab').prevented,true)
+  assert.equal(doc.activeElement,summary)
+  key('Tab',true)
+  assert.equal(doc.activeElement,first)
+  cleanup()
 })

@@ -78,7 +78,7 @@ function setup({quiz=false, feedPresent=true, access=false}={}){
   CoursePayment:{CoursePaymentAction:'payment',useCoursePaymentRecovery(){}},FriendUnlock:{AccessTiersNote:'note',FriendUnlockCard:'friend'},LearningMotion:{EditorialCards:'cards',LearningScene:'scene'},visibility:{useElementVisible:()=>({})},
   Course:{useCourseViewTelemetry(){}},PracticeArtwork:{PracticeArtwork:'artwork'},PracticeReader:{PracticeReader:'reader'},CoursePathway:{CoursePathway:'pathway'},
   'course-checkout':{openCourseAccess(){throw new Error('Payments must not be used')}},
-  'og-practice':{practiceProgressStorageKey,practiceProjectLesson,visiblePracticeCourses:()=>[outline],ogPracticeCourses:[outline],practiceMatches:()=>true,practiceTopics:['Все'],practicePath:(...parts)=>'/og-practice/'+parts.join('/'),readPracticeProgress:()=>progress,writePracticeProgress:(_scope,next)=>{progress=next},subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null},
+  'og-practice':{practiceProgressStorageKey,practiceProjectLesson,visiblePracticeCourses:()=>[outline],ogPracticeCourses:[outline],practiceMatches:()=>true,findPracticeMatchingLesson:()=>undefined,practiceTopics:['Все'],practicePath:(...parts)=>'/og-practice/'+parts.join('/'),readPracticeProgress:()=>progress,writePracticeProgress:(_scope,next)=>{progress=next},subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null},
  }
  const cache={}
  function load(file){if(cache[file])return cache[file];const module={exports:{}};vm.runInNewContext(compiled[file],{module,exports:module.exports,require(id){
