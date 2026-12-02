@@ -78,7 +78,7 @@ function setup() {
  function practice(path) {
   const root=mount(load('screens/home/OGPractice.tsx').OGPractice,{path,go(){}})
   let child,childKey,childType
-  return {render(){const element=root.render();if(!child||childKey!==element.key||childType!==element.type){child?.unmount();child=mount(element.type,element.props);childKey=element.key;childType=element.type}return child.render()},unmount(){child?.unmount();root.unmount()}}
+  return {render(){const element=root.render();const isLesson=path.split('/').filter(Boolean).length===3;const type=isLesson?load('screens/home/OGPractice.tsx').SecurePracticeLesson:element.type;const props=isLesson?{course:element.props.course,lesson:element.props.first,go:element.props.go}:element.props;if(!child||childKey!==element.key||childType!==type){child?.unmount();child=mount(type,props);childKey=element.key;childType=type}return child.render()},unmount(){child?.unmount();root.unmount()}}
  }
  function lessonScreen() {
   const root=mount(load('screens/Lesson.tsx').LessonScreen,{id:90})
@@ -234,7 +234,7 @@ test('failed reading completion leaves progress unchanged and allows an explicit
 
 test('owner-tagged practice results hide old content even without the parent remount', async () => {
  const h=setup(), root=h.mount(h.load('screens/home/OGPractice.tsx').OGPractice,{path:'/og-practice/foundations/one',go(){}})
- const element=root.render(), child=h.mount(element.type,element.props)
+ const element=root.render(), child=h.mount(h.load('screens/home/OGPractice.tsx').SecurePracticeLesson,{course:element.props.course,lesson:element.props.first,go:element.props.go})
  child.render();await settle();assert.equal(child.render().props.userId,'live:7')
  h.state.me={...h.state.me,id:8}
  const loading=child.render()

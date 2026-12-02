@@ -4,6 +4,16 @@ Every three days, the Codex automation researches and publishes a batch of disti
 
 The CLI validates structure, dates, duplication, text overlap and cover image accessibility/identity. It cannot establish that a source is primary, that an announcement happened, that an image depicts that announcement, or that claims are true; the researching automation must do those checks. The CLI fetches image bytes but does not fact-check article pages or generate content.
 
+## Editorial direction for OG CRE8R
+
+Write Russian news for creators, designers and people building with AI. Lead with the actual change and its significance. Prefer concrete details, a real interface or a worked example where the source supports it. The reader should understand what changed, who can use it and any meaningful availability, price or rollout limits. Attribute claims and comparisons to the source.
+
+Choose length and structure for each story. A small update can be short. A consequential launch can have a deeper explanation, a comparison, annotated screenshots or a concise example. Do not use a fixed sequence of headings or pad stories to match a word count. Avoid routine rhetorical questions, formulaic conclusions and promotional language. Preserve dates and distinguish announcements from observed tests.
+
+Use the official announcement's actual product screenshot, demonstration frame or relevant before-and-after example when available, in addition to the cover. Give each image a useful alt text and a short caption naming its source and what it shows. Verify that it opens and genuinely depicts the feature. The in-article image must be different from the cover when the source supplies a useful second image. Keep source attribution and use imagery with appropriate rights. When no suitable verified image is available, report that gap; do not substitute a fabricated interface or unrelated stock image.
+
+Recheck time-limited promotions and update availability before publishing. A finished promotion must be dated and described as finished. Preserve existing article IDs, URLs, engagement, entitlements and publication order when editing existing news. Verify an already-sent Telegram message separately from its in-app article, and do not create an unsolicited repeat announcement.
+
 ## Run
 
 Use Node 24 and the authenticated installed Supabase executable. For a separately maintained private source corpus, set both `OG_PRIVATE_TRAINING_FILE` and `OG_PRIVATE_PATHS_FILE` to absolute local JSON paths. Both inputs are required in that mode. The CLI rejects a missing or invalid corpus before connecting. Store the files and credentials outside the public repository; it never prints course bodies. Set `SUPABASE_CLI` to its absolute executable path and explicitly set `RELEASE_PROJECT_REF=dcdepwdxvadhludnubis`. Run from this checkout:
@@ -15,7 +25,7 @@ node scripts/publish-news.mjs --file test-results/news-draft.json --publish
 
 Omitting the mode defaults to dry run. Dry run performs a targeted read and validation with **no database writes**. Keep the draft identical between review and publication. The JSON file accepts one article object for compatibility or an array of **1–20 article objects**. `--publish` inserts the new articles together as published standalone `lesson` rows, with `course_id=null`, `news_eligible=true`, and editorial metadata. It does not edit existing lessons, deploy APIs, apply migrations, or send Telegram messages. It requires the news/editorial schema migration to be present.
 
-The JSON object contains `title` (8–240 characters), `subtitle` (8–500), `body` (at least 80 words, at most 50,000 characters), `category` (2–80), `minutes` (integer 1–30), `event_on` (`YYYY-MM-DD`), and a required public HTTPS `cover_url`. Optional presentation fields are `emoji` and `gradient`. Include the ISO event date and at least one complete primary source URL visibly in `body`, so readers using older APIs can see provenance.
+The JSON object contains `title` (8–240 characters), `subtitle` (8–500), `body` (100–50,000 characters; choose the length that the announcement warrants), `category` (2–80), `minutes` (integer 1–30), `event_on` (`YYYY-MM-DD`), and a required public HTTPS `cover_url`. Optional presentation fields are `emoji` and `gradient`. Include the ISO event date and at least one complete primary source URL visibly in `body`, so readers using older APIs can see provenance.
 
 `editorial` must contain `kind: "update"`, `checked_on`, `review_due`, `reviewer`, and `sources: [{"title": "Official announcement", "url": "https://official.example/blog/announcement"}]`. Event dates must be within the preceding seven calendar days, never future dates. The check must have happened today or yesterday, after the event date; the next review must not be overdue. Dates use `Asia/Qyzylorda`. URL shape validation does not prove source authority.
 
