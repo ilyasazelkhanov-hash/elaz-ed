@@ -195,6 +195,7 @@ export function SecurePracticeLesson({course, lesson, go, continuous = false}: {
  // Owner tags make render safety independent of the parent's keyed remount and effect timing.
  const currentResult = result?.id === id && result?.courseId === courseId && result?.owner === owner ? result : null
  const loaded = currentResult?.lesson ?? null, error = currentResult?.error
+ const completed = !!loaded?.completed || !!remote?.completed
  useEffect(() => {
   if (!me?.id || !courseId || !loaded || !loaded.free_preview || live?.access || loaded.course_id !== courseId) return
   const key = `${me.id}:${courseId}:${loaded.id}`
@@ -209,12 +210,12 @@ export function SecurePracticeLesson({course, lesson, go, continuous = false}: {
  const finish = async () => {
   const token = session.current
   const current = () => !!token?.active && session.current === token && useStore.getState().me?.id === account
-  if (!current() || finishing.current || loaded.completed) return
+  if (!current() || finishing.current || completed) return
   finishing.current = true; setBusy(true)
   try {
    const store = useStore.getState(), response = await api.complete(loaded.id, [])
    if (!current()) return
-   store.setMe(response.me); store.patchCard(loaded.id, {completed: true}); setResult({id: loaded.id, courseId: loaded.course_id!, owner, lesson: {...loaded, completed: true}})
+   store.setMe(response.me); store.markLessonCompleted(loaded.id); setResult({id: loaded.id, courseId: loaded.course_id!, owner, lesson: {...loaded, completed: true}})
    const progress = readPracticeProgress(scope); writePracticeProgress(scope, {lastLesson: lesson.key, done: [...progress.done, lesson.key]})
    if (!response.already) store.toast('Ознакомление отмечено' + (response.gained ? ` · +${response.gained} XP за участие` : ''))
    await store.boot()
@@ -222,7 +223,7 @@ export function SecurePracticeLesson({course, lesson, go, continuous = false}: {
   finally {if (current()) {finishing.current = false; setBusy(false)}}
  }
  return <PracticeReader continuous={continuous} course={course} lesson={{key: lesson.key, title: loaded.title, minutes: loaded.minutes, subtitle: loaded.subtitle, body: loaded.body}} index={index} total={course.lessons.length} userId={account === undefined ? undefined : `${scope.mode}:${account}`} onBack={back} onPrevious={previous ? () => go(practicePath(course.key, previous.key)) : undefined} onNext={next ? () => go(practicePath(course.key, next.key)) : undefined}>
-  <div className="mt-5 rounded-[22px] border border-line bg-card p-4"><p className="text-sm font-semibold">{loaded.quiz.length ? 'Проверка понимания' : loaded.completed ? 'Ознакомление отмечено' : 'Отметить ознакомление'}</p><p className="mt-2 text-xs leading-relaxed text-mute">{loaded.quiz.length ? 'Квиз проверяет ответы по уроку. Он не проверяет твою практическую работу или итоговый проект.' : 'Это твоя отметка о знакомстве с материалом, без проверки работы. Сохрани свой результат отдельно и сверь его с критериями практики.'} {isDemo ? 'Демо: отметка относится только к этому режиму.' : 'Отметка сохраняется в аккаунте.'}</p>{loaded.quiz.length > 0 ? <Tap onClick={() => useStore.getState().push({type: 'lesson', id: loaded.id})} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet px-3 text-sm font-semibold text-on-violet">{loaded.completed ? 'Повторить проверку' : 'Проверить понимание'}<ArrowRight size={17}/></Tap> : <Tap onClick={finish} disabled={busy || loaded.completed} className={'mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold ' + (loaded.completed ? 'border-mint/30 bg-mint/10 text-success' : 'border-violet bg-violet text-on-violet')}>{loaded.completed ? <><Check size={17}/>Ознакомление отмечено</> : busy ? 'Сохраняем…' : <>Я ознакомился<Check size={17}/></>}</Tap>}</div>
+  <div data-navigation-busy={busy || undefined} className="mt-5 rounded-[22px] border border-line bg-card p-4"><p className="text-sm font-semibold">{loaded.quiz.length ? 'Проверка понимания' : completed ? 'Ознакомление отмечено' : 'Отметить ознакомление'}</p><p className="mt-2 text-xs leading-relaxed text-mute">{loaded.quiz.length ? 'Квиз проверяет ответы по уроку. Он не проверяет твою практическую работу или итоговый проект.' : 'Это твоя отметка о знакомстве с материалом, без проверки работы. Сохрани свой результат отдельно и сверь его с критериями практики.'} {isDemo ? 'Демо: отметка относится только к этому режиму.' : 'Отметка сохраняется в аккаунте.'}</p>{loaded.quiz.length > 0 ? <Tap onClick={() => useStore.getState().push({type: 'lesson', id: loaded.id})} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet px-3 text-sm font-semibold text-on-violet">{completed ? 'Повторить проверку' : 'Проверить понимание'}<ArrowRight size={17}/></Tap> : <Tap onClick={finish} disabled={busy || completed} className={'mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold ' + (completed ? 'border-mint/30 bg-mint/10 text-success' : 'border-violet bg-violet text-on-violet')}>{completed ? <><Check size={17}/>Ознакомление отмечено</> : busy ? 'Сохраняем…' : <>Я ознакомился<Check size={17}/></>}</Tap>}</div>
   {!live?.access && !allLessonsFree(course, live, feed) && <div className="mt-4 rounded-[22px] border border-violet/20 bg-violet/8 p-4"><p className="text-sm font-semibold">Это бесплатный пробный урок</p><p className="mt-2 text-xs leading-relaxed text-mute">Продолжение и итоговый проект входят в полную программу.</p>{live && <CoursePaymentAction course={live}/>}</div>}
  </PracticeReader>
 }

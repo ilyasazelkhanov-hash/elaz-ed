@@ -32,12 +32,13 @@ function LessonSession({ id, from, post = false }: { id: number; from?: Inset; p
   const courses = useStore((s) => s.courses)
   const me = useStore((s) => s.me)!
   const pop = useStore((s) => s.pop)
-  const { setMe, patchCard, setReward, toast, guard } = useStore.getState()
+  const { setMe, patchCard, markLessonCompleted, setReward, toast, guard } = useStore.getState()
   const [lesson, setLesson] = useState<Lesson | null>(null)
   const [failed, setFailed] = useState<false | 'load' | 'locked'>(false)
   const [answers, setAnswers] = useState<number[] | null>(null)
   const [quizResult, setQuizResult] = useState<LessonQuizAttempt | null>(null)
   const [busy, setBusy] = useState(false)
+  const completing = useRef(false)
   const [revision,setRevision]=useState(0)
   const draftKey = learningDraftKey(isDemo ? 'og-demo' : 'og-live', me?.id, id)
   const restoredScroll = useRef(false)
@@ -96,20 +97,22 @@ function LessonSession({ id, from, post = false }: { id: number; from?: Inset; p
   }
 
   const finish = async () => {
-    if (!lesson || busy) return
+    if (!lesson || completed || completing.current) return
+    completing.current = true
     setBusy(true)
     try {
       const fromXp = me.xp
       const res = await api.complete(id, answers ?? [], quizResult?.attemptId)
       setMe(res.me)
       clearLearningDraft(draftKey)
-      patchCard(id, { completed: true })
+      markLessonCompleted(id)
       setLesson({ ...lesson, completed: true })
       if (!res.already) setReward({ result: res, fromXp, lessonId: id })
     } catch (e) {
       guard(e)
       toast(errorText(e))
     } finally {
+      completing.current = false
       setBusy(false)
     }
   }
@@ -155,7 +158,7 @@ function LessonSession({ id, from, post = false }: { id: number; from?: Inset; p
 
   return (
     <motion.div
-      className="absolute inset-0 z-30 bg-bg"
+      className="absolute inset-0 z-30 bg-bg" data-navigation-busy={busy || undefined}
       initial={from ? { clipPath: clip(from, 26), opacity: 0.6 } : { y: '100%' }}
       animate={from ? { clipPath: clip(OPEN, 0), opacity: 1 } : { y: 0 }}
       exit={from ? { clipPath: clip(from, 26), opacity: 0 } : { y: '100%' }}
@@ -385,7 +388,7 @@ function Quiz({ lessonId, topic, onReviewLesson, quiz: initialQuiz, practice, on
   )
 
   return (
-    <div className="rounded-[26px] border border-line bg-card p-4">
+    <div data-navigation-busy={submitting || undefined} className="rounded-[26px] border border-line bg-card p-4">
       <div className="flex items-center gap-2.5">
         <Emoji char="🕹️" size={22} />
         <p className="font-display text-[15px] font-semibold">Квиз</p>
