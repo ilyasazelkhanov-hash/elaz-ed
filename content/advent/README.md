@@ -47,11 +47,11 @@
    ```
 
    До даты старта на главной висит баннер «Скоро открытие». Через `days + grace` дней после старта баннер исчезает сам.
-5. Ежедневные пуши и напоминания. Нужны расширения `pg_cron` и `pg_net` (Supabase → Database → Extensions).
+5. Ежедневные пуши и напоминания. Один вызов `advent_push` отправляет одну пачку до 1000 подписчиков и запоминает курсор, поэтому расписание повторяет вызов каждые две минуты в течение часа: до 30 000 получателей. После последней пачки вызовы отвечают `already_completed` и ничего не шлют. Расписание раз в сутки (`0 5 * * *`) доставляет пуш только первой тысяче. Нужны расширения `pg_cron` и `pg_net` (Supabase → Database → Extensions).
    - **Утренний пуш (открытие двери):** 05:00 UTC = 10:00 в Алматы:
 
    ```sql
-   select cron.schedule('advent-push-morning', '0 5 * * *', $$
+   select cron.schedule('advent-push-morning', '*/2 5 * * *', $
      select net.http_post(
        url := 'https://<проект>.supabase.co/functions/v1/api/advent_push',
        headers := jsonb_build_object('Content-Type', 'application/json',
@@ -64,7 +64,7 @@
    - **Вечернее напоминание («Дверь скоро закроется, не потеряй стрик»):** 14:00 UTC = 19:00 в Алматы, мягко напоминает только тем, кто ещё не открыл сегодняшнюю дверь:
 
    ```sql
-   select cron.schedule('advent-push-evening', '0 14 * * *', $$
+   select cron.schedule('advent-push-evening', '*/2 14 * * *', $
      select net.http_post(
        url := 'https://<проект>.supabase.co/functions/v1/api/advent_push',
        headers := jsonb_build_object('Content-Type', 'application/json',

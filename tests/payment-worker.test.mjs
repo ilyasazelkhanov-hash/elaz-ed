@@ -35,3 +35,16 @@ test('refund batch deadline stops a stalled claim before any Telegram call',asyn
  const rejected=assert.rejects(pending,/request_timeout/)
  t.mock.timers.tick(60000);await rejected;assert.equal(called,false)
 })
+
+test('refund worker closes a retry for every Telegram spelling of an already refunded charge',async()=>{
+ for(const description of ['Bad Request: CHARGE_ALREADY_REFUNDED','Bad Request: PAYMENT_ALREADY_REFUNDED','Bad Request: ALREADY_REFUNDED']){
+  const finishes=[]
+  const db={rpc:async(name,args)=>name==='claim_payment_refunds'?{data:[{charge_id:'a',user_id:1,lease_token:'lease-a'}]}:(finishes.push(args),{data:true})}
+  assert.deepEqual(await processRefundJobs(db,async()=>({ok:false,description})),{completed:1,failed:0},description)
+  assert.equal(finishes[0].p_ok,true,description)
+ }
+ const finishes=[]
+ const db={rpc:async(name,args)=>name==='claim_payment_refunds'?{data:[{charge_id:'a',user_id:1,lease_token:'lease-a'}]}:(finishes.push(args),{data:true})}
+ assert.deepEqual(await processRefundJobs(db,async()=>({ok:false,description:'Bad Request: CHARGE_NOT_FOUND'})),{completed:0,failed:1})
+ assert.equal(finishes[0].p_ok,false)
+})

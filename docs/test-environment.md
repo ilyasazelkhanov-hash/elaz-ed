@@ -10,4 +10,6 @@ CI использует Windows, Node 24.19.0, Python 3.12.10 и FFmpeg/ffprobe 
 
 Отдельная проверка нескольких assessment: `npm run test:multiple-assessments`. Новые регрессии платежей и достижений: `npm run test:audit-remediation`. Браузерная проверка использует scripts/ui-accessibility-browser.cjs с Playwright и запущенным Vite; её результаты фиксируются отдельно от unit/SQL.
 
+Задание verify идёт на Windows, задания мастера, Edge API и проверки типов - на Ubuntu. 2 декабря 2026 полный набор прошёл локально на Linux: Node 24.22.3, Python 3.13, FFmpeg 6.1, 54 этапа из 54. Это локальный прогон, не замена CI. Если установленный Chromium не совпадает со сборкой Playwright из `package.json`, браузерные скрипты не стартуют: нужен `npx playwright install chromium` или `PLAYWRIGHT_BROWSERS_PATH` с подходящей сборкой.
+
 Workflow обязателен в коде для push main и pull_request; включение required status check в настройках защиты ветки GitHub выполняется владельцем репозитория отдельно. Само наличие workflow не изменяет настройки защиты ветки.

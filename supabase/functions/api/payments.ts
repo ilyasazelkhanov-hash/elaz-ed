@@ -3,6 +3,9 @@ import { withDeadline } from './telegram.ts'
 type Database = { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data?: any; error?: any }> }
 type Telegram = (method: string, body: Record<string, unknown>, signal?: AbortSignal) => Promise<{ ok: boolean; description?: string }>
 export const REFUND_BATCH_TIMEOUT_MS = 60_000
+// Telegram answers a repeated refund with CHARGE_ALREADY_REFUNDED. An underscore is a word
+// character, so the prefix has to be part of the pattern: \b never matches inside CHARGE_ALREADY.
+const ALREADY_REFUNDED = /\b(?:CHARGE_|PAYMENT_)?ALREADY_REFUNDED\b/i
 
 // Jobs are durable before contacting Telegram. Leases fence concurrent workers;
 // ALREADY_REFUNDED safely closes retries after a remote success and local failure.
@@ -21,7 +24,7 @@ export async function processRefundJobs(db: Database, telegram: Telegram, charge
     let ok = false, error: string | null = null
     try {
      const result = await telegram('refundStarPayment', { user_id: job.user_id, telegram_payment_charge_id: job.charge_id }, signal)
-     ok = result.ok || /\b(?:PAYMENT_)?ALREADY_REFUNDED\b/i.test(result.description ?? '')
+     ok = result.ok || ALREADY_REFUNDED.test(result.description ?? '')
      if (!ok) error = result.description ?? 'telegram_refund_failed'
     } catch (e) { error = String(e) }
     signal.throwIfAborted()

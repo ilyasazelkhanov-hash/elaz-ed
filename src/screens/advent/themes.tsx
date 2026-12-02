@@ -202,20 +202,24 @@ const BULBS = ['#ff4d6d', '#ffd166', '#3ee08f', '#5ab8ff', '#ff9f43']
 
 function Garland({ compact }: { compact: boolean }) {
   const n = compact ? 9 : 13
+  // На карточке главной гирлянда ниже и мельче: лампочки остаются над заголовком, а не поверх него.
+  const height = compact ? 22 : 40
+  const top = compact ? 1 : 9
+  const sag = compact ? 5 : 14
   return (
-    <div className="absolute inset-x-0 top-0" style={{ height: 40 }}>
+    <div className="absolute inset-x-0 top-0" style={{ height }}>
       <svg className="absolute inset-x-0 top-0 h-full w-full" viewBox="0 0 400 40" preserveAspectRatio="none">
         <path d="M-10 6 Q50 34 100 12 T200 12 T300 12 T410 8" stroke="#1d2b3f" strokeWidth="2" fill="none" />
       </svg>
       {Array.from({ length: n }, (_, i) => {
         const x = (i + 0.5) / n
         // Лампочки висят на той же волне, что и провод
-        const y = 9 + Math.abs(Math.sin(x * Math.PI * 2 + 0.6)) * 14
+        const y = top + Math.abs(Math.sin(x * Math.PI * 2 + 0.6)) * sag
         const color = BULBS[i % BULBS.length]
         return (
           <span key={i} className="absolute" style={{ left: `${x * 100}%`, top: y, transform: 'translateX(-50%)' }}>
-            <span className="block h-1.5 w-1 rounded-sm bg-[#2b3a4f]" style={{ marginLeft: 3 }} />
-            <span className="fx-bulb block h-[13px] w-[10px] rounded-full" style={{ background: color, color, animationDelay: `${(i % 4) * 0.35}s` }} />
+            <span className={`block rounded-sm bg-[#2b3a4f] ${compact ? 'h-1 w-[3px]' : 'h-1.5 w-1'}`} style={{ marginLeft: compact ? 2 : 3 }} />
+            <span className={`fx-bulb block rounded-full ${compact ? 'h-[9px] w-[7px]' : 'h-[13px] w-[10px]'}`} style={{ background: color, color, animationDelay: `${(i % 4) * 0.35}s` }} />
           </span>
         )
       })}

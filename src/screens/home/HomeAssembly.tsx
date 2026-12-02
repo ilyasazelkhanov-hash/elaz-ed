@@ -7,7 +7,7 @@ const LABELS = ['Идея', 'Практика', 'Готово']
 type Frame = { x: number; y: number; width: number; height: number }
 
 /** Decorative choreography only. Never clones, hides or delays the real page. */
-export function HomeAssembly({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
+export function HomeAssembly({ scroller }: { scroller: RefObject<HTMLElement | null> }) {
   const [frames, setFrames] = useState<Frame[]>([])
   const claimed = useRef(false)
   const reveals = useRef<Animation[]>([])
