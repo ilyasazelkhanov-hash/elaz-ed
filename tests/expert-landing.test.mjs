@@ -1,0 +1,124 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {access, mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import {buildExpertPage, buildRobots, buildSitemap, checkExpert, EXPERT_CONTENT, EXPERT_PATH, prerenderExpert, publicPagePaths} from '../scripts/expert-prerender.mjs'
+import {buildFreeStartPages} from '../scripts/free-start-prerender.mjs'
+import {scanText} from '../scripts/copy-slop.mjs'
+
+const root = new URL('../', import.meta.url)
+const SITE = 'https://elaz-ed.vercel.app'
+const content = JSON.parse(readFileSync(new URL(EXPERT_CONTENT, root), 'utf8'))
+const html = buildExpertPage(content, {siteUrl: SITE})
+const meta = (page, key) => page.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)"`))?.[1]
+const visible = page => page.slice(page.indexOf('<main>')).replace(/<[^>]+>/g, ' ')
+const sampleCase = {title: 'Клуб для школы <b>дизайна</b>', client: 'Школа & партнёры', result: 'Запустили приложение за три недели.'}
+
+test('the author page carries a complete link preview and one canonical address', () => {
+ assert.match(html, /^<!doctype html>\n<html lang="ru">/)
+ const title = html.match(/<title>([^<]+)<\/title>/)[1]
+ assert.equal(title, `${content.name}: ${content.tagline} · OG CRE8R²`)
+ assert.equal(meta(html, 'description'), content.description)
+ assert.ok(content.description.length >= 60 && content.description.length <= 200)
+ assert.equal(meta(html, 'og:description'), content.description)
+ assert.equal(meta(html, 'og:type'), 'profile')
+ assert.equal(meta(html, 'og:url'), SITE + EXPERT_PATH)
+ assert.equal(html.match(/<link rel="canonical" href="([^"]+)"/)[1], SITE + EXPERT_PATH)
+ assert.equal((html.match(/rel="canonical"/g) ?? []).length, 1)
+ assert.equal(meta(html, 'og:image'), `${SITE}/og/ilyas.png`)
+ assert.equal(meta(html, 'og:image:width'), '1200'); assert.equal(meta(html, 'og:image:height'), '630')
+ assert.equal(meta(html, 'twitter:card'), 'summary_large_image')
+})
+
+test('the page needs no JavaScript, links only to known addresses and follows the copy rules', () => {
+ const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+ assert.equal(scripts.length, 1)
+ assert.match(scripts[0][1], /type="application\/ld\+json"/)
+ const data = JSON.parse(scripts[0][2])
+ assert.equal(data['@type'], 'ProfilePage'); assert.equal(data.mainEntity['@type'], 'Person'); assert.equal(data.mainEntity.name, content.name)
+ for (const link of data.mainEntity.sameAs ?? []) assert.match(link, /^https:\/\/t\.me\/(?:OGCRE8R|elazart)$/)
+ assert.doesNotMatch(html, /\son[a-z]+=|javascript:|<iframe|<form|<img|https?:\/\/(?!elaz-ed\.vercel\.app|t\.me\/(?:elazart_bot|OGCRE8R|elazart)\b|schema\.org)/)
+ const publicPages = new Set([EXPERT_PATH, ...buildFreeStartPages().keys()])
+ const links = [...html.slice(html.indexOf('<main>')).matchAll(/<a\b[^>]*href="([^"]+)"([^>]*)>/g)]
+ assert.ok(links.length >= 4)
+ for (const [, href, rest] of links) {
+  if (href.startsWith('/')) assert.ok(publicPages.has(href), `${href} is not a public page`)
+  else { assert.match(href, /^https:\/\/t\.me\/(?:elazart_bot|OGCRE8R|elazart)(?:\?start=[\w-]+)?$/); assert.match(rest, /rel="noopener"/) }
+ }
+ assert.equal((html.match(/<h1>/g) ?? []).length, 1)
+ assert.doesNotMatch(html, /[—–]/, 'long dash')
+ assert.deepEqual(scanText(visible(html)).hits, [])
+ assert.doesNotMatch(html, /Тренировки не ставят оценку/, 'the training note belongs to the free start pages')
+ assert.ok(html.includes(`<p class="note">${content.note}</p>`))
+})
+
+test('both buttons repeat after the content', () => {
+ const buttons = [...html.matchAll(/<a class="btn (main|alt)" href="([^"]+)"/g)].map(match => `${match[1]} ${match[2]}`)
+ assert.deepEqual(buttons, [`main ${content.primary.href}`, `alt ${content.secondary.href}`, `main ${content.primary.href}`, `alt ${content.secondary.href}`])
+})
+
+test('cases appear only when the content file lists them, and nothing is shown for an empty list', () => {
+ const without = buildExpertPage({...content, cases: []}, {siteUrl: SITE})
+ assert.ok(!without.includes(`<h2>${content.casesTitle}</h2>`))
+ const withCase = buildExpertPage({...content, cases: [sampleCase]}, {siteUrl: SITE})
+ assert.ok(withCase.includes(`<h2>${content.casesTitle}</h2>`))
+ assert.ok(withCase.includes('<b>Клуб для школы &lt;b&gt;дизайна&lt;/b&gt;</b><small>Школа &amp; партнёры</small><span>Запустили приложение за три недели.</span>'))
+ assert.doesNotMatch(visible(withCase), /[<>]/)
+ // Optional blocks disappear together with their headings.
+ const bare = buildExpertPage({...content, facts: [], principles: [], channel: null, cases: []})
+ assert.ok(!bare.includes('class="facts"') && !bare.includes(`<h2>${content.principlesTitle}</h2>`) && !bare.includes(content.channel.href))
+ assert.equal((bare.match(/<h2>/g) ?? []).length, 1)
+})
+
+test('a broken or unsafe content file stops the build', () => {
+ assert.doesNotThrow(() => checkExpert(content))
+ const broken = change => () => checkExpert({...structuredClone(content), ...change})
+ assert.throws(broken({name: ''}), /name must be a non-empty string/)
+ assert.throws(broken({description: 'Коротко'}), /at least 60 characters/)
+ assert.throws(broken({description: 'д'.repeat(201)}), /longer than 200/)
+ assert.throws(broken({offers: []}), /offers must have from 1 to 4 items/)
+ assert.throws(broken({cases: [{title: 'Без результата'}]}), /cases\[0\]\.result/)
+ for (const href of ['https://example.com', 'https://t.me/someone_else', 'http://t.me/elazart', 'javascript:alert(1)', '//evil.example', '/start?next=//evil', 'https://t.me/elazart/../x']) {
+  assert.throws(broken({secondary: {label: 'Написать', href}}), /local path or a known Telegram address/, href)
+ }
+ assert.doesNotThrow(broken({primary: {label: 'Открыть в Telegram', href: 'https://t.me/elazart_bot?start=open_courses_start'}}))
+})
+
+test('without a known address the links stay root-relative and no sitemap is written', async () => {
+ const local = buildExpertPage(content)
+ assert.equal(meta(local, 'og:image'), '/og/ilyas.png'); assert.equal(meta(local, 'og:url'), EXPERT_PATH)
+ const dist = await mkdtemp(path.join(tmpdir(), 'expert-'))
+ assert.deepEqual(await prerenderExpert({distDir: dist, siteUrl: ''}), {pages: 1, sitemap: 0})
+ assert.equal(await readFile(path.join(dist, 'ilyas', 'index.html'), 'utf8'), local)
+ await assert.rejects(access(path.join(dist, 'sitemap.xml')))
+ await assert.rejects(access(path.join(dist, 'robots.txt')))
+})
+
+test('the sitemap lists exactly the prerendered public pages of the build', async () => {
+ const dist = await mkdtemp(path.join(tmpdir(), 'expert-'))
+ for (const folder of ['start', 'start/warmup', 'courses', 'courses/BI-101', 'learning/demo-qa', 'assets']) {
+  await mkdir(path.join(dist, folder), {recursive: true})
+  await writeFile(path.join(dist, folder, 'index.html'), '<!doctype html>')
+ }
+ await writeFile(path.join(dist, 'index.html'), '<!doctype html>')
+ assert.deepEqual(await prerenderExpert({distDir: dist, siteUrl: SITE}), {pages: 1, sitemap: 5})
+ const expected = ['/courses', '/courses/BI-101', '/ilyas', '/start', '/start/warmup']
+ assert.deepEqual(await publicPagePaths(dist), expected)
+ const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8')
+ assert.equal(sitemap, buildSitemap(expected, SITE))
+ assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), expected.map(pathname => SITE + pathname))
+ assert.doesNotMatch(sitemap, /demo-qa|assets|<loc>https:\/\/elaz-ed\.vercel\.app\/?<\/loc>/)
+ assert.equal(await readFile(path.join(dist, 'robots.txt'), 'utf8'), buildRobots(SITE))
+ assert.equal(buildRobots(SITE), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`)
+ assert.equal(await readFile(path.join(dist, 'ilyas', 'index.html'), 'utf8'), html)
+})
+
+test('hosting serves the page before the app shell catches the route', () => {
+ const {rewrites} = JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8'))
+ const sources = rewrites.map(rule => rule.source), shell = sources.findIndex(source => source.startsWith('/((?!assets/)'))
+ const index = sources.indexOf(EXPERT_PATH)
+ assert.ok(index >= 0 && index < shell)
+ assert.equal(rewrites[index].destination, `${EXPERT_PATH}/index.html`)
+})

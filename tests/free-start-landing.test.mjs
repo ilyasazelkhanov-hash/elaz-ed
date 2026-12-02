@@ -108,7 +108,7 @@ test('hosting serves each page before the app shell catches the route', () => {
 })
 
 test('every preview image exists as a 1200x630 PNG small enough for messengers', () => {
- const expected = ['cover', 'start', ...FREE_START_SLUGS].sort()
+ const expected = ['cover', 'start', 'ilyas', ...FREE_START_SLUGS].sort()
  assert.deepEqual(covers.map(cover => cover.file).sort(), expected)
  for (const name of expected) {
   const file = readFileSync(new URL(`public/og/${name}.png`, root))

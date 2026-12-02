@@ -30,6 +30,10 @@
       "destination": "/start/:guide/index.html"
     },
     {
+      "source": "/ilyas",
+      "destination": "/ilyas/index.html"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }
