@@ -39,11 +39,13 @@ test('every page carries a complete link preview and one canonical address', () 
  }
 })
 
-test('pages need no JavaScript and satisfy the site content policy', () => {
+test('pages work without JavaScript and satisfy the site content policy', () => {
  for (const [pathname, html] of pages) {
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-  assert.equal(scripts.length, 1, pathname)
+  // Structured data plus one same-origin file that only carries a traffic source tag into the links.
+  assert.equal(scripts.length, 2, pathname)
   assert.match(scripts[0][1], /type="application\/ld\+json"/)
+  assert.equal(scripts[1][1], ' defer src="/entry-source.js"', pathname); assert.equal(scripts[1][2], '', pathname)
   const data = JSON.parse(scripts[0][2])
   assert.equal(data['@context'], 'https://schema.org'); assert.equal(data.isAccessibleForFree, true); assert.equal(data.inLanguage, 'ru')
   assert.doesNotMatch(html, /\son[a-z]+=|javascript:|<iframe|<form|<img|https?:\/\/(?!elaz-ed\.vercel\.app|t\.me\/elazart_bot|schema\.org)/, pathname)

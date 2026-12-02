@@ -21,18 +21,21 @@ async function load(file, context = {}, modules = {}) {
   return module.exports
 }
 
+// The wrapper reads the start parameter through this module, so it gets the real one, not an empty stub.
+const tgModules={'./entry-source.ts':await load('lib/entry-source.ts')}
+
 for (const platform of ['ios','android','tdesktop']) test(`Telegram startup preserves device orientation on ${platform}`,async()=>{
   const calls=[]
   const sdk={platform,initData:'test',isVersionAtLeast:()=>true}
   for(const name of ['ready','expand','disableVerticalSwipes','requestFullscreen','lockOrientation','unlockOrientation']) sdk[name]=()=>calls.push(name)
-  const {initTelegram}=await load('lib/tg.ts',{window:{Telegram:{WebApp:sdk}},location:{search:''}})
+  const {initTelegram}=await load('lib/tg.ts',{window:{Telegram:{WebApp:sdk}},location:{search:''}},tgModules)
   initTelegram()
   assert.deepEqual(calls,platform==='tdesktop'?['ready','expand','disableVerticalSwipes']:['ready','expand','disableVerticalSwipes','requestFullscreen'])
 })
 
 test('startup remains safe outside Telegram and with an old incomplete SDK',async()=>{
   for(const sdk of [undefined,{platform:'ios',initData:'test',isVersionAtLeast:()=>false}]) {
-    const {initTelegram}=await load('lib/tg.ts',{window:{Telegram:{WebApp:sdk}},location:{search:''}})
+    const {initTelegram}=await load('lib/tg.ts',{window:{Telegram:{WebApp:sdk}},location:{search:''}},tgModules)
     assert.doesNotThrow(()=>initTelegram())
   }
 })

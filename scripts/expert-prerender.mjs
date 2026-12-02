@@ -79,7 +79,7 @@ function expertPage(content) {
 <ul class="plain"><li class="card"><a href="${e(content.channel.href)}"${external(content.channel.href)}><b>${e(content.channel.label)}</b><span>${e(content.channel.text)}</span></a></li></ul>` : '',
  ].filter(Boolean)
  return {
-  pathname: EXPERT_PATH, title, description: content.description, image: '/og/ilyas.png', type: 'profile', note: content.note,
+  pathname: EXPERT_PATH, title, description: content.description, image: '/og/ilyas.png', type: 'profile', note: content.note, sourceDefault: 'me',
   ld: {'@context': 'https://schema.org', '@type': 'ProfilePage', inLanguage: 'ru', mainEntity: {'@type': 'Person', name: content.name, description: content.description, ...(sameAs.length ? {sameAs} : {})}},
   body: `<p class="crumbs"><a href="/start">OG CRE8R²</a> · Автор</p>
 <h1>${e(title)}</h1>

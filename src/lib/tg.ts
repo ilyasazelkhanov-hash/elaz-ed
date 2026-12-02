@@ -1,4 +1,5 @@
 // Тонкая обёртка над Telegram WebApp SDK. Вне Telegram все вызовы молча ничего не делают.
+import { splitEntrySource } from './entry-source.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare global {
@@ -15,8 +16,11 @@ export const inTelegram = initData.length > 0
 export const platform: string = inTelegram ? String(wa?.platform ?? '') : 'web'
 export const tgUser: { id?: number; first_name?: string; photo_url?: string } = wa?.initDataUnsafe?.user ?? {}
 
-/** Параметр запуска: из прямой ссылки (startapp) или из кнопки бота (?sp=). */
-export const startParam: string = wa?.initDataUnsafe?.start_param ?? new URLSearchParams(location.search).get('sp') ?? ''
+const entry = splitEntrySource(wa?.initDataUnsafe?.start_param ?? new URLSearchParams(location.search).get('sp') ?? '')
+/** Параметр запуска: из прямой ссылки (startapp) или из кнопки бота (?sp=). Метка источника уже снята. */
+export const startParam: string = entry.param
+/** Где была опубликована ссылка, если она несла метку: Instagram, канал, страница автора. Иначе null. */
+export const entrySource = entry.source
 
 const supports = (v: string) => !!wa?.isVersionAtLeast?.(v)
 const safe = (fn: () => void) => {

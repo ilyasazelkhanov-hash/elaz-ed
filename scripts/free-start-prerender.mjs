@@ -45,7 +45,7 @@ ul.plain a{display:block;text-decoration:none;color:var(--ink)}ul.plain a b{colo
 const NOTE = 'OG CRE8R²: приложение в Telegram о работе с ИИ. Тренировки не ставят оценку и не подтверждают навык: это практика для себя. Свои ответы ты хранишь на своём устройстве.'
 
 /** Shared document for every static public page. `note` replaces the footer line for pages that are not trainings. */
-export function page({pathname, title, description, image, type, body, ld, note = NOTE}, siteOrigin) {
+export function page({pathname, title, description, image, type, body, ld, note = NOTE, sourceDefault = ''}, siteOrigin) {
  const url = siteOrigin + pathname, picture = siteOrigin + image
  return `<!doctype html>
 <html lang="ru">
@@ -70,6 +70,7 @@ export function page({pathname, title, description, image, type, body, ld, note 
 <meta name="twitter:card" content="summary_large_image">
 <style>${STYLE}</style>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+<script defer src="/entry-source.js"${sourceDefault ? ` data-default="${e(sourceDefault)}"` : ''}></script>
 </head>
 <body>
 <main>
