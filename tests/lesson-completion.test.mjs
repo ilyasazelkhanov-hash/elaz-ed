@@ -8,6 +8,7 @@ import {create} from 'zustand'
 import {fileURLToPath} from 'node:url'
 import {learningScope} from '../src/lib/learning-next.ts'
 import * as learningDrafts from '../src/lib/learning-drafts.ts'
+import {ogProjectDemos} from '../src/lib/og-project-demos.ts'
 import {plainDashes} from '../src/lib/plain-dashes.ts'
 import {practiceProgressStorageKey, practiceProjectLesson} from '../src/lib/og-practice.ts'
 
@@ -73,7 +74,7 @@ function setup({quiz=false, feedPresent=true, access=false}={}){
   tg:{inTelegram:false,canPayStars:false,haptic:{success(){},error(){}},copyText:async()=>true,shareLink(){}},
   sfx:{sfx:{good(){},bad(){},win(){}}},links:{appLink:()=>null},track:{track(){}},
   content:{isBlogPost:()=>false},Post:{PostScreen:'post'},Markdown:{Markdown:'markdown'},Video:{Video:'video'},news:{newsShareText:()=>''},shareCard:{},
-  'learning-drafts':learningDrafts,'plain-dashes':{plainDashes},'learning-next':{learningScope},CoverImage:{CoverImage:'cover'},
+  'og-project-demos':{ogProjectDemos},'learning-drafts':learningDrafts,'plain-dashes':{plainDashes},'learning-next':{learningScope},CoverImage:{CoverImage:'cover'},
   CoursePayment:{CoursePaymentAction:'payment',useCoursePaymentRecovery(){}},FriendUnlock:{AccessTiersNote:'note',FriendUnlockCard:'friend'},LearningMotion:{EditorialCards:'cards',LearningScene:'scene'},visibility:{useElementVisible:()=>({})},
   Course:{useCourseViewTelemetry(){}},PracticeArtwork:{PracticeArtwork:'artwork'},PracticeReader:{PracticeReader:'reader'},CoursePathway:{CoursePathway:'pathway'},
   'course-checkout':{openCourseAccess(){throw new Error('Payments must not be used')}},

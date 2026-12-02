@@ -11,6 +11,7 @@ import {useCourseViewTelemetry} from '../Course'
 import {Tap} from '../../ui'
 import {CoursePaymentAction, useCoursePaymentRecovery} from './CoursePayment'
 import {AccessTiersNote, FriendUnlockCard} from './FriendUnlock'
+import {ogProjectDemos} from '../../lib/og-project-demos'
 import {PracticeArtwork} from './PracticeArtwork'
 import {EditorialCards, LearningScene} from './LearningMotion'
 import {PracticeReader} from './PracticeReader'
@@ -78,6 +79,11 @@ export function OGPractice({path, go}: {path: string; go: Route}) {
     <CoursePathway key={learningScope(user, isDemo)} scope={learningScope(user, isDemo)} mode="practice" go={go}/>
    </details>
   </div>
+  {!query.trim() && filter === 'Все' && <section className="mb-4 rounded-2xl border border-line bg-card p-4" aria-label="Демо проектов">
+   <h2 className="text-sm font-semibold">Демо итоговых проектов</h2>
+   <p className="mt-1 text-xs leading-relaxed text-mute">В программе каждого курса есть открытый образец: входные данные, готовый результат и проверка.</p>
+   <a className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet" href="/learning/demo-qa/index.html" target="_blank" rel="noopener">Попробовать демо с проверкой формы<ArrowRight size={16} aria-hidden="true"/></a>
+  </section>}
   <div className={query || filter !== 'Все' ? "mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1" : "sr-only"}>
    <p role="status" className="min-w-0 break-words text-xs text-mute">{query || filter !== 'Все' ? `Найдено: ${courses.length}${filter !== 'Все' ? ' · ' + filter : ''}${query ? ' · «' + query + '»' : ''}` : `${courses.length} программ`}</p>
    {query || filter !== 'Все' ? <Tap onClick={() => {setFilter('Все'); setQuery('')}} className="min-h-11 text-xs font-semibold text-violet">Сбросить фильтры</Tap> : null}
@@ -104,15 +110,22 @@ function PracticeProgram({course, go}: {course: PracticeCourse; go: Route}) {
  const outline = course.lessons.map(lesson => ({lesson, remote: resolvePracticeLesson(live, lesson, feed)}))
  const preview = outline.find(item => item.remote?.free_preview), next = outline.find(item => item.remote && !item.remote.completed), count = outline.filter(item => item.remote?.completed).length
  const duration = course.lessons.reduce((sum, lesson) => sum + lesson.minutes, 0), projectLesson = practiceProjectLesson(course)
+ const demo = ogProjectDemos[course.key]
  const projectIndex = projectLesson ? course.lessons.indexOf(projectLesson) : -1
  return <section>
   <Tap onClick={() => go('/og-practice')} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet"><ArrowLeft size={17}/>Все курсы</Tap>
   <div className="overflow-hidden rounded-[26px] border border-line bg-card"><PracticeArtwork courseKey={course.key}/><div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[.15em] text-violet">Курс · {free ? 'Бесплатно' : offer.label}</p><h1 className="mt-2 font-display text-[27px] font-semibold leading-tight">{course.title}</h1><p className="mt-3 text-sm leading-relaxed text-mute">{course.goal}</p><p className="mt-4 flex items-center gap-2 text-xs text-mute"><Clock3 size={14}/>{course.lessons.length} уроков · {minutes(duration)} · в своём темпе</p></div></div>
   <div className="mt-4 rounded-[23px] border border-violet/20 bg-violet/8 p-5"><p className="text-xs font-semibold uppercase tracking-wide text-violet">Твой итоговый проект</p><p className="mt-2 text-sm leading-relaxed">{course.project}</p><p className="mt-3 text-xs leading-relaxed text-mute">В каждом уроке: объяснение, разобранный пример, своя работа и критерии готовности.</p><p className="mt-2 text-xs leading-relaxed text-mute">Счётчик уроков показывает прочитанное, а не качество проекта: работу здесь никто не проверяет.</p>{projectLesson && <Tap onClick={() => go(practicePath(course.key, projectLesson.key))} className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold text-violet">Задание итогового проекта<ArrowRight size={16}/></Tap>}</div>
-  {course.key === ogPracticeCourses[0].key && <details className="mt-4 rounded-2xl border border-line bg-card p-4">
-   <summary className="min-h-11 cursor-pointer py-2 font-semibold">Пример итоговой работы и инструменты</summary>
-   <p className="text-sm leading-relaxed">Например, пакет для подготовки короткого анонса: исходный бриф, сохранённая инструкция для ИИ, черновик и чек-лист проверки даты, времени и ссылки. На неполном брифе инструкция должна запросить недостающее время.</p>
-   <p className="mt-2 text-sm text-mute">Основную работу можно сделать в доступном тебе чате и текстовом редакторе. Нативные навыки и подключения зависят от сервиса и тарифа. Упражнения можно пройти вручную, если функция недоступна.</p>
+  {demo && <details className="mt-4 rounded-2xl border border-line bg-card p-4" data-og-project-demo={course.key}>
+   <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Демо проекта: {demo.title}</summary>
+   <p className="mb-3 text-xs leading-relaxed text-mute">Учебный пример. Бесплатно, без начисления XP.</p>
+   <dl className="space-y-3 text-sm leading-relaxed">
+    <div><dt className="font-semibold">Что на входе</dt><dd className="mt-1 text-mute">{demo.input}</dd></div>
+    <div><dt className="font-semibold">Что получилось</dt><dd className="mt-1 text-mute">{demo.output}</dd></div>
+    <div><dt className="font-semibold">Как проверить</dt><dd className="mt-1 text-mute">{demo.check}</dd></div>
+   </dl>
+   {course.key === 'foundations' && <p className="mt-3 text-xs leading-relaxed text-mute">Достаточно доступного ИИ-чата и текстового редактора. Если нативный навык не доступен, сохрани инструкцию в файле и повтори проверку вручную.</p>}
+   {course.key === 'coding' && <a className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet" href="/learning/demo-qa/index.html" target="_blank" rel="noopener">Проверить форму самому<ArrowRight size={16} aria-hidden="true"/></a>}
   </details>}
   <div className="mt-4 rounded-[23px] border border-line bg-card p-4" data-course-access>
    {live?.access || free ? <><p className="flex items-center gap-2 text-sm font-semibold text-success"><Check size={17}/>Доступ к курсу открыт</p><p className="mt-2 text-xs text-mute">Отмечено {count} из {course.lessons.length} уроков</p><div role="progressbar" aria-label="Отмеченные уроки" aria-valuemin={0} aria-valuemax={course.lessons.length} aria-valuenow={count} className="mt-2 h-1.5 overflow-hidden rounded-full bg-card2"><div className="h-full rounded-full bg-violet" style={{width: count / course.lessons.length * 100 + '%'}}/></div>{next && <Tap onClick={() => go(practicePath(course.key, next.lesson.key))} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet px-4 text-sm font-semibold text-on-violet">{count ? 'Продолжить курс' : 'Начать курс'}<ArrowRight size={17}/></Tap>}{!next && count === course.lessons.length && <p role="status" className="mt-3 text-sm text-success">Все уроки отмечены. Проверь свою работу по критериям итогового проекта выше. Качество проекта пока не подтверждено.</p>}</>

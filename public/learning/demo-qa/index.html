@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Проверь демо-форму · OG CRE8R</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./lab.mjs"></script>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">OG CRE8R · ПРАКТИКА ВАЙБКОДИНГА</p>
+    <h1>Нашёл баг? Докажи его.</h1>
+    <p class="lead">ИИ собрал форму записи на мастер-класс. Сверь три тестовые записи с требованиями и составь отчёт, по которому разработчик сможет исправить ошибку.</p>
+    <p class="meta">7 минут · вымышленные данные · ничего устанавливать не надо</p>
+  </header>
+
+  <section aria-labelledby="rules-title">
+    <h2 id="rules-title">1. Что обещала форма</h2>
+    <ul>
+      <li>Принимает заявку, если в имени есть хотя бы одна буква, а почта выглядит как <code>имя@домен.kz</code>.</li>
+      <li>Если данные не подходят, показывает причину и не записывает заявку.</li>
+      <li>Успешная запись даёт ровно одну заявку и показывает «Вы записаны».</li>
+    </ul>
+  </section>
+
+  <form id="exercise" novalidate>
+    <h2>2. Что получилось на самом деле</h2>
+    <p>По каждой записи выбери: форма ведёт себя по правилам или есть баг?</p>
+    <div id="cases"></div>
+    <noscript><p>Для интерактивной проверки включи JavaScript. Задание с вымышленными данными остаётся доступным в разделе «Что обещала форма».</p></noscript>
+    <div id="actions" class="actions" hidden>
+      <button type="submit">Проверить ответы</button>
+      <button type="reset" class="secondary">Начать заново</button>
+    </div>
+    <p id="score" class="score" role="status"></p>
+  </form>
+
+  <section id="debrief" hidden aria-labelledby="report-title">
+    <h2 id="report-title">3. Передай разработчику</h2>
+    <p>Выбери один баг и запиши четыре короткие строки: заголовок, шаги, ожидание и факт. Не приписывай причину, если её не проверял.</p>
+    <details>
+      <summary>Свериться с примером отчёта</summary>
+      <p><strong>Заголовок:</strong> Форма принимает почту без символа @.</p>
+      <p><strong>Шаги:</strong> Ввести «Аян» и <code>ayan.example.kz</code>. Нажать «Записаться» один раз.</p>
+      <p><strong>Ожидание:</strong> Форма показывает ошибку почты. Заявок нет.</p>
+      <p><strong>Факт:</strong> Форма показывает «Вы записаны». Появилась одна заявка.</p>
+    </details>
+  </section>
+  <a class="back" href="/?demo#/courses">Вернуться к демо OG CRE8R</a>
+</main>
+</body>
+</html>
