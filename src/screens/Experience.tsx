@@ -1,3 +1,4 @@
+import '../showcase.css'
 import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Compass, RefreshCw, Star } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -84,11 +85,11 @@ export function ClubScreen() {
   </Frame>
 }
 const showcases = [
-  { id:'coffee', mode:'club', title:'Кофейня', emoji:'☕', text:'Предзаказ, клубная карта, подарок другу и сезонная коллекция.' },
-  { id:'fashion', mode:'club', title:'Одежда', emoji:'👟', text:'Подбор образа, размеры, примерка и ранний доступ.' },
-  { id:'construction', mode:'services', title:'Строительство и услуги', emoji:'🏗️', text:'Бриф, предварительный расчёт и кабинет проекта.' },
-  { id:'company', mode:'team', title:'Компания', emoji:'🤝', text:'30 дней знакомства с командой, благодарности и события.' },
-  { id:'expert', mode:'academy', title:'Эксперт', emoji:'🎓', text:'Диагностика, маршрут, практика, наставник и клуб.' },
+  { id:'coffee', mode:'club', title:'Кофейня', emoji:'☕', category:'ЕДА И СЕРВИС', text:'Предзаказ, клубная карта, подарок другу и сезонная коллекция.' },
+  { id:'fashion', mode:'club', title:'Одежда', emoji:'👟', category:'МАГАЗИН', text:'Подбор образа, размеры, примерка и ранний доступ.' },
+  { id:'construction', mode:'services', title:'Строительство и услуги', emoji:'🏗️', category:'УСЛУГИ', text:'Бриф, предварительный расчёт и кабинет проекта.' },
+  { id:'company', mode:'team', title:'Компания', emoji:'🤝', category:'КОМАНДА', text:'30 дней знакомства с командой, благодарности и события.' },
+  { id:'expert', mode:'academy', title:'Эксперт', emoji:'🎓', category:'ОБУЧЕНИЕ', text:'Диагностика, маршрут, практика, наставник и клуб.' },
 ]
 export function ServicesScreen() {
   const { snapshot, error } = useExperience()
@@ -96,7 +97,7 @@ export function ServicesScreen() {
   const [industry,setIndustry] = useState('coffee'), [name,setName] = useState(''), [contact,setContact] = useState(''), [note,setNote] = useState(''), [busy,setBusy] = useState(false), [sent,setSent] = useState(false)
   const [requestId] = useState(() => crypto.randomUUID())
   const service = snapshot?.entities.find((e) => e.kind === 'service' && e.data.purpose === 'miniapp-brief')
-  return <Frame title="Мини-аппка для вас"><p className="text-[15px] leading-relaxed text-mute">Пять примеров того, как может работать ваше приложение. Демонстрации используют отдельные данные.</p>{showcases.map((s) => <section key={s.id} className={panel}><div className="flex items-center gap-3"><Emoji char={s.emoji} size={34}/><h2 className="font-display text-[17px]">{s.title}</h2></div><p className="my-3 text-sm leading-relaxed text-mute">{s.text}</p><div className="flex flex-wrap gap-4"><Tap className="flex items-center gap-1 text-sm text-violet" onClick={() => openShowcase(s.mode,s.id)}>Попробовать <ArrowUpRight size={16}/></Tap><Tap className="text-sm" onClick={() => { setIndustry(s.id); document.getElementById('og-service-brief')?.scrollIntoView({behavior:'smooth'}) }}>Обсудить проект</Tap></div></section>)}
+  return <Frame title="Мини-аппка для вас"><section className="business-showcase-lead"><span className="business-showcase-kicker">OG CRE8R / ПРИМЕРЫ</span><h2>Идея, которую<br/><em>можно попробовать.</em></h2><p>Пять мини-приложений для разных задач. Откройте любое и пройдите сценарий своими руками.</p><span className="business-showcase-note">Демо · отдельные данные · без настоящих заказов</span></section><div className="business-showcase-list">{showcases.map((s,index) => <section key={s.id} className="business-showcase-card"><div aria-hidden="true" className={`business-showcase-image business-showcase-image--${s.id}`}><span>{String(index+1).padStart(2,'0')}</span></div><div className="business-showcase-copy"><span className="business-showcase-category">{s.category}</span><h2>{s.title}</h2><p>{s.text}</p><div className="business-showcase-actions"><Tap aria-label={`Попробовать: ${s.title}`} className="business-showcase-open" onClick={() => openShowcase(s.mode,s.id)}>Попробовать <ArrowUpRight size={16}/></Tap><Tap className="business-showcase-brief" onClick={() => { setIndustry(s.id); document.getElementById('og-service-brief')?.scrollIntoView({behavior:'smooth'}) }}>Обсудить проект</Tap></div></div></section>)}</div>
     <form id="og-service-brief" className={`${panel} space-y-3`} onSubmit={async(e) => {
       e.preventDefault(); if (busy || sent) return
       if (!service) return toast('Приём заявок появится после подключения сервера клуба')
