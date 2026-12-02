@@ -12,10 +12,17 @@ import {plainDashes} from '../src/lib/plain-dashes.ts'
 import {practiceProgressStorageKey, practiceProjectLesson} from '../src/lib/og-practice.ts'
 
 const REPO = fileURLToPath(new URL('../', import.meta.url))
+const transformStore = (code,id) => id.replaceAll('\\','/').endsWith('/store.ts') ? code.replace('import.meta.env.DEV','false') : undefined
+test('store fixture transforms Unix and Windows module paths', () => {
+ const source = 'if (import.meta.env.DEV) {}'
+ assert.equal(transformStore(source, '/app/src/store.ts'), 'if (false) {}')
+ assert.equal(transformStore(source, String.raw`C:\app\src\store.ts`), 'if (false) {}')
+ assert.equal(transformStore(source, '/app/src/other.ts'), undefined)
+})
 const compiled = {}
 for (const file of ['store.ts', 'screens/home/OGPractice.tsx', 'screens/Lesson.tsx', 'screens/Reward.tsx', 'lib/og-course-access.ts']) {
  const build = await rolldown({input: `${REPO}/src/${file}`, external: (_id,parent) => !!parent,
-  plugins: [{name:'environment-only',transform(code,id){if(id.endsWith('/store.ts')) return code.replace('import.meta.env.DEV','false')}}],
+  plugins: [{name:'environment-only',transform:transformStore}],
   transform:{jsx:{runtime:'automatic'}}})
  try {compiled[file]=(await build.generate({format:'cjs'})).output[0].code} finally {await build.close()}
 }
