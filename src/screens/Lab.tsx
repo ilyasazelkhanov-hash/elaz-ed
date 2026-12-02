@@ -439,7 +439,7 @@ function Cloud({ onTry }: DemoProps) {
 const SPRINTS = [
   { id: 'prompt', title: 'Промпт', emoji: '✍️', headline: 'Соберите сильный промпт', task: 'Каждый приносит одну рутинную задачу. Вместе перепишите её в промпт с ролью, контекстом, ограничениями и форматом ответа.' },
   { id: 'verify', title: 'Фактчек', emoji: '🔎', headline: 'Проверьте ответ ИИ', task: 'Возьмите ответ нейросети и найдите в нём три проверяемых утверждения. Сверьте их с источниками и отметьте, что модель упустила.' },
-  { id: 'workflow', title: 'Автоматизация', emoji: '⚙️', headline: 'Найдите автоматизацию', task: 'Опишите повторяющийся процесс команды. Разбейте его на шаги и выберите один безопасный шаг, который можно автоматизировать первым.' },
+  { id: 'workflow', title: 'Автомати\u00ADзация', emoji: '⚙️', headline: 'Найдите автоматизацию', task: 'Опишите повторяющийся процесс команды. Разбейте его на шаги и выберите один безопасный шаг, который можно автоматизировать первым.' },
 ] as const
 
 /** Готовый групповой сценарий: организатор выбирает тему и отправляет приглашение в нужный чат. */
@@ -467,12 +467,12 @@ function GroupSprint({ onTry }: DemoProps) {
           <p className="text-[10px] font-bold uppercase tracking-[.17em] text-violet">Сделайте вместе</p>
           <h2 className="mt-1.5 font-display text-[19px] font-semibold leading-tight tracking-[-.04em]">Учебный спринт</h2>
         </div>
-        <span className="rounded-full border border-line bg-card2 px-2.5 py-1 text-[11px] font-semibold text-mute">20 минут</span>
+        <span className="shrink-0 whitespace-nowrap rounded-full border border-line bg-card2 px-2.5 py-1 text-[11px] font-semibold text-mute">20 минут</span>
       </div>
       <p className="relative mt-2 text-[13px] leading-snug text-mute">Выбери тему - Telegram подготовит приглашение в групповой чат.</p>
       <div className="relative mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Тема группового спринта">
         {SPRINTS.map((item) => (
-          <button key={item.id} type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)} className={`min-h-[58px] rounded-[15px] border px-1.5 py-2 text-center transition-colors ${selected === item.id ? 'border-violet/60 bg-violet/12 text-ink shadow-[inset_0_0_0_1px_rgb(165_139_255_/_0.12)]' : 'border-line bg-card2 text-mute'}`}>
+          <button key={item.id} type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)} className={`min-h-[58px] min-w-0 rounded-[15px] border px-1 py-2 text-center transition-colors ${selected === item.id ? 'border-violet/60 bg-violet/12 text-ink shadow-[inset_0_0_0_1px_rgb(165_139_255_/_0.12)]' : 'border-line bg-card2 text-mute'}`}>
             <span className="block text-[17px] leading-none" aria-hidden="true">{item.emoji}</span>
             <span className="mt-1.5 block text-[11px] font-semibold leading-tight">{item.title}</span>
           </button>
@@ -485,7 +485,7 @@ function GroupSprint({ onTry }: DemoProps) {
           <span>03 мин · старт</span><span className="h-px flex-1 bg-line"/><span>12 мин · практика</span><span className="h-px flex-1 bg-line"/><span>05 мин · итог</span>
         </div>
       </div>
-      <Tap onClick={launch} className="relative mt-3 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[16px] bg-[var(--aurora)] px-4 text-[14px] font-bold text-[#170f2e] shadow-[0_8px_24px_rgb(124_107_255_/_0.24)]">
+      <Tap onClick={launch} className="relative mt-3 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[16px] [background:var(--aurora)] px-4 text-[14px] font-bold text-[#170f2e] shadow-[0_8px_24px_rgb(124_107_255_/_0.24)]">
         <span>Отправить в группу</span><span aria-hidden="true">↗</span>
       </Tap>
       <p className="relative mt-2.5 text-center text-[10.5px] leading-snug text-faint">Предпросмотр и отправка - под твоим контролем</p>

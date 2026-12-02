@@ -19,7 +19,7 @@ import {CoursePathway} from '../courses/CoursePathway'
 
 type Route = (path: string) => void
 const minutes = (n: number) => n >= 60 ? Math.floor(n / 60) + ' ч' + (n % 60 ? ' ' + n % 60 + ' мин' : '') : n + ' мин'
-const chip = (active: boolean) => 'min-h-11 shrink-0 rounded-full border px-4 text-xs font-semibold ' + (active ? 'border-violet bg-violet/10 text-violet' : 'border-line bg-card text-mute')
+const chip = (active: boolean) => 'min-h-11 shrink-0 rounded-full border px-4 text-xs font-semibold ' + (active ? 'border-violet bg-violet text-on-violet' : 'border-line bg-card text-mute')
 function allLessonsFree(course: PracticeCourse, live: ReturnType<typeof resolvePracticeCourse>, feed: ReturnType<typeof useStore.getState>['feed']) {
  return live?.price_stars === 0 && course.lessons.length > 0 && course.lessons.length === live.lessons
   && course.lessons.every(lesson => resolvePracticeLesson(live, lesson, feed)?.free_preview)

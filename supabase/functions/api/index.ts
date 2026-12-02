@@ -578,7 +578,8 @@ async function learningReminders(req: Request) {
     if (result.ok) {
       const { error: updateError } = await db.from('users').update({ learning_reminder_week: parts.week, learning_reminder_claimed_at: null }).eq('id', user.id).eq('learning_reminders', true)
       if (!updateError) sent++
-    } else if ([403, 400].includes(Number(result.error_code))) {
+    } else if (Number(result.error_code) === 403 || Number(result.error_code) === 400 && /chat not found|user is deactivated|PEER_ID_INVALID/i.test(String(result.description ?? ''))) {
+      // Только недоставляемый получатель отключает напоминания. Прочие 400 - ошибка нашего сообщения, её повторит следующий запуск.
       await db.from('users').update({ learning_reminders: false, learning_reminder_claimed_at: null }).eq('id', user.id)
       disabled++
     } else await db.from('users').update({ learning_reminder_claimed_at: null }).eq('id', user.id)
@@ -1321,7 +1322,7 @@ async function handleNews(chatId: number, s: Settings) {
 
 async function webhook(req: Request) {
   if (!BOT_TOKEN) return json({ ok: false }, 503)
-  if (req.headers.get('x-telegram-bot-api-secret-token') !== (await webhookSecret())) return json({ ok: false }, 401)
+  if (!safeEqual(req.headers.get('x-telegram-bot-api-secret-token') ?? '', await webhookSecret())) return json({ ok: false }, 401)
   const update = await readJson(req)
   // One Telegram bot has one webhook. New module invoices use UUID payloads;
   // legacy course:/catchup: payments and bot commands stay on their existing path.
@@ -1493,7 +1494,7 @@ async function setup(req: Request) {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
   const secret = Deno.env.get('SETUP_SECRET')
   if (!secret) return json({ error: 'setup_disabled' }, 503)
-  if (req.headers.get('x-setup-secret') !== secret) return json({ error: 'forbidden' }, 403)
+  if (!safeEqual(req.headers.get('x-setup-secret') ?? '', secret)) return json({ error: 'forbidden' }, 403)
   if (!BOT_TOKEN) return json({ ok: false, error: 'no_token' }, 503)
   const s = await getSettings(true)
   const me = await tg('getMe')

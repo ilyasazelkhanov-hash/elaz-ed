@@ -38,7 +38,7 @@ export function PostCard({ card }: { card: Card }) {
 }
 
 /** Latest means chronological: editorial choices are labelled, with no artificial XP gate. */
-export function Feed({ lessons, scroller, compact = false }: { lessons: Card[]; scroller?: RefObject<HTMLDivElement | null>; compact?: boolean }) {
+export function Feed({ lessons, scroller, compact = false }: { lessons: Card[]; scroller?: RefObject<HTMLElement | null>; compact?: boolean }) {
   const { query, category, filter, topic, set } = useBlogView()
   const [revision, setRevision] = useState(0)
   const [homeWindow, setHomeWindow] = useState({ key: '', count: 3 })
