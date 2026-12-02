@@ -1,4 +1,3 @@
-import { MainNav } from '../MainNav'
 import { plainDashes } from '../lib/plain-dashes'
 import { CoverImage } from '../CoverImage'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, Heart, Lightbulb, Send } from 'lucide-react'
@@ -71,6 +70,5 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
         </section>
       </>}
     </article>
-    <MainNav inPost />
   </section>
 }

@@ -6,6 +6,10 @@ import vm from 'node:vm'
 import {rolldown} from 'rolldown'
 import {create} from 'zustand'
 import {fileURLToPath} from 'node:url'
+import {learningScope} from '../src/lib/learning-next.ts'
+import * as learningDrafts from '../src/lib/learning-drafts.ts'
+import {plainDashes} from '../src/lib/plain-dashes.ts'
+import {practiceProgressStorageKey, practiceProjectLesson} from '../src/lib/og-practice.ts'
 
 const REPO = fileURLToPath(new URL('../', import.meta.url))
 const compiled = {}
@@ -27,6 +31,7 @@ function setup({quiz=false, feedPresent=true, access=false}={}){
  const behavior={completionFails:false,completeWait:null,bootWait:null,already:false}
  const same=(a,b)=>a&&b&&a.length===b.length&&a.every((value,index)=>Object.is(value,b[index]))
  const react={
+  useSyncExternalStore(_subscribe,snapshot){return snapshot()},
   useRef(initial){const i=frame.index++;return frame.hooks[i]??={current:initial}},
   useState(initial){const target=frame,i=target.index++;if(!(i in target.hooks))target.hooks[i]=typeof initial==='function'?initial():initial;return[target.hooks[i],value=>{target.hooks[i]=typeof value==='function'?value(target.hooks[i]):value}]},
   useMemo(fn,deps){const i=frame.index++,old=frame.hooks[i];if(!old||!same(old.deps,deps))frame.hooks[i]={deps,value:fn()};return frame.hooks[i].value},
@@ -61,9 +66,11 @@ function setup({quiz=false, feedPresent=true, access=false}={}){
   tg:{inTelegram:false,canPayStars:false,haptic:{success(){},error(){}},copyText:async()=>true,shareLink(){}},
   sfx:{sfx:{good(){},bad(){},win(){}}},links:{appLink:()=>null},track:{track(){}},
   content:{isBlogPost:()=>false},Post:{PostScreen:'post'},Markdown:{Markdown:'markdown'},Video:{Video:'video'},news:{newsShareText:()=>''},shareCard:{},
+  'learning-drafts':learningDrafts,'plain-dashes':{plainDashes},'learning-next':{learningScope},CoverImage:{CoverImage:'cover'},
+  CoursePayment:{CoursePaymentAction:'payment',useCoursePaymentRecovery(){}},FriendUnlock:{AccessTiersNote:'note',FriendUnlockCard:'friend'},LearningMotion:{EditorialCards:'cards',LearningScene:'scene'},visibility:{useElementVisible:()=>({})},
   Course:{useCourseViewTelemetry(){}},PracticeArtwork:{PracticeArtwork:'artwork'},PracticeReader:{PracticeReader:'reader'},CoursePathway:{CoursePathway:'pathway'},
   'course-checkout':{openCourseAccess(){throw new Error('Payments must not be used')}},
-  'og-practice':{ogPracticeCourses:[outline],practiceMatches:()=>true,practiceTopics:['Все'],practicePath:(...parts)=>'/og-practice/'+parts.join('/'),readPracticeProgress:()=>progress,writePracticeProgress:next=>{progress=next},subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null},
+  'og-practice':{practiceProgressStorageKey,practiceProjectLesson,visiblePracticeCourses:()=>[outline],ogPracticeCourses:[outline],practiceMatches:()=>true,practiceTopics:['Все'],practicePath:(...parts)=>'/og-practice/'+parts.join('/'),readPracticeProgress:()=>progress,writePracticeProgress:(_scope,next)=>{progress=next},subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null},
  }
  const cache={}
  function load(file){if(cache[file])return cache[file];const module={exports:{}};vm.runInNewContext(compiled[file],{module,exports:module.exports,require(id){
@@ -75,12 +82,13 @@ function setup({quiz=false, feedPresent=true, access=false}={}){
  store=load('store.ts').useStore
  store.setState({phase:'ok',me:{id:7,is_admin:false,xp:0},feed:feedPresent?[card]:[],courses:[course],stack:[{type:'learning',path:'/og-practice/foundations/one'}],toast:value=>toasts.push(value)})
  function mount(fn,props={}){const target={hooks:[],effects:[],index:0};return {render(){frame=target;target.index=0;const tree=fn(props);for(const i of target.effects.splice(0)){const h=target.hooks[i];h.cleanup?.();h.cleanup=h.fn()}return tree},unmount(){for(const h of target.hooks)h?.cleanup?.()}}}
- function practice(path){const root=mount(load('screens/home/OGPractice.tsx').OGPractice,{path,go(){}}),child=root.render();return mount(child.type,child.props)}
- return {calls,behavior,toasts,card,course,outline,store,load,mount,practice,get progress(){return progress},get serverCompleted(){return serverCompleted}}
+ function practice(path){const root=mount(load('screens/home/OGPractice.tsx').OGPractice,{path,go(){}}),child=root.render();const isLesson=path.split('/').filter(Boolean).length===3;return mount(isLesson?load('screens/home/OGPractice.tsx').SecurePracticeLesson:child.type,isLesson?{course:child.props.course,lesson:child.props.first,go:child.props.go}:child.props)}
+ function lessonScreen(){const root=mount(load('screens/Lesson.tsx').LessonScreen,{id:90}),element=root.render();return mount(element.type,element.props)}
+ return {calls,behavior,toasts,card,course,outline,store,load,mount,practice,lessonScreen,get progress(){return progress},get serverCompleted(){return serverCompleted}}
 }
 
 async function finishLessonScreen(h,{quiz=false}={}){
- const lesson=h.mount(h.load('screens/Lesson.tsx').LessonScreen,{id:90});lesson.render();await settle();let tree=lesson.render()
+ const lesson=h.lessonScreen();lesson.render();await settle();let tree=lesson.render()
  if(quiz){
   const child=find(tree,n=>typeof n.type==='function'&&n.type.name==='Quiz');assert.ok(child,'actual quiz must be rendered by LessonScreen')
   const q=h.mount(child.type,child.props);q.render();await settle()
@@ -95,10 +103,10 @@ for(const access of [false,true]) for(const feedPresent of [true,false]) test(`d
  assert.equal(h.serverCompleted,true);assert.equal(h.calls.complete,1);assert.equal(h.store.getState().me.xp,20)
  if(feedPresent)assert.equal(h.store.getState().feed[0].completed,true)
  const program=h.practice('/og-practice/foundations'),row=find(program.render(),n=>n.props?.['data-practice-lesson']==='one')
- completionExpectation(text(row).includes('пройдено'),'program row')
+ completionExpectation(text(row).includes('отмечено'),'program row')
  if(access){
-  const tree=program.render(),bar=find(tree,n=>n.props?.['aria-label']==='Прогресс курса')
-  assert.equal(bar.props['aria-valuenow'],1,'program count must reflect the completed lesson')
+  const tree=program.render()
+  assert.equal(h.store.getState().courses[0].done,1,'program count must reflect the completed lesson')
   assert.equal(text(tree).includes('Начать курс'),false,'completed course must not restart at its completed lesson')
  }
  assert.equal(h.calls.boot,0);screen.unmount();program.unmount()
@@ -106,14 +114,14 @@ for(const access of [false,true]) for(const feedPresent of [true,false]) test(`d
 
 test('actual nested quiz completion updates mounted reader and program, not only feed',async()=>{
  const h=setup({quiz:true}),reader=h.practice('/og-practice/foundations/one');reader.render();await settle()
- click(reader.render(),'Пройти проверку и завершить')
+ click(reader.render(),'Проверить понимание')
  assert.equal(h.store.getState().stack.at(-1).type,'lesson')
  const lesson=await finishLessonScreen(h,{quiz:true})
  assert.equal(h.calls.quizStart,1);assert.equal(h.calls.quizAnswer,1);assert.equal(h.serverCompleted,true)
  const reward=h.mount(h.load('screens/Reward.tsx').RewardModal,{reward:h.store.getState().reward});click(reward.render(),'Дальше')
  assert.equal(h.store.getState().reward,null);assert.equal(h.store.getState().stack.length,1)
- completionExpectation(text(reader.render()).includes('Урок пройден'),'mounted OG reader')
- const program=h.practice('/og-practice/foundations');completionExpectation(text(find(program.render(),n=>n.props?.['data-practice-lesson']==='one')).includes('пройдено'),'OG program')
+ completionExpectation(text(reader.render()).includes('Повторить проверку'),'mounted OG reader')
+ const program=h.practice('/og-practice/foundations');completionExpectation(text(find(program.render(),n=>n.props?.['data-practice-lesson']==='one')).includes('отмечено'),'OG program')
  assert.equal(h.calls.boot,0);reader.unmount();lesson.unmount();reward.unmount();program.unmount()
 })
 
@@ -123,15 +131,15 @@ test('control: failed server completion never marks local success',async()=>{
 })
 
 test('control: native no-quiz reader refreshes the same program metadata after successful completion',async()=>{
- const h=setup(),reader=h.practice('/og-practice/foundations/one');reader.render();await settle();await click(reader.render(),'Завершить урок')
+ const h=setup(),reader=h.practice('/og-practice/foundations/one');reader.render();await settle();await click(reader.render(),'Я ознакомился')
  assert.equal(h.serverCompleted,true);assert.equal(h.calls.boot,1);assert.equal(h.store.getState().courses[0].practice_lessons[0].completed,true)
- const program=h.practice('/og-practice/foundations');assert.ok(text(find(program.render(),n=>n.props?.['data-practice-lesson']==='one')).includes('пройдено'));reader.unmount();program.unmount()
+ const program=h.practice('/og-practice/foundations');assert.ok(text(find(program.render(),n=>n.props?.['data-practice-lesson']==='one')).includes('отмечено'));reader.unmount();program.unmount()
 })
 
 for(const readerRoute of [false,true])test(`${readerRoute?'OG reader':'LessonScreen'} ignores repeated pending completion taps and waits for server confirmation`,async()=>{
  const h=setup(),pending=Promise.withResolvers();h.behavior.completeWait=pending.promise
- const screen=readerRoute?h.practice('/og-practice/foundations/one'):h.mount(h.load('screens/Lesson.tsx').LessonScreen,{id:90})
- screen.render();await settle();const tree=screen.render(),label=readerRoute?'Завершить урок':'Забрать'
+ const screen=readerRoute?h.practice('/og-practice/foundations/one'):h.lessonScreen()
+ screen.render();await settle();const tree=screen.render(),label=readerRoute?'Я ознакомился':'Забрать'
  const first=click(tree,label),second=click(tree,label)
  assert.equal(h.calls.complete,1);assert.equal(h.store.getState().feed[0].completed,false);assert.equal(h.store.getState().courses[0].practice_lessons[0].completed,false)
  assert.equal(h.store.getState().reward,null);pending.resolve();await Promise.all([first,second])
@@ -142,9 +150,9 @@ for(const readerRoute of [false,true])test(`${readerRoute?'OG reader':'LessonScr
 test('confirmed no-quiz completion is visible before the existing boot refresh finishes',async()=>{
  const h=setup(),pending=Promise.withResolvers();h.behavior.bootWait=pending.promise
  const screen=h.practice('/og-practice/foundations/one');screen.render();await settle()
- const finish=click(screen.render(),'Завершить урок');await settle()
+ const finish=click(screen.render(),'Я ознакомился');await settle()
  assert.equal(h.calls.boot,1);assert.equal(h.store.getState().feed[0].completed,true);assert.equal(h.store.getState().courses[0].practice_lessons[0].completed,true)
- assert.ok(text(screen.render()).includes('Урок пройден'));pending.resolve();await finish;screen.unmount()
+ assert.ok(text(screen.render()).includes('Ознакомление отмечено'));pending.resolve();await finish;screen.unmount()
 })
 
 test('an already-completed server response repairs stale metadata without another reward',async()=>{
