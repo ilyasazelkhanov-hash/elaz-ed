@@ -158,7 +158,6 @@ export function validateNewsPayload(value,{now=new Date()}={}) {
  // Do not pad every article to the same duration; estimate from the actual text.
  result.minutes=readingMinutes(result.body)
  if(result.minutes>30)fail('payload_reading_time_exceeds_30')
- if(normalizedNewsText(result.body).split(' ').length<80)fail('payload_body_words')
  const today=calendarDate(now)
  if(!validDate(result.event_on)||dayDiff(today,result.event_on)<0||dayDiff(today,result.event_on)>7)fail('event_date_future_or_stale')
  let editorial

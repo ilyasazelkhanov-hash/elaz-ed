@@ -10,6 +10,7 @@ import { ogLessonInteraction, type OGLessonInteraction } from '../../lib/og-less
 import { PracticeArtifact } from './PracticeArtifact'
 
 export type PracticeReaderProps = {
+ continuous?: boolean
  course: {key: string; title: string}
  lesson: {key: string; title: string; minutes: number; subtitle?: string; body: string}
  index: number
@@ -35,7 +36,7 @@ export function PracticeReader(props: PracticeReaderProps) {
  return <Reader key={`${props.userId ?? 'session'}:${props.course.key}:${props.lesson.key}`} {...props}/>
 }
 
-function Reader({course, lesson, index, total, userId, onBack, onPrevious, onNext, children}: PracticeReaderProps) {
+function Reader({course, lesson, index, total, userId, onBack, onPrevious, onNext, children, continuous = false}: PracticeReaderProps) {
  const [verified,setVerified]=useState<{body:string;key:string;value:OGLessonInteraction}|null>(null)
  const interactionKey=course.key+'/'+lesson.key
  const interaction=verified?.body===lesson.body&&verified.key===interactionKey?verified.value:undefined
@@ -102,6 +103,17 @@ function Reader({course, lesson, index, total, userId, onBack, onPrevious, onNex
  const movePage=(next:number)=>{updateBookmark({...currentBookmark,page:Math.max(0,Math.min(next,pages.length-1))});focusReading()}
  const focusReading=()=>requestAnimationFrame(()=>{const content=contentRef.current,scroller=content?.closest<HTMLElement>('.scroll');content?.focus({preventScroll:true});if(content&&scroller)scroller.scrollTo({top:Math.max(0,scroller.scrollTop+content.getBoundingClientRect().top-scroller.getBoundingClientRect().top-READER_NAV_INSET),behavior:'instant'})})
  const startTraining=()=>{updateBookmark({...currentBookmark,mode:'training'});focusReading()}
+ if (continuous) return <article className="og-reader og-reader-continuous" data-og-lesson>
+  <header className="og-reader-heading">
+   <div className="og-reader-meta"><span>Урок {index + 1} из {total}</span><span><Clock3 size={14}/>{lesson.minutes} мин</span></div>
+   <h2>{lesson.title.replace(/^\d+\.\s*/, '')}</h2>
+   {lesson.subtitle && <p className="og-reader-intro">{lesson.subtitle}</p>}
+  </header>
+  <div className="og-reader-content" data-og-content data-section="all"><Markdown text={lesson.body}/></div>
+  {content.practice && <details className="og-reader-extra"><summary>Сохранить свою работу</summary><PracticeArtifact scope={userId} course={course.key} lesson={lesson.key} title={lesson.title} taskRevision={revision} task={lesson.subtitle || 'Выполни задание из урока.'} criteria={['Результат отвечает заданию и его ограничениям.','Факты и источники проверены, неподтверждённое отмечено.','Я могу объяснить своё решение и повторить его на другом примере.']}/></details>}
+  {interaction && <details className="og-reader-extra"><summary>Интерактивный пример</summary><GuideJourney scrollInset={READER_NAV_INSET} scope={String(userId ?? 'demo')} guide={interaction} challenges={interaction.challenges}><p>Выполни пример в своём темпе.</p></GuideJourney></details>}
+  {children && <details className="og-reader-completion"><summary>Отметки и доступ к курсу<ChevronDown size={16} aria-hidden="true"/></summary>{children}</details>}
+ </article>
  return <article className="og-reader" data-og-lesson>
   <Tap onClick={onBack} className="og-reader-back"><ArrowLeft size={17}/>К программе</Tap>
   <header className="og-reader-heading">

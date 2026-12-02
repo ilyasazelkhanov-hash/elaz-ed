@@ -25,6 +25,13 @@ const queryDatabase=db=>async sql=>{
  const results=await db.exec(sql)
  return results.flatMap(result=>result.rows).find(row=>Object.hasOwn(row,'result'))?.result
 }
+test('a concise, sourced news item can be published without padding', () => {
+ const item=payload()
+ item.body=`${today}. Продукт получил новую настройку экспорта. Теперь можно выбрать формат файла и продолжить работу в редакторе. Доступ зависит от тарифа. Подробности опубликованы в официальном анонсе https://example.org/blog/release.`
+ assert.ok(item.body.split(/\s+/).length < 80)
+ assert.equal(validateNewsPayload(item,{now}).body,item.body)
+})
+
 test('news dates, visible provenance, payload shape and freshness fail closed',()=>{
  assert.equal(calendarDate(new Date('2026-11-06T20:00:00Z')),'2026-11-07')
  assert.equal(validateNewsPayload(payload(),{now}).editorial.kind,'update')

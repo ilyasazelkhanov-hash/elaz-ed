@@ -14,6 +14,7 @@ import {AccessTiersNote, FriendUnlockCard} from './FriendUnlock'
 import {PracticeArtwork} from './PracticeArtwork'
 import {EditorialCards, LearningScene} from './LearningMotion'
 import {PracticeReader} from './PracticeReader'
+import {useElementVisible} from '../../lib/visibility'
 import {CoursePathway} from '../courses/CoursePathway'
 
 type Route = (path: string) => void
@@ -55,7 +56,7 @@ export function OGPractice({path, go}: {path: string; go: Route}) {
   <h1 className="font-display text-xl font-semibold">Этот урок не найден</h1><p className="mt-2 text-sm text-mute">Открой программу и выбери урок из списка.</p>
   <Tap onClick={() => go(course ? practicePath(course.key) : '/og-practice')} className="mt-4 flex min-h-11 items-center gap-2 font-semibold text-violet"><ArrowLeft size={17}/>{course ? 'К программе' : 'Все курсы'}</Tap>
  </section>
- if (course && lesson) return <SecurePracticeLesson key={`${scopeKey}:${course.key}/${lesson.key}`} course={course} lesson={lesson} go={go}/>
+ if (course && lesson) return <ContinuousCourse key={`${scopeKey}:${course.key}/${lesson.key}`} course={course} first={lesson} go={go}/>
  if (course) return <PracticeProgram course={course} go={go}/>
  return <section aria-label="Курсы OG Cre8r">
   <div className="mb-4">
@@ -129,7 +130,44 @@ function PracticeProgram({course, go}: {course: PracticeCourse; go: Route}) {
  </section>
 }
 
-function SecurePracticeLesson({course, lesson, go}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route}) {
+function ContinuousCourse({course, first, go}: {course: PracticeCourse; first: PracticeCourse['lessons'][number]; go: Route}) {
+ const liveCourses = useStore(state => state.courses), feed = useStore(state => state.feed)
+ const live = resolvePracticeCourse(course, liveCourses)
+ const ref = useRef<HTMLElement>(null)
+ const start = course.lessons.findIndex(lesson => lesson.key === first.key)
+ const selectedAllowed = canOpenPracticeLesson(live, resolvePracticeLesson(live, first, feed))
+ const blocked = course.lessons.findIndex(lesson => !canOpenPracticeLesson(live, resolvePracticeLesson(live, lesson, feed)))
+ const visible = !selectedAllowed ? [first] : blocked < 0 ? course.lessons : course.lessons.slice(0, blocked + 1)
+ useEffect(() => {
+  if (start <= 0 || !selectedAllowed) return
+  const frame = requestAnimationFrame(() => {
+   const target = Array.from(ref.current?.querySelectorAll<HTMLElement>('[data-course-reading-lesson]') ?? []).find(item => item.dataset.courseReadingLesson === first.key)
+   target?.scrollIntoView({block:'start', behavior:'instant'})
+  })
+  return () => cancelAnimationFrame(frame)
+ }, [first.key, start, selectedAllowed])
+ return <section ref={ref} className="og-course-reading" aria-label={`Курс ${course.title}`}>
+  <div className="og-course-reading-progress" aria-hidden="true"><span/></div>
+  <Tap className="og-reader-back" onClick={() => go(practicePath(course.key))}><ArrowLeft size={17}/>К программе</Tap>
+  <header className="og-course-reading-cover">
+   <PracticeArtwork courseKey={course.key}/>
+   <div><span>Курс OG CRE8R²</span><h1>{course.title}</h1></div>
+  </header>
+  {visible.map(lesson => <LazyCourseLesson key={lesson.key} course={course} lesson={lesson} go={go} eager={lesson.key === first.key}/>)}
+ </section>
+}
+
+function LazyCourseLesson({course, lesson, go, eager}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route; eager: boolean}) {
+ const ref = useRef<HTMLDivElement>(null)
+ const visible = useElementVisible(ref)
+ const [opened, setOpened] = useState(eager)
+ useEffect(() => {if (visible) setOpened(true)}, [visible])
+ return <div ref={ref} className="og-course-reading-lesson" data-course-reading-lesson={lesson.key}>
+  {opened ? <SecurePracticeLesson course={course} lesson={lesson} go={go} continuous/> : <div className="og-course-reading-placeholder" aria-label={`Далее: ${lesson.title}`}>{lesson.title}</div>}
+ </div>
+}
+
+export function SecurePracticeLesson({course, lesson, go, continuous = false}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route; continuous?: boolean}) {
  const liveCourses = useStore(state => state.courses), feed = useStore(state => state.feed), me = useStore(state => state.me)
  const live = resolvePracticeCourse(course, liveCourses), remote = resolvePracticeLesson(live, lesson, feed), allowed = canOpenPracticeLesson(live, remote)
  const [result, setResult] = useState<{id: number; courseId: number; owner: string | null; lesson: Lesson | null; error?: string} | null>(null), [retry, setRetry] = useState(0)
@@ -183,7 +221,7 @@ function SecurePracticeLesson({course, lesson, go}: {course: PracticeCourse; les
   } catch (error) {if (current()) {useStore.getState().guard(error); useStore.getState().toast(errorText(error))}}
   finally {if (current()) {finishing.current = false; setBusy(false)}}
  }
- return <PracticeReader course={course} lesson={{key: lesson.key, title: loaded.title, minutes: loaded.minutes, subtitle: loaded.subtitle, body: loaded.body}} index={index} total={course.lessons.length} userId={account === undefined ? undefined : `${scope.mode}:${account}`} onBack={back} onPrevious={previous ? () => go(practicePath(course.key, previous.key)) : undefined} onNext={next ? () => go(practicePath(course.key, next.key)) : undefined}>
+ return <PracticeReader continuous={continuous} course={course} lesson={{key: lesson.key, title: loaded.title, minutes: loaded.minutes, subtitle: loaded.subtitle, body: loaded.body}} index={index} total={course.lessons.length} userId={account === undefined ? undefined : `${scope.mode}:${account}`} onBack={back} onPrevious={previous ? () => go(practicePath(course.key, previous.key)) : undefined} onNext={next ? () => go(practicePath(course.key, next.key)) : undefined}>
   <div className="mt-5 rounded-[22px] border border-line bg-card p-4"><p className="text-sm font-semibold">{loaded.quiz.length ? 'Проверка понимания' : loaded.completed ? 'Ознакомление отмечено' : 'Отметить ознакомление'}</p><p className="mt-2 text-xs leading-relaxed text-mute">{loaded.quiz.length ? 'Квиз проверяет ответы по уроку. Он не проверяет твою практическую работу или итоговый проект.' : 'Это твоя отметка о знакомстве с материалом, без проверки работы. Сохрани свой результат отдельно и сверь его с критериями практики.'} {isDemo ? 'Демо: отметка относится только к этому режиму.' : 'Отметка сохраняется в аккаунте.'}</p>{loaded.quiz.length > 0 ? <Tap onClick={() => useStore.getState().push({type: 'lesson', id: loaded.id})} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet px-3 text-sm font-semibold text-on-violet">{loaded.completed ? 'Повторить проверку' : 'Проверить понимание'}<ArrowRight size={17}/></Tap> : <Tap onClick={finish} disabled={busy || loaded.completed} className={'mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold ' + (loaded.completed ? 'border-mint/30 bg-mint/10 text-success' : 'border-violet bg-violet text-on-violet')}>{loaded.completed ? <><Check size={17}/>Ознакомление отмечено</> : busy ? 'Сохраняем…' : <>Я ознакомился<Check size={17}/></>}</Tap>}</div>
   {!live?.access && !allLessonsFree(course, live, feed) && <div className="mt-4 rounded-[22px] border border-violet/20 bg-violet/8 p-4"><p className="text-sm font-semibold">Это бесплатный пробный урок</p><p className="mt-2 text-xs leading-relaxed text-mute">Продолжение и итоговый проект входят в полную программу.</p>{live && <CoursePaymentAction course={live}/>}</div>}
  </PracticeReader>
