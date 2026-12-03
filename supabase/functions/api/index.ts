@@ -9,6 +9,7 @@ import { handleCertifications, CertificationError } from './certifications.ts'
 import { processRefundJobs } from './payments.ts'
 import { telegramRequest, withDeadline, CHECKOUT_TIMEOUT_MS } from './telegram.ts'
 import { cleanDiscoveryEvent, isDiscoveryEvent } from './discovery-events.ts'
+import { levelOf } from '../_shared/game.ts'
 import { normalizeEditorial } from '../_shared/editorial.ts'
 import { assertNoCourseOverlap } from '../_shared/news-policy.ts'
 import { HttpError, readJson, rateLimit, JSON_BODY_LIMIT, SHARE_BODY_LIMIT, ACADEMY_BODY_LIMIT, PUBLIC_BODY_LIMIT, ANON_ROUTE_LIMIT, API_USER_LIMIT, HEALTH_LIMIT } from './request-guards.ts'
@@ -256,26 +257,6 @@ async function logEvent(userId: number, name: string, lessonId: number | null = 
 function aliveStreak(row: Row) {
   const gap = row.last_claim ? dayDiff(localDay(tzOf(row)), row.last_claim) : Infinity
   return gap <= 1 || (gap === 2 && row.freezes > 0) ? row.streak : 0
-}
-
-// Уровни дублируют src/lib/game.ts: бот показывает тот же уровень, что и вкладка профиля.
-const LEVELS = [
-  { xp: 0, title: 'Новичок', emoji: '🐣' },
-  { xp: 100, title: 'Искатель', emoji: '🧭' },
-  { xp: 250, title: 'Вайбкодер', emoji: '⚡' },
-  { xp: 500, title: 'Промптер', emoji: '🧠' },
-  { xp: 900, title: 'Билдер', emoji: '🛠️' },
-  { xp: 1500, title: 'Архитектор', emoji: '🚀' },
-  { xp: 2500, title: 'Нейромаг', emoji: '🔮' },
-  { xp: 4000, title: 'Легенда', emoji: '👑' },
-]
-
-function levelOf(xp: number) {
-  let i = 0
-  while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1].xp) i++
-  const cur = LEVELS[i]
-  const next = LEVELS[i + 1] ?? null
-  return { index: i + 1, title: cur.title, emoji: cur.emoji, next, left: next ? next.xp - xp : 0 }
 }
 
 // Команда из текста сообщения: без @имени бота и аргументов, в нижнем регистре.
