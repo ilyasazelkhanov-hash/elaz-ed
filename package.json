@@ -69,7 +69,9 @@
     "test:growth": "node --experimental-strip-types --test tests/free-start-growth.test.mjs tests/free-start-landing.test.mjs tests/expert-landing.test.mjs tests/entry-source.test.mjs",
     "test:platform-safety": "node --experimental-strip-types --test tests/platform-uncertain-action.test.mjs tests/platform-sculpture-motion.test.mjs tests/platform-wallet.test.mjs",
     "test:perf-budget": "node --test tests/perf-budget.test.mjs",
-    "test:game-formulas": "node --experimental-strip-types --test tests/game-formulas.test.mjs"
+    "test:game-formulas": "node --experimental-strip-types --test tests/game-formulas.test.mjs",
+    "lint": "node scripts/lint.mjs",
+    "test:lint": "node --test tests/lint.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.1",
