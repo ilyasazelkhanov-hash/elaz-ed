@@ -481,7 +481,7 @@ export type ServerShareKind = 'level' | 'lesson' | 'streak' | 'achievement'
 export type ShareKind = ServerShareKind | 'guide' | 'warmup'
 
 export interface ClientEvent {
-  name: 'share' | 'copy' | 'story_open' | 'theme' | 'lab' | 'catchup' | 'guide_open' | 'guide_copy' | 'guide_try' | 'guide_feedback' | 'blog_save' | 'course_view' | 'course_preview' | 'checkout_start' | 'checkout_result' | 'discovery_open'
+  name: 'share' | 'copy' | 'story_open' | 'theme' | 'lab' | 'catchup' | 'client_error' | 'guide_open' | 'guide_copy' | 'guide_try' | 'guide_feedback' | 'blog_save' | 'course_view' | 'course_preview' | 'checkout_start' | 'checkout_result' | 'discovery_open'
   lesson_id?: number
   props?: Record<string, string | number | boolean>
 }
