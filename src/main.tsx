@@ -23,6 +23,19 @@ window.addEventListener('vite:preloadError', (e) => {
   location.reload()
 })
 
+const reportError = (kind: 'boundary' | 'error' | 'rejection', error: unknown, source?: string) => {
+  void import('./lib/track').then(m => m.reportClientError(kind, error, source)).catch(() => {})
+}
+
+window.addEventListener('error', (e) => {
+  const source = e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : undefined
+  reportError('error', e.error ?? e.message, source)
+})
+
+window.addEventListener('unhandledrejection', (e) => {
+  reportError('rejection', e.reason)
+})
+
 /** Последний рубеж: вместо пустого экрана — понятное сообщение и перезапуск. */
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -33,6 +46,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
   componentDidCatch(error: unknown) {
     console.error(error)
+    reportError('boundary', error)
   }
 
   render() {
