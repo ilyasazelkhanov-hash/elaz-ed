@@ -123,6 +123,8 @@ jobs:
         run: |
           $build = (Get-Content test-results/audit-validation.json -Raw | ConvertFrom-Json).out
           node scripts/perf-assets.mjs --dist (Join-Path $build dist) --include App --out test-results/perf-assets.json
+      - name: Asset budget for the same build
+        run: node scripts/perf-budget.mjs --report test-results/perf-assets.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
