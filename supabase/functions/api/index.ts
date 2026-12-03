@@ -763,7 +763,7 @@ async function like(body: Row) {
 }
 
 // События с клиента: только из белого списка и небольшими пачками.
-const CLIENT_EVENTS = ['share', 'copy', 'story_open', 'theme', 'lab', 'catchup']
+const CLIENT_EVENTS = ['share', 'copy', 'story_open', 'theme', 'lab', 'catchup', 'client_error']
 
 async function track(body: Row) {
   const row = await member(body)
