@@ -32,10 +32,11 @@ test('the author page carries a complete link preview and one canonical address'
  assert.equal(meta(html, 'twitter:card'), 'summary_large_image')
 })
 
-test('the page needs no JavaScript, links only to known addresses and follows the copy rules', () => {
+test('the page works without JavaScript, links only to known addresses and follows the copy rules', () => {
  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
- assert.equal(scripts.length, 1)
+ assert.equal(scripts.length, 2)
  assert.match(scripts[0][1], /type="application\/ld\+json"/)
+ assert.equal(scripts[1][1], ' defer src="/entry-source.js" data-default="me"'); assert.equal(scripts[1][2], '')
  const data = JSON.parse(scripts[0][2])
  assert.equal(data['@type'], 'ProfilePage'); assert.equal(data.mainEntity['@type'], 'Person'); assert.equal(data.mainEntity.name, content.name)
  for (const link of data.mainEntity.sameAs ?? []) assert.match(link, /^https:\/\/t\.me\/(?:OGCRE8R|elazart)$/)
