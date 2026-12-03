@@ -5,7 +5,8 @@ import type { ClientEvent } from './types'
 export const GUIDE_CONTENT_VERSION = 'free-guides-v2'
 export const discoveryEventNames = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open'] as const
 export type DiscoveryEventName = typeof discoveryEventNames[number]
-const sources = ['direct','home','free_start','guide_next','telegram_guide','blog','post','course','telegram_post','telegram_course'] as const
+// The last five name where a tagged link was published (src/lib/entry-source.ts). The Edge list must hold the same values.
+const sources = ['direct','home','free_start','guide_next','telegram_guide','blog','post','course','telegram_post','telegram_course','instagram','telegram_channel','author_page','youtube','tiktok'] as const
 export type DiscoverySource = typeof sources[number]
 const knownGuide = (value: unknown): value is string => typeof value === 'string' && beginnerGuides.some(guide => guide.id === value)
 const positiveId = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0

@@ -17,6 +17,7 @@ export const covers = [
  {file: 'cover', chip: 'Telegram Mini App', title: 'Научись работать с ИИ на практике', sub: 'Бесплатный старт · новости · курсы с проектом', step: 0},
  {file: 'start', chip: 'Бесплатный старт', title: 'Пять разборов по пять минут', sub: 'Задания с проверкой · своя попытка · без регистрации', step: 0},
  ...beginnerGuides.map((guide, index) => ({file: guide.id, chip: `Разбор ${index + 1} из ${beginnerGuides.length}`, title: guide.title, sub: `${minutesWord(guide.minutes)} · задания с проверкой · своя попытка`, step: index + 1})),
+ {file: 'ilyas', chip: 'Автор', title: 'Ильяс Азелханов: ИИ на практике', sub: 'Обучение · ИИ для команд · Telegram Mini Apps', step: 0},
  {file: 'warmup', chip: 'AI-разминка', title: `${warmupTasks.length} заданий за две минуты`, sub: 'Узнай, с какого разбора начать', step: -1},
 ]
 

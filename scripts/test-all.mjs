@@ -41,6 +41,7 @@ await run('build-types',['node_modules/typescript/bin/tsc','--noEmit'])
 await run('build-vite',['node_modules/vite/bin/vite.js','build'])
 await run('build-free-start',['--experimental-strip-types','scripts/free-start-prerender.mjs'])
 await run('build-prerender',['scripts/academy-prerender.mjs'])
+await run('build-expert',['--experimental-strip-types','scripts/expert-prerender.mjs'])
 await run('build-release-identity',['scripts/frontend-release.mjs'])
 await writeFile(path.join(root,'test-results','audit-validation.json'),JSON.stringify({out,versions:check.versions,results},null,2))
 process.exitCode=results.some(r=>r.status!==0)?1:0

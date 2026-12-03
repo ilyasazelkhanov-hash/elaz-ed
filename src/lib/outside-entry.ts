@@ -1,5 +1,6 @@
 import directory from '../../content/ai-practice-2026-10-25/course-directory.json' with { type: 'json' }
 import { isWarmupStartParam, parseGuideStartParam, WARMUP_ID } from './discovery-events.ts'
+import { splitEntrySource, withEntrySource } from './entry-source.ts'
 
 const courseCode = '(?:CORE-000|(?:VC|ENG|AU|AG|CR|DS|MK|DT|BI)-(?:101|201|301))'
 const courseRoute = new RegExp(`^/(?:courses/(?:courses/)?|academy/courses/)${courseCode}$`)
@@ -27,7 +28,8 @@ export function entryHashFromParam(param: string): string | null {
 }
 
 export function outsideEntryLinks(location: Pick<Location, 'hash' | 'pathname' | 'search'>) {
-  const start = new URLSearchParams(location.search).get('sp') || ''
+  // The source tag is not part of the route: it is set aside here and returned to the Telegram link below.
+  const { param: start, tag } = splitEntrySource(new URLSearchParams(location.search).get('sp') || '')
   // A present hash takes precedence, including an unknown or explicit home hash.
   let hash = location.hash ? publicEntryHash(location.hash) : publicEntryHash(location.pathname)
   if (!location.hash && !hash && location.pathname === '/') {
@@ -46,7 +48,7 @@ export function outsideEntryLinks(location: Pick<Location, 'hash' | 'pathname' |
   // Fail closed if future content identifiers outgrow the bot's transport.
   const supported = param.length <= 64 && entryHashFromParam(param) === hash && hash !== null
   return {
-    telegram: supported ? `https://t.me/elazart_bot?start=${param}` : 'https://t.me/elazart_bot',
+    telegram: supported ? `https://t.me/elazart_bot?start=${withEntrySource(param, tag)}` : 'https://t.me/elazart_bot',
     demo: supported ? `/?demo${hash}` : '/?demo',
   }
 }

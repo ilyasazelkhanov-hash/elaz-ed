@@ -15,6 +15,8 @@ for (const args of [
   // Before the Academy pages: it also makes the shell's preview tags absolute, and those pages are built from the shell.
   ['--experimental-strip-types', 'scripts/free-start-prerender.mjs'],
   ['scripts/academy-prerender.mjs'],
+  // Last: the sitemap lists the public pages that the two stages above have written.
+  ['--experimental-strip-types', 'scripts/expert-prerender.mjs'],
 ]) {
   const result = spawnSync(process.execPath, args, {cwd: root, env: process.env, stdio: 'inherit', windowsHide: true})
   if (result.error || result.status !== 0) process.exit(result.status || 1)

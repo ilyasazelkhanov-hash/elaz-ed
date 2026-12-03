@@ -11,12 +11,12 @@ const BOT = 'https://t.me/elazart_bot'
 export const WARMUP_SLUG = 'warmup'
 export const FREE_START_SLUGS = [...beginnerGuides.map(guide => guide.id), WARMUP_SLUG]
 
-const e = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]))
+export const e = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]))
 const minutesWord = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'минута' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'минуты' : 'минут'}`
 const totalMinutes = beginnerGuides.reduce((sum, guide) => sum + guide.minutes, 0)
 const TASK_LABEL = {choice: 'Выбрать, что делать с ответом', number: 'Пересчитать цифру за ИИ', sort: 'Разложить задачи по инструментам', build: 'Собрать бриф из блоков', spot: 'Найти то, что нельзя отправлять', order: 'Расставить шаги по порядку', 'multi-select': 'Отметить всё подходящее'}
 
-function origin(siteUrl) {
+export function origin(siteUrl) {
  if (!siteUrl) return ''
  const url = new URL(siteUrl.includes('://') ? siteUrl : `https://${siteUrl}`)
  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Site URL must be an HTTP(S) origin without credentials')
@@ -42,7 +42,10 @@ ul.checks{margin:0;padding-left:20px;display:grid;gap:6px}ul.checks li::marker{c
 ul.plain a{display:block;text-decoration:none;color:var(--ink)}ul.plain a b{color:var(--violet)}ul.plain small{color:var(--mute);font-size:13px}
 .note{margin:36px 0 0;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}`
 
-function page({pathname, title, description, image, type, body, ld}, siteOrigin) {
+const NOTE = 'OG CRE8R²: приложение в Telegram о работе с ИИ. Тренировки не ставят оценку и не подтверждают навык: это практика для себя. Свои ответы ты хранишь на своём устройстве.'
+
+/** Shared document for every static public page. `note` replaces the footer line for pages that are not trainings. */
+export function page({pathname, title, description, image, type, body, ld, note = NOTE, sourceDefault = ''}, siteOrigin) {
  const url = siteOrigin + pathname, picture = siteOrigin + image
  return `<!doctype html>
 <html lang="ru">
@@ -67,11 +70,12 @@ function page({pathname, title, description, image, type, body, ld}, siteOrigin)
 <meta name="twitter:card" content="summary_large_image">
 <style>${STYLE}</style>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+<script defer src="/entry-source.js"${sourceDefault ? ` data-default="${e(sourceDefault)}"` : ''}></script>
 </head>
 <body>
 <main>
 ${body}
-<p class="note">OG CRE8R²: приложение в Telegram о работе с ИИ. Тренировки не ставят оценку и не подтверждают навык: это практика для себя. Свои ответы ты хранишь на своём устройстве.</p>
+<p class="note">${e(note)}</p>
 </main>
 </body>
 </html>

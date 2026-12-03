@@ -1,7 +1,7 @@
 /** Untrusted telemetry is allowlisted separately from server payment records. */
 const names = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open']
 const guides = ['first-request','check-answer','choose-tool','image-brief','safe-workflow']
-const sources = ['direct','home','free_start','guide_next','telegram_guide','blog','post','course','telegram_post','telegram_course']
+const sources = ['direct','home','free_start','guide_next','telegram_guide','blog','post','course','telegram_post','telegram_course','instagram','telegram_channel','author_page','youtube','tiktok']
 const id = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0
 const token = (v: unknown): v is string => typeof v === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(v)
 export function cleanDiscoveryEvent(value: unknown): { name:string; lesson_id:number|null; props:Record<string,string|number|boolean> } | null {

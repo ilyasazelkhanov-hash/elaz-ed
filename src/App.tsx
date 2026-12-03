@@ -7,7 +7,7 @@ import { entryHashFromParam } from './lib/outside-entry'
 import { isWarmupStartParam, parseGuideStartParam, WARMUP_ID } from './lib/discovery-events'
 import { track } from './lib/track'
 import { academyEntry } from './lib/academy-entry'
-import { bindBack, initTelegram, inTelegram, startParam } from './lib/tg'
+import { bindBack, entrySource, initTelegram, inTelegram, startParam } from './lib/tg'
 import { applyTheme, watchTheme } from './lib/theme'
 import { preloadMarkdown } from './Markdown'
 import { FocusLayer } from './FocusLayer'
@@ -180,7 +180,8 @@ function Shell() {
     else if (academyPath) useStore.getState().push({ type: 'academy', path: academyPath })
     else if (freeGuide) {useStore.getState().setTab('courses');useStore.getState().push({type:'learning',path:'/courses/start/'+freeGuide.guideId})}
     else if (warmup) {useStore.getState().setTab('courses');useStore.getState().push({type:'learning',path:'/courses/start/'+WARMUP_ID})}
-    track('discovery_open',{source:freeGuide||warmup?'telegram_guide':postId?'blog':/(?:^|_)l\d+(?:_|$)/.test(startParam)?'telegram_post':/(?:^|_)c\d+(?:_|$)/.test(startParam)?'telegram_course':'direct'})
+    // Метка из ссылки точнее вывода по маршруту: она называет место публикации.
+    track('discovery_open',{source:entrySource??(freeGuide||warmup?'telegram_guide':postId?'blog':/(?:^|_)l\d+(?:_|$)/.test(startParam)?'telegram_post':/(?:^|_)c\d+(?:_|$)/.test(startParam)?'telegram_course':'direct')})
     if (!initialRoute && !location.hash && !postId && !coursesPath && !academyPath && !freeGuide && !warmup) {
       const id = Number(/(?:^|_)l(\d+)/.exec(startParam)?.[1] ?? 0)
       const course = Number(/(?:^|_)c(\d+)/.exec(startParam)?.[1] ?? 0)
