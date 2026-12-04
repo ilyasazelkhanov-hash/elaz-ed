@@ -34,13 +34,16 @@ test('the author page carries a complete link preview and one canonical address'
 
 test('the page works without JavaScript, links only to known addresses and follows the copy rules', () => {
  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
- assert.equal(scripts.length, 2)
+ assert.equal(scripts.length, 4)
  assert.match(scripts[0][1], /type="application\/ld\+json"/)
  assert.equal(scripts[1][1], ' defer src="/entry-source.js" data-default="me"'); assert.equal(scripts[1][2], '')
+ assert.deepEqual(scripts.slice(2).map(script => script[1]), [' defer src="/expert/scene.js"', ' defer src="/expert/brief.js"'])
+ assert.match(html, /<form class="card" data-og-brief[^>]+ hidden>/)
+ assert.match(html, /<img src="\/og\/image-brief\.png"/)
  const data = JSON.parse(scripts[0][2])
  assert.equal(data['@type'], 'ProfilePage'); assert.equal(data.mainEntity['@type'], 'Person'); assert.equal(data.mainEntity.name, content.name)
  for (const link of data.mainEntity.sameAs ?? []) assert.match(link, /^https:\/\/t\.me\/(?:OGCRE8R|elazart)$/)
- assert.doesNotMatch(html, /\son[a-z]+=|javascript:|<iframe|<form|<img|https?:\/\/(?!elaz-ed\.vercel\.app|t\.me\/(?:elazart_bot|OGCRE8R|elazart)\b|schema\.org)/)
+ assert.doesNotMatch(html, /\son[a-z]+=|javascript:|<iframe|https?:\/\/(?!elaz-ed\.vercel\.app|t\.me\/(?:elazart_bot|OGCRE8R|elazart)\b|schema\.org)/)
  const publicPages = new Set([EXPERT_PATH, ...buildFreeStartPages().keys()])
  const links = [...html.slice(html.indexOf('<main>')).matchAll(/<a\b[^>]*href="([^"]+)"([^>]*)>/g)]
  assert.ok(links.length >= 4)
@@ -56,7 +59,8 @@ test('the page works without JavaScript, links only to known addresses and follo
 })
 
 test('both buttons repeat after the content', () => {
- const buttons = [...html.matchAll(/<a class="btn (main|alt)" href="([^"]+)"/g)].map(match => `${match[1]} ${match[2]}`)
+ const withoutStudio = buildExpertPage({...content, modules: []}, {siteUrl: SITE})
+ const buttons = [...withoutStudio.matchAll(/<a class="btn (main|alt)" href="([^"]+)"/g)].map(match => `${match[1]} ${match[2]}`)
  assert.deepEqual(buttons, [`main ${content.primary.href}`, `alt ${content.secondary.href}`, `main ${content.primary.href}`, `alt ${content.secondary.href}`])
 })
 
@@ -122,4 +126,17 @@ test('hosting serves the page before the app shell catches the route', () => {
  const index = sources.indexOf(EXPERT_PATH)
  assert.ok(index >= 0 && index < shell)
  assert.equal(rewrites[index].destination, `${EXPERT_PATH}/index.html`)
+})
+
+test('the scene and brief can be removed independently from the author page', () => {
+ for (const id of ['scene', 'brief']) {
+  const other = id === 'scene' ? 'brief' : 'scene'
+  const page = buildExpertPage({...content, modules: [id]}, {siteUrl: SITE})
+  assert.ok(page.includes(`/expert/${id}.js`))
+  assert.ok(!page.includes(`/expert/${other}.js`))
+  assert.ok(page.includes(`data-og-${id}`))
+  assert.ok(!page.includes(`data-og-${other}`))
+  assert.ok(page.includes(`href="${content.primary.href}"`))
+ }
+ assert.throws(() => checkExpert({...content, modules: ['constructor']}), /unknown studio module/)
 })
