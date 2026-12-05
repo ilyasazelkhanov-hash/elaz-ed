@@ -7,6 +7,7 @@ import { newsTelegramPost } from '../_shared/news.ts'
 import { rewardNotifications } from '../_shared/rewardNotifications.ts'
 import { handleCertifications, CertificationError } from './certifications.ts'
 import { processRefundJobs } from './payments.ts'
+import { observeCoursePayments } from './course-payment-monitor.ts'
 import { telegramRequest, withDeadline, CHECKOUT_TIMEOUT_MS } from './telegram.ts'
 import { cleanDiscoveryEvent, isDiscoveryEvent } from './discovery-events.ts'
 import { levelOf } from '../_shared/game.ts'
@@ -1399,6 +1400,11 @@ async function webhook(req: Request) {
       console.error('pre_checkout', error)
       return json({ ok: false }, 500)
     }
+  }
+  if (Deno.env.get('COURSE_PAYMENT_MONITOR_ENABLED') === 'true') {
+    await observeCoursePayments(update.message, (receipt, signal) =>
+      db.rpc('record_course_payment_receipt', receipt).abortSignal(signal),
+    () => console.error('course_payment_monitor_receipt_unavailable'))
   }
   // Оплату нельзя потерять: если базу не удалось обновить, отвечаем ошибкой — Telegram пришлёт уведомление ещё раз.
   let retry = false
