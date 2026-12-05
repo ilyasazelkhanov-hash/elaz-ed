@@ -10,6 +10,7 @@
 #og-detail:checked~.og-stage img{left:6%;top:4%;width:88%}
 #og-detail:checked~.og-stage .og-shot-copy{top:80%;width:90%}
 #og-detail:checked~.og-stage .og-shot-copy span{display:none}
-.og-scene .og-detail-caption,#og-detail:checked~.og-wide-caption{display:none}
-#og-detail:checked~.og-detail-caption{display:block}
+.og-scene .og-wide-caption,.og-scene .og-detail-caption{display:none}
+#og-wide:checked~.og-wide-caption,#og-detail:checked~.og-detail-caption{display:block}
+.og-scene-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.og-stage img,.og-shot-copy{transition:none}}

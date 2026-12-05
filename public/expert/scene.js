@@ -10,9 +10,13 @@ if (scene) {
   } catch {
     // The scene still works when local storage is unavailable.
   }
+  const status = scene.querySelector('[data-og-shot-status]')
   scene.addEventListener('change', event => {
+    const choice = event.target.value
+    if (choice !== 'wide' && choice !== 'detail') return
+    status.textContent = scene.querySelector(`[data-og-shot-feedback="${choice}"]`).textContent
     try {
-      localStorage.setItem(storageKey, event.target.value)
+      localStorage.setItem(storageKey, choice)
     } catch {
       // Saving is optional.
     }
