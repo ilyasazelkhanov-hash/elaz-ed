@@ -5,7 +5,7 @@ import path from'node:path'
 import{fileURLToPath}from'node:url'
 import{spawn}from'node:child_process'
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),temp=await mkdtemp(path.join(tmpdir(),'og-independent-')),out=path.join(temp,'og')
-await mkdir(out)
+await mkdir(path.join(out,'docs','ai-academy'),{recursive:true})
 for(const name of ['src','public','server','supabase','tests','scripts','content','package.json','package-lock.json','index.html','tsconfig.json','vite.config.ts','vercel.json'])await cp(path.join(root,name),path.join(out,name),{recursive:true,filter:source=>!source.split(path.sep).some(part=>['.git','.temp','node_modules','.env'].includes(part))})
 const env={...process.env};delete env.API_FILE
 const run=args=>new Promise((resolve,reject)=>{const child=spawn(process.platform==='win32'?'npm.cmd':'npm',args,{cwd:out,env,windowsHide:true,shell:process.platform==='win32',stdio:'inherit'});child.on('error',reject);child.on('close',code=>code===0?resolve():reject(new Error('Independent OG check failed: '+args.join(' '))))})

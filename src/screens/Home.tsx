@@ -7,6 +7,7 @@ import { useMemo, useRef } from 'react'
 import { useFollowedTopics, useSavedPosts } from '../lib/blog-library'
 import { knowledgeTopics } from '../lib/knowledge'
 import { useStore } from '../store'
+import { isDemo } from '../lib/api'
 import { Avatar, Odometer, Tap } from '../ui'
 import { AdventBanner } from './advent/Banner'
 import { MainCourses } from './home/AcademyCourses'
@@ -36,20 +37,20 @@ export function Home() {
   return <main ref={scroller} data-tab-scroll className="scroll h-full relative" style={{ paddingBottom: 'calc(32px + var(--bottom))' }}>
     <HomeAssembly scroller={scroller}/>
     <header className="flex items-center justify-between gap-3 px-5 pb-5" style={{ paddingTop: 'calc(var(--top) + 18px)' }}>
-      <div className="min-w-0"><h1 className="font-display text-[17px] font-bold tracking-tight">OG CRE8R<span className="text-violet">²</span></h1><p className="mt-1 text-xs text-mute">Твоя берлога знаний об ИИ</p></div>
+      <div className="min-w-0"><h1 className="font-display text-[17px] font-bold tracking-tight">OG CRE8R<span className="text-violet">²</span></h1><p className="mt-1 text-xs text-mute">{isDemo ? 'Демо · прогресс на этом устройстве' : 'Твоя берлога знаний об ИИ'}</p></div>
       <Tap feedback="soft" onClick={() => setTab('profile')} aria-label={`Профиль, ${me.xp} XP`} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full py-1 pl-2 pr-1">
         <span id="xp-pill" className="text-right text-xs font-semibold tabular"><Odometer value={me.xp}/><span className="ml-1 text-faint">XP</span></span>
         <Avatar name={me.name} photo={me.photo} id={me.id} size={38}/>
       </Tap>
     </header>
 
+    <LearningNext/>
     <Companion key={me.id} userId={me.id}/>
 
     <section id="daily-check-in" tabIndex={-1} className="mx-5 mt-4 scroll-mt-4" aria-label="Бонус дня и стрик">
       <AnimatePresence mode="wait" initial={false}>{me.daily_claimed ? <StreakCard key="streak"/> : <DailyCard key="daily"/>}</AnimatePresence>
     </section>
     <AdventBanner/>
-    <LearningNext/>
 
     <section className="mt-7 px-5" aria-label="Последние новости">
       <div className="mb-4 flex items-end justify-between gap-2"><h2 className="reader-section-title">Новости</h2><Tap aria-label="Открыть все новости с выбранными фильтрами" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-violet" onClick={() => setTab('blog')}>Все<ChevronRight size={17}/></Tap></div>

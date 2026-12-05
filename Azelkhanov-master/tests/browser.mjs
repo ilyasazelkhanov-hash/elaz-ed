@@ -31,6 +31,7 @@ const closeCelebration = async () => {
   await close.click()
 }
 await mkdir('test-results', { recursive: true })
+await page.route('**/telegram.org/**', route => route.abort())
 try {
   await page.goto('http://127.0.0.1:5180/?demo', { waitUntil: 'networkidle' })
   await check('Mobile home, brand, 3D and horizontal bounds', async () => {
@@ -53,8 +54,10 @@ try {
     await page.getByRole('button', { name: 'Это моё' }).click()
     await page.getByRole('dialog').waitFor()
     await closeCelebration()
-    await page.getByRole('heading', { name: 'Подарки уже ждут' }).waitFor()
-    await page.locator('.az-coupon').click()
+    const available = page.getByRole('button', { name: /Доступные \(1\)/ })
+    await available.waitFor()
+    const coupon = page.locator('button.az-coupon').filter({ hasText: 'Напиток за наш счёт' })
+    await coupon.click()
     await page.locator('.az-qr canvas').waitFor()
     assert.equal(await page.locator('.az-qr canvas').count(), 1)
     await page.reload({ waitUntil: 'networkidle' })
@@ -81,7 +84,7 @@ try {
     await nav('Главная').click()
     await page.getByRole('button', { name: /^Вопрос с изюминкой/ }).click()
     await page.getByRole('button', { name: /Небольшая привычка каждый день/ }).click()
-    await page.getByText('Хорошая интуиция!', { exact: true }).waitFor()
+    await page.getByText('Результат: 1 из 1', { exact: true }).waitFor()
     await page.getByRole('button', { name: 'Забрать результат' }).click()
     await closeCelebration()
   })

@@ -216,7 +216,7 @@ function Shell() {
 
       <AnimatePresence>
         {stack.map((o, i) => (
-          <FocusLayer key={overlayKey(o, i)} active={i === stack.length - 1 && !reward && !share} label={o.type === 'companion-settings' ? 'Настроить своего Dots' : o.type === 'lesson' ? 'Публикация' : 'Экран приложения'} onClose={o.type === 'companion-settings' ? pop : undefined}>
+          <FocusLayer key={overlayKey(o, i)} active={i === stack.length - 1 && !reward && !share} label={o.type === 'companion-settings' ? 'Настроить своего Dots' : o.type === 'lesson' ? 'Публикация' : 'Экран приложения'} onClose={o.type === 'companion-settings' || o.type === 'lesson' ? pop : undefined}>
             <NavigationFrame active={i === stack.length - 1 && !reward && !share} key="navigation" routeKey={JSON.stringify(o)} currentTab={navigationTab(tab, o, feed)} overlay>
               <OverlayView overlay={o} />
             </NavigationFrame>

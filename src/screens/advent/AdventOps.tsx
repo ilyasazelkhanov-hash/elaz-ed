@@ -18,12 +18,16 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'n
 function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
   const { guard, toast } = useStore.getState()
   const [data, setData] = useState<T | null>(null)
+  const [failed, setFailed] = useState(false)
   const [version, setVersion] = useState(0)
   useEffect(() => {
     let alive = true
+    setFailed(false)
     load()
       .then((d) => alive && setData(d))
       .catch((e) => {
+        if (!alive) return
+        setFailed(true)
         guard(e)
         toast(errorText(e))
       })
@@ -32,12 +36,13 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, ...deps])
-  return [data, () => setVersion((v) => v + 1)] as const
+  return [data, () => setVersion((v) => v + 1), failed] as const
 }
 
 /** Ход календаря: какой сегодня день, как расходятся призы и как люди догоняют пропущенное. */
 export function PulsePanel() {
-  const [p, reload] = useLoad<AdventPulse>(() => api.adminAdventPulse())
+  const [p, reload, failed] = useLoad<AdventPulse>(() => api.adminAdventPulse())
+  if (failed) return <div className="mt-3 rounded-[20px] border border-line bg-card p-4"><p role="alert">Показатели адвента недоступны.</p><Tap className="mt-2 min-h-11 text-sm font-semibold text-violet" onClick={reload}>Повторить загрузку</Tap></div>
   if (!p) return <div className="skeleton mt-3 h-40 rounded-[20px]" />
   const sources = Object.entries(p.catchup.sources)
   const earned = sources.reduce((n, [, s]) => n + s.earned, 0)

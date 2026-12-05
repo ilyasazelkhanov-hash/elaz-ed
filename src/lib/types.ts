@@ -489,6 +489,7 @@ export interface ClientEvent {
 export interface Analytics {
   /** Measurement begins at migration deployment; absent on older servers and in demo. */
   discovery?: import('./discovery-analytics').DiscoveryReport
+  client_errors?: { last24h: number; last7d: number } | null
   totals: { users: number; subscribed: number; new7: number; dau: number; wau: number; mau: number }
   series: { d: string; active: number; fresh: number; done: number }[]
   funnel: { opened: number; subscribed: number; done1: number; done3: number; streak3: number }
