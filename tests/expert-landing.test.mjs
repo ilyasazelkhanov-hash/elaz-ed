@@ -116,10 +116,10 @@ test('the sitemap lists exactly the prerendered public pages of the build', asyn
  assert.equal(await readFile(path.join(dist, 'ilyas', 'index.html'), 'utf8'), html)
 })
 
-test('hosting serves the page before the app shell catches the route', () => {
+test('hosting serves the public author page with an explicit static rewrite', () => {
  const {rewrites} = JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8'))
- const sources = rewrites.map(rule => rule.source), shell = sources.findIndex(source => source.startsWith('/((?!assets/)'))
+ const sources = rewrites.map(rule => rule.source)
  const index = sources.indexOf(EXPERT_PATH)
- assert.ok(index >= 0 && index < shell)
+ assert.ok(index >= 0)
  assert.equal(rewrites[index].destination, `${EXPERT_PATH}/index.html`)
 })

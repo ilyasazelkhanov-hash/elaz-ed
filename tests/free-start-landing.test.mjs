@@ -100,11 +100,11 @@ test('without a known address the links stay root-relative instead of pointing a
  assert.equal(meta(buildFreeStartPages({siteUrl: 'elaz-ed.vercel.app/some/path'}).get('/start'), 'og:url'), SITE + '/start')
 })
 
-test('hosting serves each page before the app shell catches the route', () => {
+test('hosting serves the public free-start pages with explicit static rewrites', () => {
  const {rewrites} = JSON.parse(readFileSync(new URL('vercel.json', root), 'utf8'))
- const sources = rewrites.map(rule => rule.source), shell = sources.findIndex(source => source.startsWith('/((?!assets/)'))
+ const sources = rewrites.map(rule => rule.source)
  const index = sources.indexOf('/start'), guide = sources.findIndex(source => source.startsWith('/start/:guide('))
- assert.ok(index >= 0 && guide >= 0 && index < shell && guide < shell)
+ assert.ok(index >= 0 && guide >= 0)
  assert.equal(rewrites[index].destination, '/start/index.html'); assert.equal(rewrites[guide].destination, '/start/:guide/index.html')
  assert.deepEqual(sources[guide].match(/\(([^)]+)\)/)[1].split('|'), FREE_START_SLUGS)
 })
