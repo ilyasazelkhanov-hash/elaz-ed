@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "modules": ["scene", "brief"],
   "name": "Ильяс Азелханов",
   "tagline": "ИИ на практике",
   "description": "Учу работать с ИИ на практике, провожу воркшопы для команд и собираю Telegram Mini Apps. Автор приложения OG CRE8R² с бесплатным стартом.",
