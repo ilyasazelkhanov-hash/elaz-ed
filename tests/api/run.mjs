@@ -1856,10 +1856,54 @@ test('admin payment totals cross PostgREST page limits and exclude refunded paym
   assert.deepEqual(await call('admin_analytics', {}, ADMIN), { status: 500, body: { error: 'db' } })
 })
 
-for (const table of ['courses', 'course_access', 'access_requests']) test(`admin courses does not invent empty access data when ${table} fails`, async () => {
+for (const table of ['courses', 'access_requests']) test(`admin courses does not invent empty access data when ${table} fails`, async () => {
   await everyoneBoots()
   state.failNext = { table, op: 'select' }
   assert.deepEqual(await call('admin_courses', {}, ADMIN), { status: 500, body: { error: 'db' } })
+})
+
+test('admin aggregates report database failures and include complete counts', async () => {
+  await everyoneBoots()
+  state.readCaps.course_access = 1000
+  state.tables.course_access.push(...Array.from({ length: 1050 }, (_, i) => ({ user_id: 100 + i, course_id: 1 })))
+  const courses = await call('admin_courses', {}, ADMIN)
+  assert.equal(courses.status, 200)
+  assert.equal(courses.body.courses.find(row => row.id === 1).students, 1050)
+  state.failNext = { rpc: 'og_admin_course_students' }
+  assert.deepEqual(await call('admin_courses', {}, ADMIN), { status: 500, body: { error: 'db' } })
+  state.failNext = { rpc: 'og_admin_advent_activity' }
+  assert.deepEqual(await call('admin_advent_pulse', {}, ADMIN), { status: 500, body: { error: 'db' } })
+})
+
+test('track stores only error categories, including for an older frontend', async () => {
+  await everyoneBoots()
+  const result = await call('track', { events: [
+    { name: 'client_error', lesson_id: 42, props: { kind: 'error', code: 'type', route: 'courses', message: 'synthetic text' } },
+    { name: 'client_error', props: { kind: 'rejection', route: '#/blog/42', message: 'legacy details' } },
+    { name: 'client_error', props: { kind: 'invented' } },
+  ] }, BUYER)
+  assert.equal(result.status, 200)
+  const events = state.tables.events.filter(row => row.name === 'client_error')
+  assert.deepEqual(events.map(row => [row.lesson_id, row.props]), [
+    [null, { kind: 'error', code: 'type', route: 'courses' }],
+    [null, { kind: 'rejection', code: 'unknown', route: 'other' }],
+  ])
+  const analytics = await call('admin_analytics', {}, ADMIN)
+  assert.equal(analytics.status, 200)
+  assert.deepEqual(analytics.body.client_errors, { last24h: 2, last7d: 2 })
+  state.failNext = { table: 'events', op: 'select' }
+  assert.equal((await call('admin_analytics', {}, ADMIN)).body.client_errors, null)
+})
+
+test('health announces the current catalog only after the database verifies its receipt', async () => {
+  state.tables.settings.push({ key: 'content_revision:og-catalog-desktop-motion-2026-12-01', value: {} })
+  const health = async () => (await (await handler(new Request(`${SUPABASE_URL}/functions/v1/api/health`))).json()).release
+  assert.equal((await health()).receipt_present, true)
+  assert.equal((await health()).content_revision, null)
+  state.catalogReleaseVerified = true
+  assert.equal((await health()).content_revision, 'og-catalog-desktop-motion-2026-12-01')
+  state.failNext = { rpc: 'og_catalog_release_verified' }
+  assert.equal((await health()).content_revision, null)
 })
 
 let failed = 0

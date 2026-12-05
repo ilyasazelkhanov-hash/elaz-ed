@@ -29,6 +29,12 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/telegram.org/**', route => route.abort())
+  await page.goto(base+'/?demo')
+  await page.getByText('Демо · прогресс на этом устройстве', {exact:true}).waitFor()
+  const next = page.locator('[data-learning-next]')
+  await next.getByRole('button',{name:'Попробовать бесплатно'}).waitFor()
+  const learningBeforeBonus = await next.evaluate(node => node.getBoundingClientRect().top < document.querySelector('#daily-check-in').getBoundingClientRect().top)
+  assert.equal(learningBeforeBonus,true)
   await page.goto(base+'/?demo#/courses/start')
   const atlas = page.getByRole('heading',{name:/VIBE ATLAS/}).locator('..')
   await atlas.getByText('Попробовать первую задачу',{exact:true}).click()
@@ -46,7 +52,7 @@ try {
   await page.goto(base+'/?demo#/blog')
   await page.getByRole('button',{name:'Новости',exact:true}).first().waitFor()
   assert.deepEqual(errors,[])
-  checks.push({width,theme,draftReload:true,newsTab:true,pageErrors:errors.length})
+  checks.push({width,theme,learningBeforeBonus,draftReload:true,newsTab:true,pageErrors:errors.length})
   await page.close()
  }
 } finally {

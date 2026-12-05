@@ -38,6 +38,15 @@ jobs:
         run: npm run test:server-types
       - name: Build standalone master
         run: npm run build
+      - name: Install Chromium for the standalone master
+        run: npx playwright install --with-deps chromium
+      - name: Test the standalone master in Chromium
+        run: |
+          npm run dev -- --strictPort &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:5180/ -o /dev/null
+          npm run test:ui
   edge-api:
     name: Edge API and release tools
     runs-on: ubuntu-latest
@@ -71,7 +80,7 @@ jobs:
         with:
           deno-version: v2.5.6
       - name: Typecheck the actual Edge Function graph
-        run: deno check --no-config --no-lock supabase/functions/api/index.ts
+        run: deno check --no-config --no-lock supabase/functions/api/index.ts supabase/functions/az-master-api/index.ts supabase/functions/news-publisher/index.ts
   production-smoke:
     name: Published release smoke
     if: github.event_name == 'workflow_dispatch' && inputs.production_smoke
@@ -83,6 +92,8 @@ jobs:
         with:
           node-version: 24.19.0
       - name: Verify deployed identity, release contract and auth denials
+        env:
+          RELEASE_EXPECTED_COMMIT: ${{ github.sha }}
         run: node scripts/release-smoke.mjs
       - uses: actions/upload-artifact@v7
         if: always()
@@ -114,6 +125,8 @@ jobs:
       - run: npm ci
       - name: All tests and production build in isolated directory
         run: npm run test:all
+      - name: Verify the independent OG checkout
+        run: node scripts/verify-og-portable.mjs
       - name: Install pinned Chromium
         run: npx playwright install chromium
       - name: Mobile browser smoke against the same build

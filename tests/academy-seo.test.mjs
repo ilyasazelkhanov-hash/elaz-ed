@@ -37,9 +37,12 @@ test('prerender writes static route files after Vite and leaves shell and dynami
  await assert.rejects(readFile(path.join(directory,'academy','portfolio','index.html')),/ENOENT/)
  const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'))
  const rules=config.rewrites
- assert.deepEqual(rules.at(-1),{source:'/((?!assets/).*)',destination:'/index.html'})
+ assert.ok(!rules.some(rule=>rule.source==='/((?!assets/).*)'))
+ assert.ok(rules.some(rule=>rule.source==='/space'&&rule.destination==='/index.html'))
+ assert.match(await readFile(new URL('../public/404.html',import.meta.url),'utf8'),/<meta name="robots" content="noindex">/)
  assert.equal(rules.find(rule=>rule.source==='/courses').destination,'/courses/index.html')
  const actual=JSON.parse(await readFile(new URL('../content/ai-academy/catalog.normalized.json',import.meta.url),'utf8'))
  for(const entity of actual.entities.filter(entity=>['course','direction'].includes(entity.kind))){const base=entity.kind==='course'?'/courses':'/courses/directions';const rule=rules.find(rule=>rule.source.startsWith(`${base}/:code(`));assert.ok(rule.source.includes(entity.code));assert.equal(rule.destination,`${base}/:code/index.html`)}
- assert.ok(!rules.slice(0,-1).some(rule=>/verify|portfolio|lessons/.test(rule.source)))
+ assert.deepEqual(rules.filter(rule=>/verify|portfolio/.test(rule.source)),[{source:'/academy/:kind(verify|portfolio)/:id',destination:'/index.html'}])
+ assert.match(buildAcademyPages(catalog,shell).get('/courses'),/Каталог AI Academy/)
 })
