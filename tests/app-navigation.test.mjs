@@ -197,8 +197,12 @@ test('returned article is a real post route and direct-entry Back cannot reopen 
   assert.equal(h.records.length, 1)
   h.close()
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  assert.match(app, /const entryHash = location.hash \|\| entryHashFromParam\(startParam\)/)
-  assert.match(app, /if \(!initialRoute && !location.hash/)
+  // Only a fragment that starts with #/ is a route: Telegram's own #tgWebAppData fragment must not cancel the start parameter.
+  assert.match(app, /const routeHash = location\.hash\.startsWith\('#\/'\) \? location\.hash : ''/)
+  assert.match(app, /const entryHash = routeHash \|\| entryHashFromParam\(startParam\)/)
+  assert.match(app, /if \(!initialRoute && !routeHash/)
+  const startEffect = app.slice(app.indexOf('const routeHash'), app.indexOf('preloadMarkdown()'))
+  assert.equal((startEffect.match(/location\.hash/g) ?? []).length, 2, 'the start effect reads the raw fragment only to derive routeHash')
   const outside = await readFile(new URL('../src/screens/States.tsx', import.meta.url), 'utf8')
   for (const event of ['hashchange', 'popstate']) {
     assert.ok(outside.includes(`window.addEventListener('${event}', refresh)`))

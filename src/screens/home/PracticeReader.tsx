@@ -112,7 +112,7 @@ function Reader({course, lesson, index, total, userId, onBack, onPrevious, onNex
   <div className="og-reader-content" data-og-content data-section="all"><Markdown text={lesson.body}/></div>
   {content.practice && <details className="og-reader-extra"><summary>Сохранить свою работу</summary><PracticeArtifact scope={userId} course={course.key} lesson={lesson.key} title={lesson.title} taskRevision={revision} task={lesson.subtitle || 'Выполни задание из урока.'} criteria={['Результат отвечает заданию и его ограничениям.','Факты и источники проверены, неподтверждённое отмечено.','Я могу объяснить своё решение и повторить его на другом примере.']}/></details>}
   {interaction && <details className="og-reader-extra"><summary>Интерактивный пример</summary><GuideJourney scrollInset={READER_NAV_INSET} scope={String(userId ?? 'demo')} guide={interaction} challenges={interaction.challenges}><p>Выполни пример в своём темпе.</p></GuideJourney></details>}
-  {children && <details className="og-reader-completion"><summary>Отметки и доступ к курсу<ChevronDown size={16} aria-hidden="true"/></summary>{children}</details>}
+  {children && <details open className="og-reader-completion"><summary>Отметки и доступ к курсу<ChevronDown size={16} aria-hidden="true"/></summary>{children}</details>}
  </article>
  return <article className="og-reader" data-og-lesson>
   <Tap onClick={onBack} className="og-reader-back"><ArrowLeft size={17}/>К программе</Tap>

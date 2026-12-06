@@ -177,11 +177,12 @@ function LazyCourseLesson({course, lesson, go, eager}: {course: PracticeCourse; 
  const [opened, setOpened] = useState(eager)
  useEffect(() => {if (visible) setOpened(true)}, [visible])
  return <div ref={ref} className="og-course-reading-lesson" data-course-reading-lesson={lesson.key}>
-  {opened ? <SecurePracticeLesson course={course} lesson={lesson} go={go} continuous/> : <div className="og-course-reading-placeholder" aria-label={`Далее: ${lesson.title}`}>{lesson.title}</div>}
+  {opened ? <SecurePracticeLesson course={course} lesson={lesson} go={go} continuous remember={eager}/> : <div className="og-course-reading-placeholder" aria-label={`Далее: ${lesson.title}`}>{lesson.title}</div>}
  </div>
 }
 
-export function SecurePracticeLesson({course, lesson, go, continuous = false}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route; continuous?: boolean}) {
+/** `remember` is false for lessons that the single-scroll reader loads ahead: only the lesson the learner opened becomes the place to continue from. */
+export function SecurePracticeLesson({course, lesson, go, continuous = false, remember = true}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route; continuous?: boolean; remember?: boolean}) {
  const liveCourses = useStore(state => state.courses), feed = useStore(state => state.feed), me = useStore(state => state.me)
  const live = resolvePracticeCourse(course, liveCourses), remote = resolvePracticeLesson(live, lesson, feed), allowed = canOpenPracticeLesson(live, remote)
  const [result, setResult] = useState<{id: number; courseId: number; owner: string | null; lesson: Lesson | null; error?: string} | null>(null), [retry, setRetry] = useState(0)
@@ -202,10 +203,10 @@ export function SecurePracticeLesson({course, lesson, go, continuous = false}: {
    if (!active || useStore.getState().me?.id !== account) return
    if (value.id !== id || value.course_id !== courseId || value.kind !== 'lesson' || !value.published) {setResult({id, courseId, owner, lesson: null, error: 'not_found'}); return}
    setResult({id, courseId, owner, lesson: value})
-   const progress = readPracticeProgress(scope); writePracticeProgress(scope, {...progress, lastLesson: lesson.key})
+   if (remember) {const progress = readPracticeProgress(scope); writePracticeProgress(scope, {...progress, lastLesson: lesson.key})}
   }).catch(error => {if (active && useStore.getState().me?.id === account) {useStore.getState().guard(error); setResult({id, courseId, owner, lesson: null, error: error instanceof ApiError ? error.code : 'network'})}})
   return () => {active = false}
- }, [id, courseId, allowed, retry, lesson.key, account, scope, owner])
+ }, [id, courseId, allowed, retry, lesson.key, account, scope, owner, remember])
  // Owner tags make render safety independent of the parent's keyed remount and effect timing.
  const currentResult = result?.id === id && result?.courseId === courseId && result?.owner === owner ? result : null
  const loaded = currentResult?.lesson ?? null, error = currentResult?.error

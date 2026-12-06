@@ -5,7 +5,7 @@ import {emptyJourney,evaluateGuideAnswer,guideAnswerPresent,guideAnswerStarted,g
 import {scoreAnswer,scoreFinish,sparkKey,sparksEnabled,sparksWord,SPARK_RULES} from '../../lib/practice-sparks'
 import {useSparks} from '../../lib/use-practice-sparks'
 import {GuideTaskInput} from './GuideTask'
-import {answerEffect,finishEffect} from './practice-effects'
+import {answerEffect,finishEffect,revealGuideNav} from './practice-effects'
 import './guide-journey.css'
 
 type Props={scrollInset?:number;initialPractice?:boolean;scope:string;guide:{id:string;steps:GuideStep[]};children:ReactNode;challenges?:GuideChallenge[];onProgress?:(correct:number,total:number)=>void}
@@ -37,6 +37,7 @@ function Journey({scope,guide,children,challenges,onProgress,initialPractice=fal
   const scored=scoreAnswer(scope,sparkKey(guide.id,revision,step),outcome.correct),complete=outcome.correct&&solved(next)===questions.length
   setGain({amount:scored.gained,combo:scored.combo,finish:complete?scoreFinish(scope,sparkKey(guide.id,revision,'finish')).gained:0})
   answerEffect(outcome.correct,scored.combo)
+  revealGuideNav(heading.current)
   if(complete)finishEffect(heading.current)
  }
  const focusStep=()=>requestAnimationFrame(()=>{const title=heading.current;if(!title)return;title.focus({preventScroll:true});const scroller=title.closest<HTMLElement>('.scroll');if(scroller)scroller.scrollTo({top:Math.max(0,scroller.scrollTop+title.getBoundingClientRect().top-scroller.getBoundingClientRect().top-scrollInset),behavior:'instant'})})
@@ -77,7 +78,7 @@ function Journey({scope,guide,children,challenges,onProgress,initialPractice=fal
     {practice&&solved(state)===questions.length&&<p className="guide-journey-trained"><Check size={16} aria-hidden="true"/>Тренировка пройдена: {questions.length} из {questions.length}</p>}
     {practice&&<p className="guide-journey-concept">Теперь твоя очередь: сделай свой вариант и проверь его по критериям ниже.</p>}
    </div>
-   <div className="guide-journey-nav">
+   <div className="guide-journey-nav" data-guide-nav>
     <Tap className="guide-journey-back" disabled={step===0&&phase==='concept'} aria-label={!practice&&phase==='question'?'К объяснению':'Предыдущий шаг'} onClick={()=>{if(!practice&&phase==='question'){update({...state,phase:'concept'});setPhase('concept');focusStep()}else go(step-1)}}><ArrowLeft size={18} aria-hidden="true"/><span>Назад</span></Tap>
     {!practice&&(phase==='concept'?<Tap className="guide-journey-primary" onClick={ask}>К вопросу<ArrowRight size={18} aria-hidden="true"/></Tap>:result?.correct?<Tap className="guide-journey-primary" onClick={()=>go(step+1)}>{step===guide.steps.length-1?'К своей практике':'Дальше'}<ArrowRight size={18} aria-hidden="true"/></Tap>:result?<Tap className="guide-journey-primary" onClick={retry}>Попробовать ещё<RotateCcw size={17} aria-hidden="true"/></Tap>:<Tap className="guide-journey-primary" feedback="none" disabled={!guideAnswerPresent(question,answer)} onClick={check}>Проверить ответ<Check size={18} aria-hidden="true"/></Tap>)}
    </div>

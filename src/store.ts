@@ -107,6 +107,8 @@ function loadSeen(): number[] {
 
 let bootRequest = 0
 let toastId = 0
+/** 2,6 с на короткое сообщение, плюс время на чтение длинного, но не дольше 6 с. */
+export const toastDuration = (text: string) => Math.min(6000, 2600 + Math.max(0, text.length - 30) * 45)
 const isDemoProgress = (me: Me) => isDemo ? projectProgress(me, demoPlatformXp()) : me
 
 declare global {
@@ -190,10 +192,11 @@ export const useStore = create<Store>((set, get) => ({
   }),
   setReward: (reward) => set({ reward }),
 
+  // Длинное сообщение переносится на несколько строк и висит дольше: его нужно успеть прочитать.
   toast: (text, emoji) => {
     const id = ++toastId
     set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, emoji }] }))
-    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 2600)
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), toastDuration(text))
   },
 
   unlocked: (codes) => {

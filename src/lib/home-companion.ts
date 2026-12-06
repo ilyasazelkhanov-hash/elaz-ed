@@ -28,7 +28,8 @@ export function companionCues(feed: Card[], advent: AdventSummary | null, readId
     detail: `Доступна дверь №${advent.today}. Заглянем?`, action: 'Открыть адвент', target: { type: 'advent' },
   })
   const seasonDay = adventToday(new Date(now))
-  if (seasonDay >= ADVENT_START && seasonDay <= ADVENT_END) cues.push({
+  // Пока идёт настоящий адвент, второй календарь с тем же поводом не предлагаем.
+  if (!advent && seasonDay >= ADVENT_START && seasonDay <= ADVENT_END) cues.push({
     id: `season:${seasonDay}`, tone: 'advent', line: 'Есть десять минут на практику?',
     detail: 'Отдельная подборка: 53 AI-практики до 5 января.', action: 'К AI-практикам', target: { type: 'advent-season' },
   })

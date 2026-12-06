@@ -168,11 +168,14 @@ function Shell() {
 
   // Прямая ссылка на урок: t.me/бот?start=l12
   useEffect(() => {
-    const freeGuide = parseGuideStartParam(location.hash ? '' : startParam)
-    const warmup = !location.hash && isWarmupStartParam(startParam)
-    const academyPath = academyEntry(location.hash, location.hash ? '' : location.pathname, location.hash ? '' : startParam)
-    const coursesPath = coursesEntry(location.hash, location.hash ? '' : location.pathname, location.hash ? '' : startParam)
-    const entryHash = location.hash || entryHashFromParam(startParam)
+    // Telegram передаёт данные запуска во фрагменте (#tgWebAppData=…). Это не маршрут приложения:
+    // маршрутом считается только фрагмент, который начинается с «#/».
+    const routeHash = location.hash.startsWith('#/') ? location.hash : ''
+    const freeGuide = parseGuideStartParam(routeHash ? '' : startParam)
+    const warmup = !routeHash && isWarmupStartParam(startParam)
+    const academyPath = academyEntry(routeHash, routeHash ? '' : location.pathname, routeHash ? '' : startParam)
+    const coursesPath = coursesEntry(routeHash, routeHash ? '' : location.pathname, routeHash ? '' : startParam)
+    const entryHash = routeHash || entryHashFromParam(startParam)
     const initialRoute = entryHash ? navigationFromHash(entryHash) : null
     const postId = initialRoute?.stack.find(overlay => overlay.type === 'lesson')?.id
     if (initialRoute) useStore.setState(initialRoute)
@@ -182,7 +185,7 @@ function Shell() {
     else if (warmup) {useStore.getState().setTab('courses');useStore.getState().push({type:'learning',path:'/courses/start/'+WARMUP_ID})}
     // Метка из ссылки точнее вывода по маршруту: она называет место публикации.
     track('discovery_open',{source:entrySource??(freeGuide||warmup?'telegram_guide':postId?'blog':/(?:^|_)l\d+(?:_|$)/.test(startParam)?'telegram_post':/(?:^|_)c\d+(?:_|$)/.test(startParam)?'telegram_course':'direct')})
-    if (!initialRoute && !location.hash && !postId && !coursesPath && !academyPath && !freeGuide && !warmup) {
+    if (!initialRoute && !routeHash && !postId && !coursesPath && !academyPath && !freeGuide && !warmup) {
       const id = Number(/(?:^|_)l(\d+)/.exec(startParam)?.[1] ?? 0)
       const course = Number(/(?:^|_)c(\d+)/.exec(startParam)?.[1] ?? 0)
       if (id) useStore.getState().push({ type: 'lesson', id })

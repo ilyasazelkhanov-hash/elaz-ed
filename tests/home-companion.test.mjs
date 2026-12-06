@@ -147,6 +147,15 @@ test('public seasonal practice is available without a backend reward campaign',(
  assert.equal(companionCues([],null,[],Date.parse('2027-01-05T19:00:00Z')).some(c=>c.id.startsWith('season:')),false)
 })
 
+test('while the real advent runs Dots does not invite to a second calendar',()=>{
+ const now=Date.parse('2026-12-03T19:00:00Z')
+ const advent={start:'2026-11-27',days:53,today:7,today_open:false}
+ const cues=companionCues([],advent,[],now)
+ assert.equal(cues.some(c=>c.id.startsWith('season:')),false)
+ assert.equal(cues.some(c=>c.tone==='advent'&&c.target.type==='advent'),true)
+ assert.equal(companionCues([],null,[],now).some(c=>c.id.startsWith('season:')),true)
+})
+
 test('Open Bot Avatar preferences survive storage and reject unknown values without losing old looks', () => {
  const legacy = { name: 'Луна', color: 'mint', shape: 'round', accessory: 'sprout' }
  const value = { ...legacy, avatar: 'cat', material: 'flat' }
