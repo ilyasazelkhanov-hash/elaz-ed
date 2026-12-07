@@ -87,8 +87,8 @@ export async function academyPublicRequest(action:'certificate_public'|'portfoli
 // A deliberately small public sample. It never calls the live API or inherits admin rights.
 let sample: Promise<any> | undefined
 export async function academyDemoRequest<T=any>(action: string, payload: Record<string,unknown> = {}): Promise<T> {
-  sample ??= Promise.all([import('./academy-domain'),import('./academy-storage'),import('../../content/ai-academy/demo.sample.json')]).then(([{createAcademyEngine},{createAcademySnapshotStorage},{default:seed}])=>{
-    const key='og:academy:sample:v1',storage=createAcademySnapshotStorage<any>(localStorage,key)
+  sample ??= Promise.all([import('./academy-domain'),import('./academy-storage'),import('../../content/ai-academy/demo.sample.json')]).then(([{createAcademyEngine},{createAcademySampleStorage},{default:seed}])=>{
+    const key='og:academy:sample:v1',storage=createAcademySampleStorage<any>(localStorage,key,seed)
     window.addEventListener('storage',event=>{if(event.key===key||event.key===null)storage.invalidate()})
     return createAcademyEngine(seed as any,storage)
   })
