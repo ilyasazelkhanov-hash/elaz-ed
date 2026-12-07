@@ -3,7 +3,6 @@ import { startAssemblyLifetime } from '../../lib/home-assembly'
 import './home-assembly.css'
 
 const SESSION_KEY = 'og.home-assembly.v1'
-const LABELS = ['Идея', 'Практика', 'Готово']
 type Frame = { x: number; y: number; width: number; height: number }
 
 /** Decorative choreography only. Never clones, hides or delays the real page. */
@@ -63,7 +62,7 @@ export function HomeAssembly({ scroller }: { scroller: RefObject<HTMLElement | n
 
 function AssemblyFrame({frame, index}: {frame: Frame; index: number}) {
   // Start at the top centre so each quarter of the symmetric path ends at
-  // the midpoint of a side. This also gives the label room to turn inward.
+  // the midpoint of a side, where the cursor changes direction.
   const w = frame.width, h = frame.height
   const r = Math.min(20, w / 4, h / 4)
   const path = [
@@ -88,11 +87,6 @@ function AssemblyFrame({frame, index}: {frame: Frame; index: number}) {
       <g>
         <path d="M0 0 -15 6 -8 9 -5 16 Z" fill="currentColor" stroke="#171320" strokeLinejoin="round"/>
         <animateTransform attributeName="transform" type="scale" values="1 1;1 -1;-1 -1;-1 1;-1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" begin={begin} dur={duration} fill="freeze"/>
-      </g>
-      <g>
-        <rect x="-60" y="10" width="55" height="19" rx="5" fill="currentColor"/>
-        <text x="-32.5" y="23" textAnchor="middle">{LABELS[index]}</text>
-        <animateTransform attributeName="transform" type="translate" values="0 0;0 -39;65 -39;65 0;65 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" begin={begin} dur={duration} fill="freeze"/>
       </g>
     </g>
   </svg>

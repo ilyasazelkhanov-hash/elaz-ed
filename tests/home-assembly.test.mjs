@@ -40,3 +40,9 @@ test('decorative only, three visible targets, no cloning or blocking controls', 
   assert.match(css, /prefers-reduced-motion: reduce/)
   assert.doesNotMatch(source + css, /requestAnimationFrame|setInterval|infinite/)
 })
+
+test('the assembly keeps the animated contour and cursor without labels over home content', () => {
+ assert.match(source, /<path d=\{path\} pathLength="1"/)
+ assert.match(source, /<animateMotion path=\{path\}/)
+ assert.doesNotMatch(source, /<text\b|LABELS|Идея|Практика|Готово/)
+})
