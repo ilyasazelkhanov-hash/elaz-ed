@@ -28,7 +28,8 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
   const courses = useStore(s => s.courses)
   const recommendations = post ? newsCourseRecommendations(post, courses) : []
   const date = postDate(view?.published_at)
-  const minutes = post ? readingMinutes(newsArticleBody(post.body)) : view?.minutes ?? 0
+  // Карточка в ленте показывает card.minutes: то же число должно стоять в читалке, расчёт по тексту только как запасной вариант.
+  const minutes = view?.minutes || (post ? readingMinutes(newsArticleBody(post.body)) : 0)
   const save = () => {
     if (!me || !id) return
     const selected = toggleSavedPost(me.id, id, (selected) => track('blog_save',{source:'post',saved:selected},id))
@@ -39,7 +40,7 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
   return <section className="absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Публикация блога">
     <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 pb-3" style={{ paddingTop: 'calc(var(--top) + 12px)' }}>
       <Tap onClick={pop} aria-label="Назад" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft size={21}/></Tap>
-      <span className="min-w-0 flex-1 font-display text-sm font-semibold">OG · Разборы</span>
+      <span className="min-w-0 flex-1 font-display text-sm font-semibold">OG · Новости</span>
       <Tap onClick={save} disabled={!view} aria-label={isSaved ? 'Убрать из сохранённых' : 'Сохранить публикацию'} aria-pressed={isSaved} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card text-violet"><Bookmark size={19} fill={isSaved ? 'currentColor' : 'none'}/></Tap>
       <Tap onClick={share} disabled={!view} aria-label="Поделиться публикацией" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><Send size={19}/></Tap>
     </header>
