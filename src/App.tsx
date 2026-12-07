@@ -12,25 +12,25 @@ import { bindBack, entrySource, initTelegram, inTelegram, startParam } from './l
 import { applyTheme, watchTheme } from './lib/theme'
 import { preloadMarkdown } from './Markdown'
 import { FocusLayer } from './FocusLayer'
-import { CourseScreen } from './screens/Course'
 import { LegacyCourse } from './screens/LegacyCourse'
 import { Home } from './screens/Home'
 import { CompanionSettings } from './screens/home/Companion'
 import { Blog } from './screens/Blog'
-import { LessonScreen } from './screens/Lesson'
-import { Profile } from './screens/Profile'
-import { RewardModal } from './screens/Reward'
 import { ShareSheet } from './screens/ShareSheet'
 import { ErrorScreen, Gate, Outside, Setup, Splash } from './screens/States'
-import { Stories } from './screens/Stories'
-import { Top } from './screens/Top'
 import { useStore, type Overlay } from './store'
 import { enableSparks, Toasts } from './ui'
 import { NavigationFrame } from './NavigationFrame'
 import { navigationTab } from './lib/navigation-context'
 import { bindAppNavigation, navigationFromHash } from './lib/app-navigation'
 
-// Админку видит один человек — незачем грузить её всем.
+const CourseScreen = lazyScreen(() => import('./screens/Course').then(m => ({ default: m.CourseScreen })))
+const LessonScreen = lazyScreen(() => import('./screens/Lesson').then(m => ({ default: m.LessonScreen })))
+const Profile = lazyScreen(() => import('./screens/Profile').then(m => ({ default: m.Profile })))
+const Stories = lazyScreen(() => import('./screens/Stories').then(m => ({ default: m.Stories })))
+const Top = lazyScreen(() => import('./screens/Top').then(m => ({ default: m.Top })))
+const RewardModal = lazyScreen(() => import('./screens/Reward').then(m => ({ default: m.RewardModal })))
+// Экраны администрирования тоже загружаются по открытию.
 const AdminScreen = lazyScreen(() => import('./screens/Admin').then((m) => ({ default: m.AdminScreen })))
 const EditorScreen = lazyScreen(() => import('./screens/AdminEditor').then((m) => ({ default: m.EditorScreen })))
 const AnalyticsScreen = lazyScreen(() => import('./screens/Analytics').then((m) => ({ default: m.AnalyticsScreen })))
@@ -210,8 +210,8 @@ function Shell() {
           {tab === 'home' && <Home />}
           {tab === 'blog' && <Blog/>}
           {tab === 'courses' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><MainCoursesTab/></ScreenBoundary>}
-          {tab === 'top' && <Top />}
-          {tab === 'profile' && <Profile />}
+          {tab === 'top' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><Top/></ScreenBoundary>}
+          {tab === 'profile' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><Profile/></ScreenBoundary>}
         </motion.div>
       </AnimatePresence>
 
@@ -230,7 +230,7 @@ function Shell() {
         ))}
       </AnimatePresence>
 
-      <AnimatePresence>{reward && <FocusLayer key="reward" active={!share} label="Награда" className="absolute inset-0 z-50"><RewardModal key="reward-view" reward={reward} />{!share && <RefreshNotice key="refresh" />}</FocusLayer>}</AnimatePresence>
+      <AnimatePresence>{reward && <FocusLayer key="reward" active={!share} label="Награда" className="absolute inset-0 z-50"><ScreenBoundary onBack={() => useStore.getState().setReward(null)}><RewardModal reward={reward} /></ScreenBoundary>{!share && <RefreshNotice key="refresh" />}</FocusLayer>}</AnimatePresence>
 
       {!stack.length && !reward && !share && <RefreshNotice />}
       <ShareSheet />
