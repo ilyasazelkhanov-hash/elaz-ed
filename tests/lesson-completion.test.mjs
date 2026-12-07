@@ -93,7 +93,8 @@ function setup({quiz=false, feedPresent=true, access=false}={}){
  function mount(fn,props={}){const target={hooks:[],effects:[],index:0};return {render(){frame=target;target.index=0;const tree=fn(props);for(const i of target.effects.splice(0)){const h=target.hooks[i];h.cleanup?.();h.cleanup=h.fn()}return tree},unmount(){for(const h of target.hooks)h?.cleanup?.()}}}
  function practice(path){const root=mount(load('screens/home/OGPractice.tsx').OGPractice,{path,go(){}}),child=root.render();const isLesson=path.split('/').filter(Boolean).length===3;return mount(isLesson?load('screens/home/OGPractice.tsx').SecurePracticeLesson:child.type,isLesson?{course:child.props.course,lesson:child.props.first,go:child.props.go}:child.props)}
  function lessonScreen(){const root=mount(load('screens/Lesson.tsx').LessonScreen,{id:90}),element=root.render();return mount(element.type,element.props)}
- return {calls,behavior,toasts,card,course,outline,store,load,mount,practice,lessonScreen,get progress(){return progress},get serverCompleted(){return serverCompleted}}
+ function continuous(path,go){const root=mount(load('screens/home/OGPractice.tsx').OGPractice,{path,go});const element=root.render();return mount(element.type,element.props)}
+ return {calls,behavior,toasts,card,course,outline,store,load,mount,practice,continuous,lessonScreen,get progress(){return progress},get serverCompleted(){return serverCompleted}}
 }
 
 async function finishLessonScreen(h,{quiz=false}={}){
@@ -206,4 +207,19 @@ test('legacy course without practice metadata updates its existing feed and coun
  assert.equal(h.store.getState().feed[0].completed,true);assert.equal(h.store.getState().courses[0].done,1)
  assert.equal(h.store.getState().courses[0].practice_lessons,undefined);assert.equal(h.store.getState().courses[0].access,false)
  assert.equal(h.calls.complete,0);assert.equal(h.calls.boot,0)
+})
+
+for (const access of [false,true]) test('continuous reader offers the correct course action at the end, access '+access, () => {
+ const h=setup({access}), actions=[]
+ const project={key:'foundations-compare',title:'Synthetic project lesson',minutes:5}
+ h.outline.lessons.push(project)
+ h.course.practice_lessons.push({...project,id:91,free_preview:false,completed:false})
+ const reader=h.continuous('/og-practice/foundations/one',path=>actions.push(path)), tree=reader.render()
+ const footer=find(tree,n=>n.type==='footer');assert.ok(footer)
+ assert.equal(text(footer).includes('Продолжение курса'),!access)
+ assert.equal(text(footer).includes('К заданию итогового проекта'),access)
+ assert.equal(!!find(tree,n=>n.props?.lesson?.key===project.key),access)
+ click(footer,'К программе')
+ if(access)click(footer,'К заданию итогового проекта')
+ assert.deepEqual(actions,access?['/og-practice/foundations','/og-practice/foundations/foundations-compare']:['/og-practice/foundations'])
 })

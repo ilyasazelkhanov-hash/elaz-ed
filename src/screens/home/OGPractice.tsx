@@ -151,9 +151,18 @@ function ContinuousCourse({course, first, go}: {course: PracticeCourse; first: P
  const live = resolvePracticeCourse(course, liveCourses)
  const ref = useRef<HTMLElement>(null)
  const start = course.lessons.findIndex(lesson => lesson.key === first.key)
- const selectedAllowed = canOpenPracticeLesson(live, resolvePracticeLesson(live, first, feed))
- const blocked = course.lessons.findIndex(lesson => !canOpenPracticeLesson(live, resolvePracticeLesson(live, lesson, feed)))
- const visible = !selectedAllowed ? [first] : blocked < 0 ? course.lessons : course.lessons.slice(0, blocked + 1)
+ const accessible = course.lessons.map(lesson => canOpenPracticeLesson(live, resolvePracticeLesson(live, lesson, feed)))
+ const selectedAllowed = accessible[start]
+ const left = start > 0 ? accessible.lastIndexOf(false, start - 1) + 1 : 0
+ const blocked = accessible.indexOf(false, start + 1)
+ const visible = selectedAllowed ? course.lessons.slice(left, blocked < 0 ? undefined : blocked) : [first]
+ const projectLesson = practiceProjectLesson(course)
+ const projectOpen = projectLesson && accessible[course.lessons.indexOf(projectLesson)]
+ const goToProject = () => {
+  if (!projectLesson) return
+  if (projectLesson.key !== first.key) {go(practicePath(course.key, projectLesson.key)); return}
+  ref.current?.querySelector<HTMLElement>('[data-course-reading-lesson="' + projectLesson.key + '"] h2')?.scrollIntoView({block:'start'})
+ }
  useEffect(() => {
   if (start <= 0 || !selectedAllowed) return
   const frame = requestAnimationFrame(() => {
@@ -170,6 +179,14 @@ function ContinuousCourse({course, first, go}: {course: PracticeCourse; first: P
    <div><span>Курс OG CRE8R²</span><h1>{course.title}</h1></div>
   </header>
   {visible.map(lesson => <LazyCourseLesson key={lesson.key} course={course} lesson={lesson} go={go} eager={lesson.key === first.key}/>)}
+  {selectedAllowed && <footer className="mt-5 rounded-3xl border border-line bg-card p-5" aria-label="Дальше по курсу">
+   <h2 className="font-display text-lg font-semibold">{blocked >= 0 ? 'Продолжение курса' : 'Конец программы'}</h2>
+   <p className="mt-2 text-sm leading-relaxed text-mute">{blocked >= 0 ? 'Условия доступа к следующим урокам есть в программе курса.' : projectOpen ? 'Сверь свою работу с заданием итогового проекта.' : 'К любому открытому уроку можно вернуться из программы.'}</p>
+   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+    {blocked < 0 && projectOpen && <Tap onClick={goToProject} className="min-h-11 rounded-xl bg-violet px-4 text-sm font-semibold text-on-violet">К заданию итогового проекта</Tap>}
+    <Tap onClick={() => go(practicePath(course.key))} className="min-h-11 text-sm font-semibold text-violet">К программе</Tap>
+   </div>
+  </footer>}
  </section>
 }
 
