@@ -21,7 +21,7 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
      await page.evaluate(async()=> (await import('/src/store.ts')).useStore.getState().setTab('blog'))
      const opener=page.getByRole('button',{name:/Читать публикацию:/}).first()
      await opener.focus();await opener.press('Enter')
-     const post=page.getByRole('region',{name:'Публикация блога'})
+     const post=page.getByRole('region',{name:'Новость'})
      await post.waitFor()
      assert.equal(await post.evaluate(el=>el.contains(document.activeElement)),true,'opening must focus the article')
      const articleDialog=page.getByRole('dialog',{name:'Публикация',exact:true})

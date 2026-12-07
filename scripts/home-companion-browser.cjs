@@ -48,7 +48,7 @@ const out = path.resolve('test-results/home-companion-ui')
     await check('long-news-title-wraps-completely-at-320-and-390', async () => {
       const longTitle='Новый подход к работе с искусственным интеллектом: подробное руководство по научным источникам, проверке фактов и понятным презентациям для большой аудитории'
       await page.evaluate(title=>{ const s=window.__store; const feed=s.getState().feed; const latest=feed.filter(c=>c.kind==='lesson'&&!c.course_id&&c.published).sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))[0]; if(latest)s.setState({feed:feed.map(c=>c.id===latest.id?{...c,title}:c)}) },longTitle)
-      const action=await findCue('Читать статью')
+      const action=await findCue('Читать новость')
       for(const width of [320,390]) {
         await page.setViewportSize({width,height:844})
         const detail=region().locator('.og-dots-detail')
@@ -79,7 +79,7 @@ const out = path.resolve('test-results/home-companion-ui')
       await (await findCue('Попробовать ИИ')).click()
       await active().getByRole('heading',{name:/С ИИ можно/}).waitFor()
       await page.goBack();await region().waitFor()
-      const action=await findCue('Читать статью'),title=await region().locator('.og-dots-detail').textContent()
+      const action=await findCue('Читать новость'),title=await region().locator('.og-dots-detail').textContent()
       await action.click();await active().getByRole('heading',{name:title,exact:true}).waitFor()
       await active().getByRole('button',{name:'Назад',exact:true}).click();await region().waitFor()
     })
