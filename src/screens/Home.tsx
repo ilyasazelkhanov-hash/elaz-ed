@@ -52,7 +52,7 @@ export function Home() {
     <LearningNext/>
 
     <section className="mt-7 px-5" aria-labelledby="home-news-title">
-      <div className="mb-4 flex items-end justify-between gap-2"><h2 id="home-news-title" className="reader-section-title">Новости</h2><Tap aria-label="Открыть все новости" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-violet" onClick={() => openBlogLibrary()}>Все<ChevronRight size={17}/></Tap></div>
+      <div className="mb-4 flex items-end justify-between gap-2"><h2 id="home-news-title" className="reader-section-title">Новости</h2><Tap aria-label="Открыть все новости" className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl border border-violet/40 bg-card px-3 text-sm font-semibold text-violet" onClick={() => openBlogLibrary()}>Все<ChevronRight size={17}/></Tap></div>
       <Feed lessons={feed} scroller={scroller} compact/>
     </section>
 

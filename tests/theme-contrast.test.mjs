@@ -18,3 +18,15 @@ for(const [name,t] of Object.entries({dark,light})) {
 test('violet controls never pair theme-aware fills with fixed white labels',()=>{
  for(const file of ['Admin.tsx','Stories.tsx','advent/Door.tsx','home/KnowledgeHub.tsx']) assert.doesNotMatch(readFileSync(new URL(`../src/screens/${file}`,import.meta.url),'utf8'),/bg-violet[^"\n]*text-white/)
 })
+
+test('home news and course controls use the tested filled and quiet color pairs', () => {
+ const screen = file => readFileSync(new URL(`../src/screens/${file}`, import.meta.url), 'utf8')
+ assert.match(screen('home/Feed.tsx'), /selectedCategory === item \? 'border-violet bg-violet text-on-violet'/)
+ assert.match(screen('home/AcademyCourses.tsx'), /border-violet\/40 bg-card[^"]+text-violet">Посмотреть программы/)
+ assert.match(screen('Home.tsx'), /aria-label="Открыть все новости"[^>]+border-violet\/40 bg-card[^"]+text-violet/)
+ for (const [theme, tokens] of Object.entries({ dark, light })) {
+  for (const [label, fill] of [['on-violet', 'violet'], ['violet', 'card']]) {
+   assert.ok(ratio(rgb(tokens[label]), rgb(tokens[fill])) >= 4.5, `${theme}: ${label} on ${fill}`)
+  }
+ }
+})
