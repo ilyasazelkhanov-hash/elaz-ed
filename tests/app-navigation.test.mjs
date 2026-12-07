@@ -211,3 +211,15 @@ test('returned article is a real post route and direct-entry Back cannot reopen 
   assert.match(outside, /href=\{links.telegram\}/)
   assert.match(outside, /href=\{links.demo\}/)
 })
+
+test('an asynchronously loaded screen has a local pending and recovery state', async () => {
+  const fromSrc = name => readFile(new URL('../src/' + name, import.meta.url), 'utf8')
+  const [app, boundary, status, root] = await Promise.all(['App.tsx', 'ScreenBoundary.tsx', 'ScreenLoading.tsx', 'main.tsx'].map(fromSrc))
+  assert.doesNotMatch(app, /fallback=\{null\}/)
+  assert.match(app, /<ScreenBoundary resetKey=\{JSON.stringify\(o\)\} onBack=\{pop\}><OverlayView/)
+  assert.match(boundary, /fallback=\{<ScreenLoading\/>\}/)
+  assert.match(status, /role="status"/)
+  assert.match(boundary, /onClick=\{this.retry\}.*Повторить/)
+  assert.match(boundary, /onClick=\{this.props.onBack\}.*Назад/)
+  assert.match(root, /<Boundary>/)
+})

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { lazy, Suspense, useEffect, useRef, type UIEvent } from 'react'
+import { useEffect, useRef, type UIEvent } from 'react'
+import { ScreenBoundary, lazyScreen } from './ScreenBoundary'
 import { isDemo } from './lib/api'
 import { RefreshNotice } from './RefreshNotice'
 import { coursesEntry } from './lib/learning-entry'
@@ -30,26 +31,26 @@ import { navigationTab } from './lib/navigation-context'
 import { bindAppNavigation, navigationFromHash } from './lib/app-navigation'
 
 // Админку видит один человек — незачем грузить её всем.
-const AdminScreen = lazy(() => import('./screens/Admin').then((m) => ({ default: m.AdminScreen })))
-const EditorScreen = lazy(() => import('./screens/AdminEditor').then((m) => ({ default: m.EditorScreen })))
-const AnalyticsScreen = lazy(() => import('./screens/Analytics').then((m) => ({ default: m.AnalyticsScreen })))
-const CoursesAdminScreen = lazy(() => import('./screens/AdminCourses').then((m) => ({ default: m.CoursesAdminScreen })))
-const CourseEditorScreen = lazy(() => import('./screens/AdminCourses').then((m) => ({ default: m.CourseEditorScreen })))
-const AccessAdminScreen = lazy(() => import('./screens/AdminAccess').then((m) => ({ default: m.AccessAdminScreen })))
-const LabScreen = lazy(() => import('./screens/Lab').then((m) => ({ default: m.LabScreen })))
-const JourneyScreen = lazy(() => import('./screens/Experience').then((m) => ({ default: m.JourneyScreen })))
-const ClubScreen = lazy(() => import('./screens/Experience').then((m) => ({ default: m.ClubScreen })))
-const ServicesScreen = lazy(() => import('./screens/Experience').then((m) => ({ default: m.ServicesScreen })))
-const CoursesScreen = lazy(() => import('./screens/Courses').then((m) => ({ default: m.CoursesScreen })))
-const MainCoursesTab = lazy(() => import('./screens/Courses').then(m=>({default:m.MainCoursesTab})))
-const AcademyScreen = lazy(() => import('./screens/Academy').then((m) => ({ default: m.AcademyScreen })))
+const AdminScreen = lazyScreen(() => import('./screens/Admin').then((m) => ({ default: m.AdminScreen })))
+const EditorScreen = lazyScreen(() => import('./screens/AdminEditor').then((m) => ({ default: m.EditorScreen })))
+const AnalyticsScreen = lazyScreen(() => import('./screens/Analytics').then((m) => ({ default: m.AnalyticsScreen })))
+const CoursesAdminScreen = lazyScreen(() => import('./screens/AdminCourses').then((m) => ({ default: m.CoursesAdminScreen })))
+const CourseEditorScreen = lazyScreen(() => import('./screens/AdminCourses').then((m) => ({ default: m.CourseEditorScreen })))
+const AccessAdminScreen = lazyScreen(() => import('./screens/AdminAccess').then((m) => ({ default: m.AccessAdminScreen })))
+const LabScreen = lazyScreen(() => import('./screens/Lab').then((m) => ({ default: m.LabScreen })))
+const JourneyScreen = lazyScreen(() => import('./screens/Experience').then((m) => ({ default: m.JourneyScreen })))
+const ClubScreen = lazyScreen(() => import('./screens/Experience').then((m) => ({ default: m.ClubScreen })))
+const ServicesScreen = lazyScreen(() => import('./screens/Experience').then((m) => ({ default: m.ServicesScreen })))
+const CoursesScreen = lazyScreen(() => import('./screens/Courses').then((m) => ({ default: m.CoursesScreen })))
+const MainCoursesTab = lazyScreen(() => import('./screens/Courses').then(m=>({default:m.MainCoursesTab})))
+const AcademyScreen = lazyScreen(() => import('./screens/Academy').then((m) => ({ default: m.AcademyScreen })))
 // Адвент нужен только в сезон — грузим экраны календаря, игр и кассы по требованию.
-const AdventSeasonScreen = lazy(() => import('./screens/advent/Season').then(m => ({ default: m.AdventSeasonScreen })))
-const AdventScreen = lazy(() => import('./screens/advent/Advent').then((m) => ({ default: m.AdventScreen })))
-const CertificationsScreen = lazy(() => import('./screens/Certifications').then((m) => ({ default: m.CertificationsScreen })))
-const DoorScreen = lazy(() => import('./screens/advent/Door').then((m) => ({ default: m.DoorScreen })))
-const AdventAdminScreen = lazy(() => import('./screens/advent/AdventAdmin').then((m) => ({ default: m.AdventAdminScreen })))
-const RedeemScreen = lazy(() => import('./screens/Redeem').then((m) => ({ default: m.RedeemScreen })))
+const AdventSeasonScreen = lazyScreen(() => import('./screens/advent/Season').then(m => ({ default: m.AdventSeasonScreen })))
+const AdventScreen = lazyScreen(() => import('./screens/advent/Advent').then((m) => ({ default: m.AdventScreen })))
+const CertificationsScreen = lazyScreen(() => import('./screens/Certifications').then((m) => ({ default: m.CertificationsScreen })))
+const DoorScreen = lazyScreen(() => import('./screens/advent/Door').then((m) => ({ default: m.DoorScreen })))
+const AdventAdminScreen = lazyScreen(() => import('./screens/advent/AdventAdmin').then((m) => ({ default: m.AdventAdminScreen })))
+const RedeemScreen = lazyScreen(() => import('./screens/Redeem').then((m) => ({ default: m.RedeemScreen })))
 
 /** Страница кассира: …/?redeem открывается в обычном браузере, без входа через Telegram. */
 const CASHIER = new URLSearchParams(location.search).has('redeem')
@@ -76,9 +77,9 @@ export default function App() {
           <i />
         </div>
         {CASHIER && (
-          <Suspense fallback={null}>
+          <ScreenBoundary onBack={() => location.assign('/')}>
             <RedeemScreen />
-          </Suspense>
+          </ScreenBoundary>
         )}
         <AnimatePresence mode="wait">
           {phase === 'loading' && !CASHIER && <Splash key="splash" />}
@@ -208,7 +209,7 @@ function Shell() {
         <motion.div key={tab} onScrollCapture={onScroll} className="h-full" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
           {tab === 'home' && <Home />}
           {tab === 'blog' && <Blog/>}
-          {tab === 'courses' && <Suspense fallback={<div role="status" className="p-5">Загружаем курсы…</div>}><MainCoursesTab/></Suspense>}
+          {tab === 'courses' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><MainCoursesTab/></ScreenBoundary>}
           {tab === 'top' && <Top />}
           {tab === 'profile' && <Profile />}
         </motion.div>
@@ -222,7 +223,7 @@ function Shell() {
         {stack.map((o, i) => (
           <FocusLayer key={overlayKey(o, i)} active={i === stack.length - 1 && !reward && !share} label={o.type === 'companion-settings' ? 'Настроить своего Dots' : o.type === 'lesson' ? 'Публикация' : 'Экран приложения'} onClose={o.type === 'companion-settings' ? pop : undefined}>
             <NavigationFrame active={i === stack.length - 1 && !reward && !share} key="navigation" routeKey={JSON.stringify(o)} currentTab={navigationTab(tab, o, feed)} overlay>
-              <OverlayView overlay={o} />
+              <ScreenBoundary resetKey={JSON.stringify(o)} onBack={pop}><OverlayView overlay={o} /></ScreenBoundary>
             </NavigationFrame>
             {i === stack.length - 1 && !reward && !share && <RefreshNotice key="refresh" />}
           </FocusLayer>
@@ -260,12 +261,12 @@ function OverlayView({ overlay }: { overlay: Overlay }) {
   const isAdmin=useStore(s=>s.me?.is_admin)
   switch (overlay.type) {
     case 'companion-settings': return <CompanionSettings/>
-    case 'learning': return <Suspense fallback={null}><CoursesScreen path={overlay.path}/></Suspense>
-    case 'academy': return <Suspense fallback={null}><AcademyScreen path={overlay.path}/></Suspense>
-    case 'journey': return <Suspense fallback={null}><JourneyScreen/></Suspense>
-    case 'club': return <Suspense fallback={null}><ClubScreen/></Suspense>
-    case 'services': return <Suspense fallback={null}><ServicesScreen/></Suspense>
-    case 'certifications': return <Suspense fallback={null}><CertificationsScreen focusId={overlay.focusId}/></Suspense>
+    case 'learning': return <CoursesScreen path={overlay.path}/>
+    case 'academy': return <AcademyScreen path={overlay.path}/>
+    case 'journey': return <JourneyScreen/>
+    case 'club': return <ClubScreen/>
+    case 'services': return <ServicesScreen/>
+    case 'certifications': return <CertificationsScreen focusId={overlay.focusId}/>
     case 'lesson':
       return <LessonScreen id={overlay.id} from={overlay.from} post={overlay.post} />
     case 'stories':
@@ -273,68 +274,28 @@ function OverlayView({ overlay }: { overlay: Overlay }) {
     case 'course':
       return isAdmin ? <CourseScreen id={overlay.id} from={overlay.from} /> : <LegacyCourse overlay={overlay} />
     case 'lab':
-      return (
-        <Suspense fallback={null}>
-          <LabScreen />
-        </Suspense>
-      )
+      return <LabScreen />
     case 'courses-admin':
-      return (
-        <Suspense fallback={null}>
-          <CoursesAdminScreen />
-        </Suspense>
-      )
+      return <CoursesAdminScreen />
     case 'access-admin':
-      return (
-        <Suspense fallback={null}>
-          <AccessAdminScreen />
-        </Suspense>
-      )
+      return <AccessAdminScreen />
     case 'course-editor':
-      return (
-        <Suspense fallback={null}>
-          <CourseEditorScreen course={overlay.course} />
-        </Suspense>
-      )
+      return <CourseEditorScreen course={overlay.course} />
     case 'admin-content':
-      return <Suspense fallback={null}><AdminScreen scope={overlay.scope}/></Suspense>
+      return <AdminScreen scope={overlay.scope}/>
     case 'admin':
-      return (
-        <Suspense fallback={null}>
-          <AdminScreen />
-        </Suspense>
-      )
+      return <AdminScreen />
     case 'analytics':
-      return (
-        <Suspense fallback={null}>
-          <AnalyticsScreen />
-        </Suspense>
-      )
+      return <AnalyticsScreen />
     case 'editor':
-      return (
-        <Suspense fallback={null}>
-          <EditorScreen lesson={overlay.lesson} kind={overlay.kind} />
-        </Suspense>
-      )
+      return <EditorScreen lesson={overlay.lesson} kind={overlay.kind} />
     case 'advent-season':
-      return <Suspense fallback={null}><AdventSeasonScreen /></Suspense>
+      return <AdventSeasonScreen />
     case 'advent':
-      return (
-        <Suspense fallback={null}>
-          <AdventScreen season={overlay.season} />
-        </Suspense>
-      )
+      return <AdventScreen season={overlay.season} />
     case 'door':
-      return (
-        <Suspense fallback={null}>
-          <DoorScreen day={overlay.day} season={overlay.season} />
-        </Suspense>
-      )
+      return <DoorScreen day={overlay.day} season={overlay.season} />
     case 'advent-admin':
-      return (
-        <Suspense fallback={null}>
-          <AdventAdminScreen />
-        </Suspense>
-      )
+      return <AdventAdminScreen />
   }
 }
