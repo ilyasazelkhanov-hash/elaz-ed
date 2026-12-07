@@ -90,3 +90,12 @@ test('home courses combine the offer without hiding paid status',async()=>{
  assert.match(html,/2 платные программы · 3 урока/)
  assert.match(html,/Посмотреть программы/);assert.doesNotMatch(html,/Направления курсов|Хочешь освоить/)
 })
+
+test('home omits the retired focus and weekly goal blocks while Profile keeps its learning goal', async () => {
+ const home = await readFile(new URL('../src/screens/Home.tsx', import.meta.url), 'utf8')
+ const profile = await readFile(new URL('../src/screens/Profile.tsx', import.meta.url), 'utf8')
+ const parts = await readFile(new URL('../src/screens/home/parts.tsx', import.meta.url), 'utf8')
+ assert.doesNotMatch(home, /HeroCarousel|WeeklyGoal|KnowledgeHub|SeasonBanner/)
+ assert.doesNotMatch(parts, /export function (SectionTitle|CourseCard)/)
+ assert.match(profile, /<LearningGoalCard\b/)
+})

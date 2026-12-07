@@ -16,7 +16,7 @@ for(const [name,t] of Object.entries({dark,light})) {
  })
 }
 test('violet controls never pair theme-aware fills with fixed white labels',()=>{
- for(const file of ['Admin.tsx','Stories.tsx','advent/Door.tsx','home/KnowledgeHub.tsx']) assert.doesNotMatch(readFileSync(new URL(`../src/screens/${file}`,import.meta.url),'utf8'),/bg-violet[^"\n]*text-white/)
+ for(const file of ['Admin.tsx','Stories.tsx','advent/Door.tsx']) assert.doesNotMatch(readFileSync(new URL(`../src/screens/${file}`,import.meta.url),'utf8'),/bg-violet[^"\n]*text-white/)
 })
 
 test('home news and course controls use the tested filled and quiet color pairs', () => {
