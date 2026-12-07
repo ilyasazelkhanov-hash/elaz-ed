@@ -198,12 +198,12 @@ function LazyCourseLesson({course, lesson, go, eager, observe}: {course: Practic
  const visible = useElementVisible(ref, observe && !opened)
  useEffect(() => {if (visible) setOpened(true)}, [visible])
  return <div ref={ref} className="og-course-reading-lesson" data-course-reading-lesson={lesson.key}>
-  {opened ? <SecurePracticeLesson course={course} lesson={lesson} go={go} continuous remember={eager}/> : <div className="og-course-reading-placeholder" aria-label={`Далее: ${lesson.title}`}>{lesson.title}</div>}
+  {opened ? <SecurePracticeLesson course={course} lesson={lesson} go={go} remember={eager}/> : <div className="og-course-reading-placeholder" aria-label={`Далее: ${lesson.title}`}>{lesson.title}</div>}
  </div>
 }
 
 /** `remember` is false for lessons that the single-scroll reader loads ahead: only the lesson the learner opened becomes the place to continue from. */
-export function SecurePracticeLesson({course, lesson, go, continuous = false, remember = true}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route; continuous?: boolean; remember?: boolean}) {
+export function SecurePracticeLesson({course, lesson, go, remember = true}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route; remember?: boolean}) {
  const liveCourses = useStore(state => state.courses), feed = useStore(state => state.feed), me = useStore(state => state.me)
  const live = resolvePracticeCourse(course, liveCourses), remote = resolvePracticeLesson(live, lesson, feed), allowed = canOpenPracticeLesson(live, remote)
  const [result, setResult] = useState<{id: number; courseId: number; owner: string | null; lesson: Lesson | null; error?: string} | null>(null), [retry, setRetry] = useState(0)
@@ -247,7 +247,7 @@ export function SecurePracticeLesson({course, lesson, go, continuous = false, re
  const back = () => go(practicePath(course.key))
  if (!allowed || error === 'course_locked') return <section className="rounded-[25px] border border-line bg-card p-5" data-paid-lesson-locked><Tap onClick={back} className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet"><ArrowLeft size={17}/>К программе</Tap><div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-violet/10 text-violet"><LockKeyhole size={22}/></div><p className="text-xs font-semibold uppercase tracking-wide text-violet">Платный курс</p><h1 className="mt-2 font-display text-[24px] font-semibold leading-tight">{lesson.title}</h1><p className="mt-3 text-sm leading-relaxed text-mute">{live && remote ? 'Этот урок входит в полную программу. Открой курс, чтобы перейти к материалам и практике.' : 'Урок пока недоступен. Открой программу, чтобы посмотреть опубликованные материалы.'}</p>{live && <CoursePaymentAction course={live}/>}<Tap onClick={back} className="mt-2 flex min-h-11 w-full items-center justify-center text-sm font-semibold text-violet">Программа курса</Tap></section>
  if (!loaded) return <section className="rounded-[25px] border border-line bg-card p-5" aria-busy={!error}><Tap onClick={back} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet"><ArrowLeft size={17}/>К программе</Tap><h1 className="mt-3 font-display text-xl font-semibold">{lesson.title}</h1><p role="status" className="mt-3 text-sm text-mute">{error ? 'Не удалось загрузить урок. Проверь соединение и попробуй ещё раз.' : 'Открываем урок…'}</p>{error && <Tap onClick={() => setRetry(value => value + 1)} className="mt-4 min-h-11 font-semibold text-violet">Повторить загрузку</Tap>}</section>
- const index = course.lessons.findIndex(item => item.key === lesson.key), previous = course.lessons[index - 1], next = course.lessons[index + 1]
+ const index = course.lessons.findIndex(item => item.key === lesson.key), next = course.lessons[index + 1]
  const finish = async () => {
   const token = session.current
   const current = () => !!token?.active && session.current === token && useStore.getState().me?.id === account
@@ -270,7 +270,7 @@ export function SecurePracticeLesson({course, lesson, go, continuous = false, re
   finally {if (current()) {finishing.current = false; setBusy(false)}}
  }
  const nextOpen = next && canOpenPracticeLesson(live, resolvePracticeLesson(live, next, feed))
- return <PracticeReader continuous={continuous} course={course} lesson={{key: lesson.key, title: loaded.title, minutes: loaded.minutes, subtitle: loaded.subtitle, body: loaded.body}} index={index} total={course.lessons.length} userId={account === undefined ? undefined : `${scope.mode}:${account}`} onBack={back} onPrevious={previous ? () => go(practicePath(course.key, previous.key)) : undefined} onNext={next ? () => go(practicePath(course.key, next.key)) : undefined}>
+ return <PracticeReader course={course} lesson={{key: lesson.key, title: loaded.title, minutes: loaded.minutes, subtitle: loaded.subtitle, body: loaded.body}} index={index} total={course.lessons.length} userId={account === undefined ? undefined : `${scope.mode}:${account}`}>
   <div data-navigation-busy={busy || undefined} className="mt-5 rounded-[22px] border border-line bg-card p-4">
    <p className="text-sm font-semibold">{loaded.quiz.length ? completed ? 'Урок пройден' : 'Проверка понимания' : completed ? 'Ознакомление отмечено' : 'Отметить ознакомление'}</p>
    <p className="mt-2 text-xs leading-relaxed text-mute">{loaded.quiz.length ? 'Квиз проверяет ответы по уроку. Он не проверяет твою практическую работу или итоговый проект.' : 'Это твоя отметка о знакомстве с материалом, без проверки работы. Сохрани свой результат отдельно и сверь его с критериями практики.'} {isDemo ? 'Демо: отметка относится только к этому режиму.' : 'Отметка сохраняется в аккаунте.'}</p>

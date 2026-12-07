@@ -46,9 +46,9 @@ test('no paid content import, backend grading, or persistent writes in public fo
   assert.doesNotMatch(source,/paths.json|fetch\(|localStorage|supabase/)
  }
  const reader=readFileSync(new URL('../src/screens/home/PracticeReader.tsx',import.meta.url),'utf8')
- assert.match(reader,/view === 'reading'.*training && interaction/)
+ assert.match(reader,/interaction && <details/)
  assert.match(reader,/challenges=\{interaction.challenges\}/)
- assert.match(reader,/select\('practice', true\)/)
+ assert.match(reader,/Сохранить свою работу/)
 })
 
 test('reader keeps source visible and never bypasses an entitlement boundary',()=>{
@@ -56,8 +56,8 @@ test('reader keeps source visible and never bypasses an entitlement boundary',()
  assert.match(reader,/verified\?\.body===lesson.body/)
  assert.match(reader,/verified.key===interactionKey/)
  assert.match(reader,/if\(active&&value\)/)
- assert.match(reader,/<details className="og-reader-source"><summary tabIndex=\{0\}>Исходный материал урока<\/summary><Markdown text=\{content.reading\}\//)
- assert.match(reader,/const training = currentBookmark.mode === 'training' && !!interaction/)
+ assert.match(reader,/<Markdown text=\{lesson.body\}\/>/)
+ assert.match(reader,/<summary>Интерактивный пример<\/summary>/)
  assert.doesNotMatch(reader,/paths.json|fetch\(|supabase/)
  const journey=readFileSync(new URL('../src/screens/home/GuideJourney.tsx',import.meta.url),'utf8')
  assert.match(journey,/initialPractice/)
