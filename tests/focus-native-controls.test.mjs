@@ -9,17 +9,23 @@ async function harness(run) {
  let code = (await transformWithOxc(await readFile(file, 'utf8'), file.pathname, {lang:'tsx',jsx:{runtime:'automatic'}})).code
  code=code.replace(/import \{([^}]+)\} from ["'](?:react|motion\/react)["'];?/g,(_m,names)=>`const {${names}} = globalThis.__nativeFocus;`)
  code=code.replaceAll('from "react/jsx-runtime"',`from ${JSON.stringify(import.meta.resolve('react/jsx-runtime'))}`)
- const handlers=new Map(), previous={document:globalThis.document,HTMLElement:globalThis.HTMLElement};let ref=0
+ const handlers=new Map(), previous={document:globalThis.document,HTMLElement:globalThis.HTMLElement,MutationObserver:globalThis.MutationObserver};let ref=0
  const doc={activeElement:null,defaultView:{getComputedStyle:el=>({visibility:el.visibility})},addEventListener:(n,f)=>handlers.set(n,f),removeEventListener:n=>handlers.delete(n)}
  class Element {
   constructor(kind,opts={}){Object.assign(this,{kind,tabIndex:0,ownerDocument:doc,visibility:'visible',layout:true},opts)}
   matches(){return !!this.disabled}
-  closest(selector){return (/hidden/.test(selector)&&this.hidden)||(/inert/.test(selector)&&this.inert)||(/aria-hidden/.test(selector)&&this.ariaHidden)?this:null}
+  closest(selector){return (/hidden/.test(selector)&&this.hidden)||(/inert/.test(selector)&&this.inert)||(/aria-hidden/.test(selector)&&this.ariaHidden)||(/data-main-nav/.test(selector)&&this.dock)?this:null}
   getClientRects(){return this.layout?[{}]:[]}
   focus(){doc.activeElement=this}
  }
  const first=new Element('button'),summary=new Element('summary'),audio=new Element('audio[controls]'),last=new Element('button'),items=[first,summary,audio,last]
- const root={querySelectorAll(selector){const kinds=selector.split(',').map(x=>x.trim());return items.filter(el=>kinds.includes(el.kind))},contains:el=>items.includes(el),focus(){doc.activeElement=root}}
+ const root={querySelectorAll(selector){const kinds=selector.split(',').map(x=>x.trim());return items.filter(el=>kinds.includes(el.kind))},contains:el=>el===root||items.includes(el),focus(){doc.activeElement=root}}
+ let notify = null
+ globalThis.MutationObserver=class {
+  constructor(callback){this.callback=callback}
+  observe(){notify=this.callback}
+  disconnect(){notify=null}
+ }
  globalThis.document=doc;globalThis.HTMLElement=Element
  globalThis.__nativeFocus={useRef:value=>({current:ref++===0?root:value}),useLayoutEffect:fn=>fn(),useIsPresent:()=>true,motion:{div:'div'},AnimatePresence:'div'}
  try{
@@ -27,7 +33,8 @@ async function harness(run) {
   const {FocusLayer}=await import(`data:text/javascript;base64,${Buffer.from(code+'\n//'+Math.random()).toString('base64')}`)
   FocusLayer({active:true,label:'Test',children:null})
   const key=(shiftKey=false)=>{let prevented=false;handlers.get('keydown')({key:'Tab',shiftKey,preventDefault(){prevented=true}});return prevented}
-  await run({doc,Element,items,root,first,summary,audio,last,key})
+  const focusIn=(target)=>{target.focus();handlers.get('focusin')({target})}
+  await run({doc,Element,items,root,first,summary,audio,last,key,focusIn,mutate:()=>notify?.()})
  }finally{
   delete globalThis.__nativeFocus
   for(const key of Object.keys(previous))if(previous[key]===undefined)delete globalThis[key];else globalThis[key]=previous[key]
@@ -47,6 +54,26 @@ test('disclosure content expands and empty scopes still trap safely',()=>harness
  child.layout=true;child.focus();assert.equal(key(),false)
  for(const item of items)item.disabled=true
  assert.equal(key(),true);assert.equal(doc.activeElement,root)
+}))
+test('cold overlay waits for content before focusing and keeps the dock in the tab order',()=>harness(({doc,items,Element,root,key,focusIn,mutate})=>{
+ const dock=new Element('button',{dock:true})
+ items.splice(0,items.length,dock)
+ const outside=new Element('button')
+ focusIn(outside)
+ assert.equal(doc.activeElement,root)
+ const content=new Element('button')
+ items.unshift(content)
+ mutate()
+ assert.equal(doc.activeElement,content)
+ assert.equal(key(true),true)
+ assert.equal(doc.activeElement,dock)
+ items.shift()
+ focusIn(outside)
+ assert.equal(key(),true)
+ assert.equal(doc.activeElement,dock)
+ items.unshift(content)
+ mutate()
+ assert.equal(doc.activeElement,dock)
 }))
 test('every sibling passed into the layer AnimatePresence has its own key',async()=>{
  const read=path=>readFile(new URL(path,import.meta.url),'utf8')
