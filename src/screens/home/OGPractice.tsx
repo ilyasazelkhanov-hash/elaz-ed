@@ -197,8 +197,8 @@ function LazyCourseLesson({course, lesson, go, eager, observe}: {course: Practic
  const [opened, setOpened] = useState(eager)
  const visible = useElementVisible(ref, observe && !opened)
  useEffect(() => {if (visible) setOpened(true)}, [visible])
- return <div ref={ref} className="og-course-reading-lesson" data-course-reading-lesson={lesson.key}>
-  {opened ? <SecurePracticeLesson course={course} lesson={lesson} go={go} remember={eager}/> : <div className="og-course-reading-placeholder" aria-label={`Далее: ${lesson.title}`}>{lesson.title}</div>}
+ return <div className="og-course-reading-lesson" data-course-reading-lesson={lesson.key}>
+  {opened ? <SecurePracticeLesson course={course} lesson={lesson} go={go} remember={eager}/> : <div ref={ref} className="og-course-reading-placeholder" aria-label={`Далее: ${lesson.title}`}>{lesson.title}</div>}
  </div>
 }
 
