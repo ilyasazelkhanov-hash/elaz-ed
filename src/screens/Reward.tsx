@@ -27,7 +27,7 @@ export function RewardModal({ reward }: { reward: Reward }) {
 
   const close = () => {
     setReward(null)
-    pop()
+    if (!reward.stayInReader) pop()
   }
 
   // Новый уровень — повод сильнее, чем один урок: им и делимся.

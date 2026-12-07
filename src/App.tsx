@@ -151,7 +151,8 @@ function Shell() {
   }, [courses])
 
   useEffect(() => bindBack(stack.length > 0 ? () => {
-    if (stack[stack.length - 1]?.type === 'learning') window.dispatchEvent(new Event('og:courses-back'))
+    if (reward?.stayInReader) useStore.getState().setReward(null)
+    else if (stack[stack.length - 1]?.type === 'learning') window.dispatchEvent(new Event('og:courses-back'))
     else if (stack[stack.length - 1]?.type === 'academy') window.dispatchEvent(new Event('og:academy-back'))
     else pop()
   } : null), [stack, pop])

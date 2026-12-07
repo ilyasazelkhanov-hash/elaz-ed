@@ -21,7 +21,7 @@ test('store fixture transforms Unix and Windows module paths', () => {
  assert.equal(transformStore(source, '/app/src/other.ts'), undefined)
 })
 const compiled = {}
-for (const file of ['store.ts', 'screens/home/OGPractice.tsx', 'screens/Lesson.tsx', 'screens/Reward.tsx', 'lib/og-course-access.ts']) {
+for (const file of ['store.ts', 'screens/home/OGPractice.tsx', 'screens/Lesson.tsx', 'screens/LessonQuiz.tsx', 'screens/Reward.tsx', 'lib/og-course-access.ts']) {
  const build = await rolldown({input: `${REPO}/src/${file}`, external: (_id,parent) => !!parent,
   plugins: [{name:'environment-only',transform:transformStore}],
   transform:{jsx:{runtime:'automatic'}}})
@@ -82,6 +82,7 @@ function setup({quiz=false, feedPresent=true, access=false}={}){
  }
  const cache={}
  function load(file){if(cache[file])return cache[file];const module={exports:{}};vm.runInNewContext(compiled[file],{module,exports:module.exports,require(id){
+  if(id.endsWith('/LessonQuiz'))return load('screens/LessonQuiz.tsx')
   if(id.endsWith('/og-course-access'))return load('lib/og-course-access.ts')
   const key=id.split('/').at(-1)
   assert.ok(Object.hasOwn(modules,id)||Object.hasOwn(modules,key),`unexpected import ${id}`)
@@ -120,17 +121,32 @@ for(const access of [false,true]) for(const feedPresent of [true,false]) test(`d
  assert.equal(h.calls.boot,0);screen.unmount();program.unmount()
 })
 
-test('actual nested quiz completion updates mounted reader and program, not only feed',async()=>{
- const h=setup({quiz:true}),reader=h.practice('/og-practice/foundations/one');reader.render();await settle()
+test('inline quiz submits the saved attempt and closes the reward into the same reader',async()=>{
+ const h=setup({quiz:true,access:true}),reader=h.practice('/og-practice/foundations/one');reader.render();await settle()
  click(reader.render(),'Проверить понимание')
- assert.equal(h.store.getState().stack.at(-1).type,'lesson')
- const lesson=await finishLessonScreen(h,{quiz:true})
+ assert.equal(h.store.getState().stack.at(-1).type,'learning')
+ const child=find(reader.render(),n=>typeof n.type==='function'&&n.type.name==='Quiz');assert.ok(child)
+ const quiz=h.mount(child.type,child.props);quiz.render();await settle()
+ await click(quiz.render(),'A');await settle();click(quiz.render(),'Готово')
+ assert.equal(h.calls.complete,0);await click(reader.render(),'Забрать');await settle()
  assert.equal(h.calls.quizStart,1);assert.equal(h.calls.quizAnswer,1);assert.equal(h.serverCompleted,true)
  const reward=h.mount(h.load('screens/Reward.tsx').RewardModal,{reward:h.store.getState().reward});click(reward.render(),'Дальше')
  assert.equal(h.store.getState().reward,null);assert.equal(h.store.getState().stack.length,1)
  completionExpectation(text(reader.render()).includes('Повторить проверку'),'mounted OG reader')
+ click(reader.render(),'Повторить проверку')
+ assert.equal(find(reader.render(),n=>typeof n.type==='function'&&n.type.name==='Quiz').props.practice,true)
+ assert.equal(h.calls.complete,1)
  const program=h.practice('/og-practice/foundations');completionExpectation(text(find(program.render(),n=>n.props?.['data-practice-lesson']==='one')).includes('отмечено'),'OG program')
- assert.equal(h.calls.boot,0);reader.unmount();lesson.unmount();reward.unmount();program.unmount()
+ assert.equal(h.calls.boot,0);reader.unmount();quiz.unmount();reward.unmount();program.unmount()
+})
+
+test('standalone lesson keeps its existing quiz and reward flow',async()=>{
+ const h=setup({quiz:true});h.store.getState().push({type:'lesson',id:90})
+ const lesson=await finishLessonScreen(h,{quiz:true})
+ const reward=h.mount(h.load('screens/Reward.tsx').RewardModal,{reward:h.store.getState().reward})
+ click(reward.render(),'Дальше')
+ assert.equal(h.calls.complete,1);assert.equal(h.store.getState().stack.length,1)
+ assert.equal(h.store.getState().reward,null);lesson.unmount();reward.unmount()
 })
 
 test('control: failed server completion never marks local success',async()=>{

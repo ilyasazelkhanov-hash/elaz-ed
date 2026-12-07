@@ -14,6 +14,8 @@ import {AccessTiersNote, FriendUnlockCard} from './FriendUnlock'
 import {ogProjectDemos} from '../../lib/og-project-demos'
 import {PracticeArtwork} from './PracticeArtwork'
 import {EditorialCards, LearningScene} from './LearningMotion'
+import {Quiz} from '../LessonQuiz'
+import type {LessonQuizAttempt} from '../../lib/types'
 import {PracticeReader} from './PracticeReader'
 import {useElementVisible} from '../../lib/visibility'
 import {CoursePathway} from '../courses/CoursePathway'
@@ -187,12 +189,17 @@ export function SecurePracticeLesson({course, lesson, go, continuous = false, re
  const live = resolvePracticeCourse(course, liveCourses), remote = resolvePracticeLesson(live, lesson, feed), allowed = canOpenPracticeLesson(live, remote)
  const [result, setResult] = useState<{id: number; courseId: number; owner: string | null; lesson: Lesson | null; error?: string} | null>(null), [retry, setRetry] = useState(0)
  const [busy, setBusy] = useState(false), finishing = useRef(false)
+ const [quizOpen, setQuizOpen] = useState(false)
+ const [quizResult, setQuizResult] = useState<LessonQuizAttempt | null>(null)
+ const quizPanel = useRef<HTMLDivElement>(null)
+ useEffect(() => {if (quizOpen) quizPanel.current?.focus({preventScroll: true})}, [quizOpen])
  const account = me?.id, scope = useMemo(() => ({userId: account, mode: isDemo ? 'demo' as const : 'live' as const}), [account, isDemo])
  const owner = practiceProgressStorageKey(scope), session = useRef<{active: boolean} | null>(null)
  const previewed = useRef<string | null>(null)
  const id = remote?.id, courseId = live?.id
  useEffect(() => {
   const token = {active: true}; session.current = token; finishing.current = false; setBusy(false)
+  setQuizOpen(false); setQuizResult(null)
   return () => {token.active = false}
  }, [id, courseId, owner, allowed])
  useEffect(() => {
@@ -225,20 +232,36 @@ export function SecurePracticeLesson({course, lesson, go, continuous = false, re
  const finish = async () => {
   const token = session.current
   const current = () => !!token?.active && session.current === token && useStore.getState().me?.id === account
-  if (!current() || finishing.current || completed) return
+  if (!current() || finishing.current || completed || (loaded.quiz.length > 0 && (!quizResult?.done || quizResult.practice))) return
   finishing.current = true; setBusy(true)
   try {
-   const store = useStore.getState(), response = await api.complete(loaded.id, [])
+   const store = useStore.getState(), fromXp = store.me?.xp ?? 0
+   const response = await api.complete(loaded.id, quizResult?.answers ?? [], quizResult?.attemptId)
    if (!current()) return
    store.setMe(response.me); store.markLessonCompleted(loaded.id); setResult({id: loaded.id, courseId: loaded.course_id!, owner, lesson: {...loaded, completed: true}})
    const progress = readPracticeProgress(scope); writePracticeProgress(scope, {lastLesson: lesson.key, done: [...progress.done, lesson.key]})
+   if (quizResult) {
+    if (!response.already) store.setReward({result: response, fromXp, lessonId: loaded.id, stayInReader: true})
+    setQuizOpen(false); setQuizResult(null)
+    return
+   }
    if (!response.already) store.toast('Ознакомление отмечено' + (response.gained ? ` · +${response.gained} XP за участие` : ''))
    await store.boot()
   } catch (error) {if (current()) {useStore.getState().guard(error); useStore.getState().toast(errorText(error))}}
   finally {if (current()) {finishing.current = false; setBusy(false)}}
  }
+ const nextOpen = next && canOpenPracticeLesson(live, resolvePracticeLesson(live, next, feed))
  return <PracticeReader continuous={continuous} course={course} lesson={{key: lesson.key, title: loaded.title, minutes: loaded.minutes, subtitle: loaded.subtitle, body: loaded.body}} index={index} total={course.lessons.length} userId={account === undefined ? undefined : `${scope.mode}:${account}`} onBack={back} onPrevious={previous ? () => go(practicePath(course.key, previous.key)) : undefined} onNext={next ? () => go(practicePath(course.key, next.key)) : undefined}>
-  <div data-navigation-busy={busy || undefined} className="mt-5 rounded-[22px] border border-line bg-card p-4"><p className="text-sm font-semibold">{loaded.quiz.length ? 'Проверка понимания' : completed ? 'Ознакомление отмечено' : 'Отметить ознакомление'}</p><p className="mt-2 text-xs leading-relaxed text-mute">{loaded.quiz.length ? 'Квиз проверяет ответы по уроку. Он не проверяет твою практическую работу или итоговый проект.' : 'Это твоя отметка о знакомстве с материалом, без проверки работы. Сохрани свой результат отдельно и сверь его с критериями практики.'} {isDemo ? 'Демо: отметка относится только к этому режиму.' : 'Отметка сохраняется в аккаунте.'}</p>{loaded.quiz.length > 0 ? <Tap onClick={() => useStore.getState().push({type: 'lesson', id: loaded.id})} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet px-3 text-sm font-semibold text-on-violet">{completed ? 'Повторить проверку' : 'Проверить понимание'}<ArrowRight size={17}/></Tap> : <Tap onClick={finish} disabled={busy || completed} className={'mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold ' + (completed ? 'border-mint/30 bg-mint/10 text-success' : 'border-violet bg-violet text-on-violet')}>{completed ? <><Check size={17}/>Ознакомление отмечено</> : busy ? 'Сохраняем…' : <>Я ознакомился<Check size={17}/></>}</Tap>}</div>
+  <div data-navigation-busy={busy || undefined} className="mt-5 rounded-[22px] border border-line bg-card p-4">
+   <p className="text-sm font-semibold">{loaded.quiz.length ? completed ? 'Урок пройден' : 'Проверка понимания' : completed ? 'Ознакомление отмечено' : 'Отметить ознакомление'}</p>
+   <p className="mt-2 text-xs leading-relaxed text-mute">{loaded.quiz.length ? 'Квиз проверяет ответы по уроку. Он не проверяет твою практическую работу или итоговый проект.' : 'Это твоя отметка о знакомстве с материалом, без проверки работы. Сохрани свой результат отдельно и сверь его с критериями практики.'} {isDemo ? 'Демо: отметка относится только к этому режиму.' : 'Отметка сохраняется в аккаунте.'}</p>
+   {loaded.quiz.length > 0 ? quizOpen ? <div ref={quizPanel} tabIndex={-1} className="mt-3">
+    <Quiz lessonId={loaded.id} topic={loaded.title} quiz={loaded.quiz} practice={completed} onDone={setQuizResult} onReviewLesson={() => quizPanel.current?.closest('article')?.querySelector('header')?.scrollIntoView({block: 'start'})}/>
+    {quizResult?.done && !completed && !quizResult.practice && <Tap onClick={finish} disabled={busy} className="mt-3 min-h-12 w-full rounded-2xl bg-violet px-3 text-sm font-semibold text-on-violet">{busy ? 'Сохраняем…' : 'Забрать +' + (loaded.xp + quizResult.bonus) + ' XP'}</Tap>}
+   </div> : <Tap onClick={() => setQuizOpen(true)} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet px-3 text-sm font-semibold text-on-violet">{completed ? 'Повторить проверку' : 'Проверить понимание'}<ArrowRight size={17}/></Tap>
+   : <Tap onClick={finish} disabled={busy || completed} className={'mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border px-3 text-sm font-semibold ' + (completed ? 'border-mint/30 bg-mint/10 text-success' : 'border-violet bg-violet text-on-violet')}>{completed ? <><Check size={17}/>Ознакомление отмечено</> : busy ? 'Сохраняем…' : <>Я ознакомился<Check size={17}/></>}</Tap>}
+   {completed && nextOpen && <Tap onClick={() => go(practicePath(course.key, next.key))} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 font-semibold text-violet">Следующий урок<ArrowRight size={17} aria-hidden="true"/></Tap>}
+  </div>
   {!live?.access && !allLessonsFree(course, live, feed) && <div className="mt-4 rounded-[22px] border border-violet/20 bg-violet/8 p-4"><p className="text-sm font-semibold">Это бесплатный пробный урок</p><p className="mt-2 text-xs leading-relaxed text-mute">Продолжение и итоговый проект входят в полную программу.</p>{live && <CoursePaymentAction course={live}/>}</div>}
  </PracticeReader>
 }

@@ -47,6 +47,7 @@ export interface Reward {
   result: CompleteResult
   fromXp: number
   lessonId: number
+  stayInReader?: boolean
 }
 
 export interface Toast {

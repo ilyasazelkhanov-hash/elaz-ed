@@ -122,7 +122,7 @@ test('one active dock lives inside each focus scope, with safe area, animation a
 
 test('custom story and Dots scrolling and all mutable screen surfaces expose navigation guards', async () => {
  const source = name => readFile(new URL(`../src/${name}`, import.meta.url), 'utf8')
- const [stories,dots,dotsCss,program,lesson,door,files,quiz,shared,ui,assignment] = await Promise.all(['screens/Stories.tsx','screens/home/Companion.tsx','screens/home/companion.css','screens/courses/Program.tsx','screens/Lesson.tsx','screens/advent/Door.tsx','screens/academy/Files.tsx','screens/academy/Quiz.tsx','screens/academy/shared.tsx','ui.tsx','screens/academy/Learning.tsx'].map(source))
+ const [stories,dots,dotsCss,program,lesson,door,files,quiz,shared,ui,assignment] = await Promise.all(['screens/Stories.tsx','screens/home/Companion.tsx','screens/home/companion.css','screens/courses/Program.tsx','screens/LessonQuiz.tsx','screens/advent/Door.tsx','screens/academy/Files.tsx','screens/academy/Quiz.tsx','screens/academy/shared.tsx','ui.tsx','screens/academy/Learning.tsx'].map(source))
  assert.match(stories,/ref=\{contentRef\} data-navigation-scroll/)
  assert.match(dots,/<form data-navigation-scroll/)
  assert.match(dots,/data-navigation-dirty=\{JSON.stringify\(draft\) !== initialDraft.current/)
