@@ -38,6 +38,10 @@ export function Lesson({ code, go }: { code: string; go: Navigate }) {
   if (resource.errorCode === 'enrollment_required' && courseCode) return <Empty title="Сначала запишись на курс">
     <Cta onClick={() => go(`/courses/${courseCode}`)}>{t('К записи на курс')}</Cta>
   </Empty>
+  if (resource.errorCode === 'access_forbidden' && courseCode && !plannedLesson) return <Empty title="Материал пока недоступен">
+    <p>{t('Условия доступа к занятию указаны в программе курса.')}</p>
+    <Cta onClick={() => go('/courses/' + courseCode)}>{t('К программе')}</Cta>
+  </Empty>
   if(!resource.data&&plannedLesson)return <>
     <LessonTrail lesson={plannedLesson} lessons={courseLessons} modules={curriculum.data?.modules||[]} courseCode={courseCode||''} go={go}/>
     <header className="academy-study-hero"><p className="academy-kicker">Программа занятия</p><h1>{plannedLesson.title}</h1></header>
