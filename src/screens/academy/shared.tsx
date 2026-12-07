@@ -52,7 +52,27 @@ export function useAction(refresh?: () => void) {
   return { busy, message, error, run, fail: setError, feedback: <>{busy && <span hidden data-navigation-busy="true"/>}{message && <p role="status" className="academy-notice">{message}</p>}{error && <p role="alert" className="academy-notice text-rose">{error}</p>}</> }
 }
 export function External({ url, children }: { url: unknown; children: ReactNode }) { const t=useAcademyTranslation(); const safe = safeUrl(url); return safe ? <Tap className="academy-external" onClick={() => openLink(safe)}>{children}<ArrowUpRight size={16} className="shrink-0" /></Tap> : <p className="text-xs text-mute">{t("Ссылка недоступна или ожидает проверки")}</p> }
-export function Sources({ sources }: { sources: (AcademySourceLink | Entity)[] }) { const t=useAcademyTranslation(); return <div className="space-y-3">{sources.map((item: any, i) => { const source = item.source || item; const d = source.data || {}; const seconds = item.start_seconds; const url = safeAcademyUrl(d.canonical_url || d.url, Number.isFinite(seconds) && seconds > 0 ? seconds : undefined); return <section key={`${source.code}-${i}`} className="academy-source"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="academy-kicker">{source.code || item.source_code}</span>{d.language && <span className="text-xs text-mute">{d.language}</span>}{d.access && <span className="text-xs text-mute">{text(d.access)}</span>}</div><External url={url}>{source.title || item.source_code || 'Источник'}</External>{(d.author || d.provider) && <p className="mt-2 text-xs text-mute">{text(d.author || d.provider)}</p>}{seconds !== undefined && <p className="mt-2 text-xs text-violet">Фрагмент {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}{item.end_seconds !== undefined && `-${Math.floor(item.end_seconds / 60)}:${String(item.end_seconds % 60).padStart(2, '0')}`}</p>}{(item.note || d.description) && <p className="mt-2 text-xs leading-relaxed text-mute">{text(item.note || d.description)}</p>}<p className="mt-2 text-[11px] text-mute">{text(d.allowed_use || d.usage_rights) || 'Внешний материал: открывается у правообладателя.'}{(d.checked_at || d.last_checked_at) ? ` Проверен: ${text(d.checked_at || d.last_checked_at).slice(0, 10)}.` : ' Доступность источника требует проверки.'}</p></section> })}</div> }
+export function SourceFragment({ start, end }: { start?: number | null; end?: number | null }) {
+  if (typeof start !== 'number' || !Number.isFinite(start) || start <= 0) return null
+  const timestamp = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+  return <p className="mt-2 text-xs text-violet">Фрагмент с {timestamp(start)}{typeof end === 'number' && Number.isFinite(end) && end > start && ` до ${timestamp(end)}`}</p>
+}
+export function Sources({ sources }: { sources: (AcademySourceLink | Entity)[] }) {
+  return <div className="space-y-3">{sources.map((item, index) => {
+    const link = 'source_code' in item ? item : undefined
+    const source = 'kind' in item ? item : item.source
+    const d = source?.data ?? {}
+    const url = safeAcademyUrl(d.canonical_url || d.url, link?.start_seconds || undefined)
+    return <section key={`${source?.code ?? link?.source_code}-${index}`} className="academy-source">
+      {(d.language || d.access) && <p className="mb-2 text-xs text-mute">{[d.language, d.access].map(text).filter(Boolean).join(' · ')}</p>}
+      <External url={url}>{source?.title || 'Источник'}</External>
+      {(d.author || d.provider) && <p className="mt-2 text-xs text-mute">{text(d.author || d.provider)}</p>}
+      <SourceFragment start={link?.start_seconds} end={link?.end_seconds}/>
+      {(link?.note || d.description) && <p className="mt-2 text-xs leading-relaxed text-mute">{text(link?.note || d.description)}</p>}
+      <p className="mt-2 text-[11px] text-mute">{text(d.allowed_use || d.usage_rights) || 'Внешний материал открывается у правообладателя.'}{(d.checked_at || d.last_checked_at) ? ` Проверен: ${text(d.checked_at || d.last_checked_at).slice(0, 10)}.` : ' Доступность источника требует проверки.'}</p>
+    </section>
+  })}</div>
+}
 export function CourseCard({ course, go }: { course: Entity; go: Navigate }) {
   const t=useAcademyTranslation(), reduce=useReducedMotion(), d=course.data
   return <Tap onClick={() => go(`/courses/${course.code}`)} className="academy-course text-left" whileTap={reduce ? { scale: 1 } : { scale: .98 }} initial={reduce ? false : { opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: .25 }}>
