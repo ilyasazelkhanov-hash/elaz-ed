@@ -37,7 +37,7 @@ export function companionCues(feed: Card[], advent: AdventSummary | null, readId
   const post = posts.find(item => !readIds.includes(item.id)) ?? posts[0]
   if (post) cues.push({
     id: `post:${post.id}`, tone: 'read', line: 'Лови идею, не только заголовок.',
-    detail: post.title, action: 'Читать статью', target: { type: 'lesson', id: post.id, post: true },
+    detail: post.title, action: 'Читать новость', target: { type: 'lesson', id: post.id, post: true },
   })
   const course = context.courses?.find(item => item.access && item.lessons > 0 && item.done > 0 && item.done < item.lessons)
   if (course) cues.push({

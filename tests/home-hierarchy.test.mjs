@@ -53,7 +53,7 @@ test('confirmed daily card shows inline weekly progress, never grants a second r
   api:{daily(){throw Error('render cannot claim')}},errorText:String,sfx:{},streakCard(){},haptic:{},Emoji:()=>null,burst(){},flyPoints(){},Pattern:()=>null,GRADIENTS:{},
  })
  const html=renderToStaticMarkup(createElement(StreakCard))
- assert.match(html,/Отметка за сегодня получена/);assert.match(html,/Стрик 7 дней · завтра \+80 XP/)
+ assert.match(html,/Отметка за сегодня получена/);assert.match(html,/Серия 7 дней · завтра \+80 XP/)
  assert.doesNotMatch(html,/<details|Серия и заморозки|Забрать бонус дня/)
  assert.match(html,/role="meter"/);assert.match(html,/aria-valuenow="7"/);assert.match(html,/aria-valuetext="7 из 7 дней"/)
  assert.match(html,/Запас заморозок полон/);assert.match(html,/Поделиться стриком/)

@@ -24,7 +24,7 @@ const { useStore } = await import(storeUrl)
 const state = { clicks: [], effects: [], scrolls: [], urls: [] }
 globalThis.__postNavigationHarness = state
 const storeFacade = moduleUrl(`import {useStore as store} from ${JSON.stringify(storeUrl)};export const useStore=selector=>selector(store.getState());useStore.getState=store.getState`)
-const ui = moduleUrl(`import {createElement} from ${JSON.stringify(import.meta.resolve('react'))};export function Tap({children,onClick,feedback,...props}){globalThis.__postNavigationHarness.clicks.push({onClick,...props});return createElement('button',props,children)};export const Cta=Tap`)
+const ui = moduleUrl(`import {createElement} from ${JSON.stringify(import.meta.resolve('react'))};export function Tap({children,onClick,feedback,...props}){globalThis.__postNavigationHarness.clicks.push({children,onClick,...props});return createElement('button',props,children)};export const Cta=Tap`)
 const navUrl = await compile('../src/MainNav.tsx', { './store': storeFacade, './ui': ui, './lib/navigation-context': new URL('../src/lib/navigation-context.ts', import.meta.url).href, './lib/tg': moduleUrl('export const confirmDialog=message=>globalThis.__postNavigationHarness.confirm(message)'), 'motion/react': moduleUrl(`import {createElement} from ${JSON.stringify(import.meta.resolve('react'))};export const motion={span:({layoutId,transition,...props})=>createElement('span',props)}`) })
 const { MainNav } = await import(navUrl)
 const { NavigationFrame } = await import(await compile('../src/NavigationFrame.tsx', { './MainNav': navUrl, './lib/navigation-scroll': new URL('../src/lib/navigation-scroll.ts', import.meta.url).href }))
@@ -195,6 +195,18 @@ test('back preserves the original tab; late reader cleanup cannot overwrite a ne
   }
 })
 
+test('the bottom news button uses the same back action as the reader header', async () => {
+ reset('blog')
+ const html = renderPost()
+ assert.match(html, /К новостям/)
+ assert.doesNotMatch(html, /Вернуться к публикациям|От новости к практике/)
+ const source = await readFile(new URL('../src/screens/Post.tsx', import.meta.url), 'utf8')
+ assert.match(source, /<Tap onClick=\{pop\}[^>]+><ArrowLeft [^>]+\/>К новостям/)
+ state.clicks.find(button => [button.children].flat().includes('К новостям')).onClick()
+ assert.deepEqual(useStore.getState().stack, [])
+ assert.equal(useStore.getState().tab, 'blog')
+})
+
 test('explicit article links and archive cards retain the reader while metadata loads', async () => {
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   const lesson = await readFile(new URL('../src/screens/Lesson.tsx', import.meta.url), 'utf8')
@@ -224,7 +236,7 @@ test('reader ends with real relevant courses or an honest empty state, with work
  assert.match(html, /Курс разработки/)
  assert.match(html, /Доступ открыт/)
  assert.doesNotMatch(html, /пока нет подходящего курса/)
- assert.ok(html.indexOf('Курсы по теме') > html.indexOf('Вернуться к публикациям'))
+ assert.ok(html.indexOf('Курсы по теме') > html.indexOf('К новостям'))
  const link = state.clicks.find(button => button.className?.includes('min-h-16'))
  link.onClick()
  assert.deepEqual(useStore.getState().stack.at(-1), { type: 'learning', path: '/og-practice/coding' })

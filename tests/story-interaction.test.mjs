@@ -20,7 +20,7 @@ const imports={
  '../lib/plain-dashes':new URL('../src/lib/plain-dashes.ts',import.meta.url).href,
  '../Markdown':url('export const Markdown="article"'),
  '../ui':url('export const Emoji="i",Pattern="i",Tap="button"'),
- '../store':url(`const store={feed:[${JSON.stringify(fixture)}],pop(){},markSeen(){}};export const useStore=fn=>fn(store);useStore.getState=()=>store`),
+ '../store':url(`const store={feed:${JSON.stringify([fixture,{...fixture,id:2}])},pop(){},markSeen(){}};export const useStore=fn=>fn(store);useStore.getState=()=>store`),
 }
 const file=new URL('../src/screens/Stories.tsx',import.meta.url)
 let {code}=await transformWithOxc(await readFile(file,'utf8'),file.pathname,{lang:'tsx'})
@@ -56,4 +56,10 @@ test('each story/slide change resets the real scroll container rather than keepi
   for(const effect of harness.effects)effect()
   assert.equal(content.props.ref.current.scrollTop,0)
  }
+})
+
+test('story footer identifies the current story, independently of slide number',()=>{
+ harness.effects=[];harness.stateIndex=0;harness.slide=1
+ const tree=Stories({startId:1})
+ assert.ok(find(tree,node=>[node.props?.children].flat(Infinity).includes(' · история 1 из 2')))
 })

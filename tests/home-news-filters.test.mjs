@@ -178,6 +178,8 @@ test('news tab is content first with collapsed controls even for an active saved
  assert.match(html, /<details class="reader-filter-disclosure group mb-3"/)
  assert.doesNotMatch(html, /<details[^>]+open/)
  assert.match(html, /<article /)
+ assert.match(html, /aria-label="Поиск в новостях"/)
+ assert.doesNotMatch(html, /Поиск в блоге/)
  state.view = {...defaults, filter:'saved', query:'Новость'}; state.saved=[1]
  html = render([], false)
  assert.doesNotMatch(html, /<details[^>]+open/)

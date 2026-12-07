@@ -45,14 +45,14 @@ export function Home() {
 
     <Companion key={me.id} userId={me.id}/>
 
-    <section id="daily-check-in" tabIndex={-1} className="mx-5 mt-4 scroll-mt-4" aria-label="Бонус дня и стрик">
+    <section id="daily-check-in" tabIndex={-1} className="mx-5 mt-4 scroll-mt-4" aria-label="Бонус дня и серия">
       <AnimatePresence mode="wait" initial={false}>{me.daily_claimed ? <StreakCard key="streak"/> : <DailyCard key="daily"/>}</AnimatePresence>
     </section>
     <AdventBanner/>
     <LearningNext/>
 
-    <section className="mt-7 px-5" aria-label="Последние новости">
-      <div className="mb-4 flex items-end justify-between gap-2"><h2 className="reader-section-title">Новости</h2><Tap aria-label="Открыть все новости" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-violet" onClick={() => openBlogLibrary()}>Все<ChevronRight size={17}/></Tap></div>
+    <section className="mt-7 px-5" aria-labelledby="home-news-title">
+      <div className="mb-4 flex items-end justify-between gap-2"><h2 id="home-news-title" className="reader-section-title">Новости</h2><Tap aria-label="Открыть все новости" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-violet" onClick={() => openBlogLibrary()}>Все<ChevronRight size={17}/></Tap></div>
       <Feed lessons={feed} scroller={scroller} compact/>
     </section>
 

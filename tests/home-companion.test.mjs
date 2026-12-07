@@ -116,7 +116,7 @@ test('single compact layout exposes separate real action, pet and settings; anim
   selectedCue='post:8'
   html=renderToStaticMarkup(createElement(Companion,{userId:1}))
   assert.ok(html.includes(`<span class="og-dots-detail">${title}</span>`));assert.match(html,/Прочитать реплику/)
-  assert.equal((html.match(/<button/g)||[]).length,4);assert.match(html,/Читать статью/)
+  assert.equal((html.match(/<button/g)||[]).length,4);assert.match(html,/Читать новость/)
  }finally{delete globalThis.__companionHarness}
  assert.match(source,/current\.autoChanges \+ 1/);assert.match(source,/window\.clearTimeout/);assert.match(source,/moving && !hovered && !focused/)
  assert.match(source,/!covered/);assert.match(source,/data-reacting=\{moving && reaction/);assert.match(source,/pointerType !== 'mouse'/);assert.match(source,/previousClaim.current === false && me\?\.daily_claimed === true/)

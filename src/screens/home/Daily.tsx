@@ -146,7 +146,7 @@ export function StreakCard() {
         <Check size={20} className="shrink-0 text-violet" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Отметка за сегодня получена</p>
-          <p className="mt-0.5 text-xs text-mute">Стрик {days(me.streak)} · завтра +{dailyReward(me.streak + 1)} XP</p>
+          <p className="mt-0.5 text-xs text-mute">Серия {days(me.streak)} · завтра +{dailyReward(me.streak + 1)} XP</p>
         </div>
         <Tap onClick={() => useStore.setState({ share: streakCard(me) })} aria-label="Поделиться стриком" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-mute"><Share2 size={16}/></Tap>
       </div>
