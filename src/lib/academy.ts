@@ -3,7 +3,7 @@ import { isDemo } from './api'
 import { initData } from './tg'
 import { useStore } from '../store'
 import { requestAcademyApi } from './academy-transport'
-import { AcademyRequestError } from './academy-types'
+import { AcademyRequestError, type AcademySeed } from './academy-types'
 export { safeAcademyUrl } from './academy-types'
 export type { AcademyEntity, AcademySourceLink } from './academy-types'
 
@@ -43,15 +43,29 @@ const messages: Record<string,string> = {
 }
 let demo: Promise<any> | undefined
 async function demoClient() {
-  // Published builds exclude authored bodies and grading keys from demo assets by default.
-  demo ??= Promise.all([import('./academy-domain'),import('./academy-storage'),import.meta.env.DEV||import.meta.env.VITE_ACADEMY_PUBLIC_DEMO==='true'
-    ? import('../../content/ai-academy/catalog.learning.json')
-    : import('../../content/ai-academy/catalog.normalized.json')]).then(([{createAcademyEngine},{createAcademySnapshotStorage},{default:seed}]) => {
+  demo ??= (async () => {
+    const [{ createAcademyEngine }, { createAcademySnapshotStorage }] = await Promise.all([import('./academy-domain'), import('./academy-storage')])
     const key='og:courses:preview:v1'
     const storage=createAcademySnapshotStorage<any>(localStorage,key)
     window.addEventListener('storage',event=>{if(event.key===key||event.key===null)storage.invalidate()})
-    return createAcademyEngine(seed as any,storage)
-  })
+
+    // Published builds exclude authored bodies and grading keys from demo assets by default.
+    if (import.meta.env.DEV || import.meta.env.VITE_ACADEMY_PUBLIC_DEMO === 'true') {
+      const { default: authored } = await import('../../content/ai-academy/catalog.learning.json')
+      return createAcademyEngine(authored as AcademySeed, storage)
+    }
+    const [{ default: outline }, { academyPreviewTitles }] = await Promise.all([
+      import('../../content/ai-academy/catalog.normalized.json'),
+      import('./academy-programs'),
+    ])
+    return createAcademyEngine(academyPreviewTitles(outline as AcademySeed), {
+      ...storage,
+      load() {
+        const snapshot = storage.load()
+        return snapshot && academyPreviewTitles(snapshot)
+      },
+    })
+  })()
   return demo
 }
 export async function academyRequest<T=any>(action: string, payload: Record<string,unknown> = {}): Promise<T> {
