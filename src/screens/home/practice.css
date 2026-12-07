@@ -69,7 +69,8 @@
 @supports (animation-timeline:scroll()) {.og-course-reading-progress span{animation:og-course-reading-progress linear both;animation-timeline:scroll(nearest)}}
 @keyframes og-course-reading-progress{to{transform:scaleX(1)}}
 .og-course-reading-lesson{margin-top:20px;scroll-margin-top:20px}
-.og-course-reading-placeholder{min-height:140px;display:flex;align-items:center;padding:24px;border:1px solid var(--color-line);border-radius:24px;color:var(--color-mute);font-size:14px}
+.og-course-reading-lesson:has(> .og-reader, > [aria-busy], > .og-course-reading-placeholder){min-height:100dvh}
+.og-course-reading-placeholder{min-height:80dvh;display:flex;align-items:center;padding:24px;border:1px solid var(--color-line);border-radius:24px;color:var(--color-mute);font-size:14px}
 .og-reader-continuous .og-reader-heading{padding:24px 20px;border-radius:24px 24px 0 0;background:var(--color-card2)}
 .og-reader-continuous .og-reader-heading h2{margin-top:12px}
 .og-reader-intro{margin-top:12px;font-size:14px;line-height:1.6;color:var(--color-mute)}

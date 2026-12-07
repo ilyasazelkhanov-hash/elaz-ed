@@ -151,6 +151,7 @@ function ContinuousCourse({course, first, go}: {course: PracticeCourse; first: P
  const live = resolvePracticeCourse(course, liveCourses)
  const ref = useRef<HTMLElement>(null)
  const start = course.lessons.findIndex(lesson => lesson.key === first.key)
+ const [positioned, setPositioned] = useState(start <= 0)
  const accessible = course.lessons.map(lesson => canOpenPracticeLesson(live, resolvePracticeLesson(live, lesson, feed)))
  const selectedAllowed = accessible[start]
  const left = start > 0 ? accessible.lastIndexOf(false, start - 1) + 1 : 0
@@ -168,6 +169,7 @@ function ContinuousCourse({course, first, go}: {course: PracticeCourse; first: P
   const frame = requestAnimationFrame(() => {
    const target = Array.from(ref.current?.querySelectorAll<HTMLElement>('[data-course-reading-lesson]') ?? []).find(item => item.dataset.courseReadingLesson === first.key)
    target?.scrollIntoView({block:'start', behavior:'instant'})
+   setPositioned(true)
   })
   return () => cancelAnimationFrame(frame)
  }, [first.key, start, selectedAllowed])
@@ -178,7 +180,7 @@ function ContinuousCourse({course, first, go}: {course: PracticeCourse; first: P
    <PracticeArtwork courseKey={course.key}/>
    <div><span>Курс OG CRE8R²</span><h1>{course.title}</h1></div>
   </header>
-  {visible.map(lesson => <LazyCourseLesson key={lesson.key} course={course} lesson={lesson} go={go} eager={lesson.key === first.key}/>)}
+  {visible.map(lesson => <LazyCourseLesson key={lesson.key} course={course} lesson={lesson} go={go} eager={lesson.key === first.key} observe={positioned}/>)}
   {selectedAllowed && <footer className="mt-5 rounded-3xl border border-line bg-card p-5" aria-label="Дальше по курсу">
    <h2 className="font-display text-lg font-semibold">{blocked >= 0 ? 'Продолжение курса' : 'Конец программы'}</h2>
    <p className="mt-2 text-sm leading-relaxed text-mute">{blocked >= 0 ? 'Условия доступа к следующим урокам есть в программе курса.' : projectOpen ? 'Сверь свою работу с заданием итогового проекта.' : 'К любому открытому уроку можно вернуться из программы.'}</p>
@@ -190,10 +192,10 @@ function ContinuousCourse({course, first, go}: {course: PracticeCourse; first: P
  </section>
 }
 
-function LazyCourseLesson({course, lesson, go, eager}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route; eager: boolean}) {
+function LazyCourseLesson({course, lesson, go, eager, observe}: {course: PracticeCourse; lesson: PracticeCourse['lessons'][number]; go: Route; eager: boolean; observe: boolean}) {
  const ref = useRef<HTMLDivElement>(null)
- const visible = useElementVisible(ref)
  const [opened, setOpened] = useState(eager)
+ const visible = useElementVisible(ref, observe && !opened)
  useEffect(() => {if (visible) setOpened(true)}, [visible])
  return <div ref={ref} className="og-course-reading-lesson" data-course-reading-lesson={lesson.key}>
   {opened ? <SecurePracticeLesson course={course} lesson={lesson} go={go} continuous remember={eager}/> : <div className="og-course-reading-placeholder" aria-label={`Далее: ${lesson.title}`}>{lesson.title}</div>}
