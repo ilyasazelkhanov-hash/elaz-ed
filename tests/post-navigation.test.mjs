@@ -224,13 +224,11 @@ test('explicit article links and archive cards retain the reader while metadata 
 })
 
 
-test('reader ends with real relevant courses or an honest empty state, with working navigation', () => {
+test('reader shows relevant courses when available, with working navigation', () => {
  reset()
  useStore.setState({ courses: [] })
  let html = renderPost({ post: { ...post, title: 'Codex: агенты проверяют pull request' } })
- assert.match(html, /Курсы по теме/)
- assert.match(html, /пока нет подходящего курса/)
- assert.doesNotMatch(html, /Программа и условия доступа/)
+ assert.doesNotMatch(html, /Курсы по теме|пока нет подходящего курса|Программа и условия доступа/)
  useStore.setState({ courses: [{ id: 51, practice_key: 'coding', title: 'Курс разработки', lessons: 6, access: true, price_stars: 0 }] })
  html = renderPost({ post: { ...post, title: 'Codex: агенты проверяют pull request' } })
  assert.match(html, /Курс разработки/)
