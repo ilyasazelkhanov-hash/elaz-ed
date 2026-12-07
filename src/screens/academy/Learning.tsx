@@ -35,6 +35,9 @@ export function Lesson({ code, go }: { code: string; go: Navigate }) {
   const curriculum=useAcademy('course',{code:courseCode},!!courseCode)
   const courseLessons:Entity[]=orderedAcademyLessons(curriculum.data?.lessons||[],curriculum.data?.modules||[])
   const plannedLesson:Entity|undefined=courseLessons.find(item=>item.code===code&&item.state==='outline')
+  if (resource.errorCode === 'enrollment_required' && courseCode) return <Empty title="Сначала запишись на курс">
+    <Cta onClick={() => go(`/courses/${courseCode}`)}>{t('К записи на курс')}</Cta>
+  </Empty>
   if(!resource.data&&plannedLesson)return <>
     <LessonTrail lesson={plannedLesson} lessons={courseLessons} modules={curriculum.data?.modules||[]} courseCode={courseCode||''} go={go}/>
     <header className="academy-study-hero"><p className="academy-kicker">Программа занятия</p><h1>{plannedLesson.title}</h1></header>

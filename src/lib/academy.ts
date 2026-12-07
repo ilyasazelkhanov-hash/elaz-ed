@@ -3,6 +3,7 @@ import { isDemo } from './api'
 import { initData } from './tg'
 import { useStore } from '../store'
 import { requestAcademyApi } from './academy-transport'
+import { AcademyRequestError } from './academy-types'
 export { safeAcademyUrl } from './academy-types'
 export type { AcademyEntity, AcademySourceLink } from './academy-types'
 
@@ -65,7 +66,7 @@ export async function academyRequest<T=any>(action: string, payload: Record<stri
   } catch (error) {
     const code=error instanceof Error ? error.message : 'unknown'
     const normalized=code.replace(/^academy_/,'')
-    throw new Error(messages[normalized] ?? messages[code] ?? `Не удалось выполнить действие (${code}).`)
+    throw new AcademyRequestError(normalized, messages[normalized] ?? messages[code] ?? `Не удалось выполнить действие (${code}).`)
   }
 }
 
@@ -92,5 +93,9 @@ export async function academyDemoRequest<T=any>(action: string, payload: Record<
     return createAcademyEngine(seed as any,storage)
   })
   try { return await (await sample)({id:1,is_admin:false},action,payload) }
-  catch(error) { const code=error instanceof Error?error.message:'unknown';throw new Error(messages[code.replace(/^academy_/,'')]??messages[code]??'Действие недоступно в демо.') }
+  catch (error) {
+    const code = error instanceof Error ? error.message : 'unknown'
+    const normalized = code.replace(/^academy_/, '')
+    throw new AcademyRequestError(normalized, messages[normalized] ?? messages[code] ?? 'Действие недоступно в демо.')
+  }
 }

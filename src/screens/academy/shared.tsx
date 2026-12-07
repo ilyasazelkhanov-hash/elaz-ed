@@ -4,7 +4,7 @@ import { ArrowUpRight, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLearningRequest } from '../../lib/learning-scope'
 import type { AcademyEntity, AcademySourceLink } from '../../lib/academy-types'
-import { safeAcademyUrl } from '../../lib/academy-types'
+import { AcademyRequestError, safeAcademyUrl } from '../../lib/academy-types'
 import { openLink } from '../../lib/tg'
 import { Cta, Tap } from '../../ui'
 import { Cover } from './Visual'
@@ -23,10 +23,22 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function useAcademy<T = any>(action: string, payload: Record<string, unknown> = {}, enabled = true) {
   const academyRequest=useLearningRequest(), locale=useAcademyLocale()
   const key = JSON.stringify(payload)
-  const [data, setData] = useState<T | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(true), [revision, setRevision] = useState(0)
-  useEffect(() => { if (!enabled) { setLoading(false); setData(null); return }; let alive = true; setLoading(true); setError(''); setData(null); academyRequest<T>(action, JSON.parse(key)).then((d) => { if (alive) setData(d) }).catch((e) => { if (alive) setError(e instanceof Error ? e.message : 'Не удалось загрузить данные') }).finally(() => { if (alive) setLoading(false) }); return () => { alive = false } }, [action, key, revision, enabled, academyRequest])
+  const [data, setData] = useState<T | null>(null), [failure, setFailure] = useState<Error | null>(null)
+  const [loading, setLoading] = useState(true), [revision, setRevision] = useState(0)
+  useEffect(() => {
+    setFailure(null)
+    setData(null)
+    setLoading(enabled)
+    if (!enabled) return
+    let alive = true
+    academyRequest<T>(action, JSON.parse(key))
+      .then(value => { if (alive) setData(value) })
+      .catch(error => { if (alive) setFailure(error instanceof Error ? error : new Error('Не удалось загрузить данные')) })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [action, key, revision, enabled, academyRequest])
   const display=useMemo(()=>action.startsWith('admin_')?data:localizeResponse(data,locale),[data,locale,action])
-  return { data: display as T|null, error, loading, refresh: () => setRevision((x) => x + 1) }
+  return { data: display as T|null, error: failure?.message ?? '', errorCode: failure instanceof AcademyRequestError ? failure.code : undefined, loading, refresh: () => setRevision((x) => x + 1) }
 }
 export function ProgramNotice({ preview, refresh }: { preview?: boolean; refresh: () => void }) {
   if (!preview) return null
