@@ -24,7 +24,7 @@ export function StoryBubble({ card, index }: { card: Card; index: number }) {
           </div>
         </div>
       </div>
-      <p className={`mt-1.5 line-clamp-2 text-center text-[11px] font-medium leading-tight ${seen ? 'text-faint' : 'text-ink'}`}>{plainDashes(card.title)}</p>
+      <p className={`mt-1.5 break-words text-center text-[11px] font-medium leading-tight ${seen ? 'text-faint' : 'text-ink'}`}>{plainDashes(card.title)}</p>
     </Tap>
   )
 }

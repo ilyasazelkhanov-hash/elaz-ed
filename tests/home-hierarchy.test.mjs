@@ -99,3 +99,15 @@ test('home omits the retired focus and weekly goal blocks while Profile keeps it
  assert.doesNotMatch(parts, /export function (SectionTitle|CourseCard)/)
  assert.match(profile, /<LearningGoalCard\b/)
 })
+
+test('the stories row wraps full captions and the demo news introduction describes available actions', async () => {
+ const parts = await readFile(new URL('../src/screens/home/parts.tsx', import.meta.url), 'utf8')
+ assert.match(parts, /break-words[^"]+text-center/)
+ assert.doesNotMatch(parts, /line-clamp/)
+ const seed = JSON.parse(await readFile(new URL('../src/lib/seed.json', import.meta.url), 'utf8'))
+ const intro = seed.find(card => card.title === 'Как тут всё устроено')
+ assert.equal(intro.pinned, true)
+ assert.deepEqual(intro.quiz, [])
+ assert.doesNotMatch(intro.body + intro.subtitle, /квиз|XP/i)
+ assert.match(intro.body, /Сохранённые|бесплатного разбора/)
+})

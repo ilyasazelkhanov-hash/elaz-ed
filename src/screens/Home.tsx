@@ -64,7 +64,7 @@ export function Home() {
     </details>
 
 
-    {stories.length > 0 && <section className="mt-7" aria-label="Короткие истории"><h2 className="reader-section-title mb-4 px-5">Коротко и наглядно</h2><div className="no-bar flex gap-3.5 overflow-x-auto px-5">{stories.map((story, index) => <StoryBubble key={story.id} card={story} index={index}/>)}</div></section>}
+    {stories.length > 0 && <section className="mt-7" aria-label="Короткие истории"><h2 className="reader-section-title mb-4 px-5">Коротко и наглядно</h2><div className="no-bar flex items-start gap-3.5 overflow-x-auto px-5">{stories.map((story, index) => <StoryBubble key={story.id} card={story} index={index}/>)}</div></section>}
 
     <div className="mt-7"><MainCourses/></div>
     {saved.length > 0 && <Tap onClick={() => openBlogLibrary('saved')} className="mx-5 mt-4 flex min-h-11 items-center gap-2 text-sm text-mute"><Bookmark size={17}/>Сохранённые · {saved.length}<ChevronRight size={15}/></Tap>}
