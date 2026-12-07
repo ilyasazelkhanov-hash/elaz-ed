@@ -18,6 +18,24 @@ test('direction threshold hides down and reveals up without small jitter or over
  state = nextNavigationScroll(initialNavigationScroll(), 200, 1000, true); assert.equal(state.hidden, false)
 })
 
+test('dock reveals within 96 px of the end and stays visible as its space is reserved', () => {
+ let state = nextNavigationScroll(initialNavigationScroll(), 750, 1000)
+ assert.equal(state.hidden, true)
+ state = nextNavigationScroll(state, 903, 1000)
+ assert.equal(state.hidden, true)
+ state = nextNavigationScroll(state, 904, 1000)
+ assert.equal(state.hidden, false)
+ // Showing the dock shortens the viewport by 80 px, increasing the maximum.
+ state = nextNavigationScroll(state, 904, 1080)
+ for (const top of [936, 1000, 1080, 1068, 1080]) {
+  state = nextNavigationScroll(state, top, 1080)
+  assert.equal(state.hidden, false, `scrollTop=${top}`)
+ }
+ state = nextNavigationScroll(state, 800, 1080)
+ assert.equal(state.hidden, false)
+ assert.equal(nextNavigationScroll(state, 840, 1080).hidden, true)
+})
+
 function harness(initialTop = 0) {
  const previous = globalThis.HTMLElement
  class Element {
