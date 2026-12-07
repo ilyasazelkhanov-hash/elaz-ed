@@ -230,7 +230,7 @@ function Shell() {
         ))}
       </AnimatePresence>
 
-      <AnimatePresence>{reward && <FocusLayer key="reward" active={!share} label="Награда" className="absolute inset-0 z-50"><ScreenBoundary onBack={() => useStore.getState().setReward(null)}><RewardModal reward={reward} /></ScreenBoundary>{!share && <RefreshNotice key="refresh" />}</FocusLayer>}</AnimatePresence>
+      <AnimatePresence>{reward && <FocusLayer key="reward" active={!share} label="Награда" className="absolute inset-0 z-50"><ScreenBoundary key="reward-view" onBack={() => useStore.getState().setReward(null)}><RewardModal reward={reward} /></ScreenBoundary>{!share && <RefreshNotice key="refresh" />}</FocusLayer>}</AnimatePresence>
 
       {!stack.length && !reward && !share && <RefreshNotice />}
       <ShareSheet />

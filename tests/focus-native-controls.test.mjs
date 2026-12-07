@@ -55,6 +55,6 @@ test('every sibling passed into the layer AnimatePresence has its own key',async
  // Unkeyed siblings share the implicit empty key and React reports duplicate children.
  assert.match(app,/<NavigationFrame active=\{i === stack.length - 1 && !reward && !share\} key="navigation"/)
  assert.match(app,/&& <RefreshNotice key="refresh" \/>\}\s*<\/FocusLayer>/)
- assert.match(app,/<RewardModal key="reward-view" reward=\{reward\} \/>\{!share && <RefreshNotice key="refresh" \/>\}/)
+ assert.match(app,/<ScreenBoundary key="reward-view" [^\n]*><RewardModal reward=\{reward\} \/><\/ScreenBoundary>\{!share && <RefreshNotice key="refresh" \/>\}/)
  for(const source of [ui,profile]){assert.match(source,/<div key="backdrop" className="absolute inset-0 bg-black\/65"/);assert.match(source,/key="panel"/)}
 })
