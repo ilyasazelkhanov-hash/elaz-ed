@@ -24,7 +24,7 @@ Telegram Mini App для подписчиков канала: курсы, бло
 
 ## Документы
 
-- **[Единый план и журнал состояния проекта](docs/ROADMAP-2026-11-07.md)**: направление, план, работа в процессе, выпуски, решения и блокеры. [Детальная адаптация Coursiv](docs/roadmaps/COURSIV-ADAPTATION.md).
+- **[Текущее состояние проекта](docs/STATUS.md)** и [единый план и журнал](docs/ROADMAP-2026-11-07.md): работа в процессе, выпуски, решения и блокеры. [Детальная адаптация Coursiv](docs/roadmaps/COURSIV-ADAPTATION.md).
 - Рабочий сайт: [elaz-ed.vercel.app](https://elaz-ed.vercel.app). [Состояние релиза, проверки, флаги и порядок обновления](docs/RELEASE-2026-10-19.md). Мастер для заказных приложений: [Azelkhanov-master](Azelkhanov-master/README.md).
 - [Рабочие инструкции по проверкам и релизам](docs/OPERATIONS.md).
 - [Надёжное обучение: ожидание запросов, черновики, разбор квиза и клавиатура](docs/fixes/2026-11-09-learning-resilience.md).
