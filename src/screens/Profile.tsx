@@ -232,11 +232,15 @@ export function Profile() {
         </span>
       </Tap>
 
+      <Tap onClick={() => push({type:'services'})} className="mx-5 mt-6 flex min-h-14 w-[calc(100%-40px)] items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-left">
+        <span><b className="block text-sm">Для бизнеса</b><span className="mt-1 block text-xs text-mute">Примеры мини-приложений и контакт автора</span></span>
+        <ChevronRight size={18} className="shrink-0 text-violet" aria-hidden="true" />
+      </Tap>
+
       <details className="group mt-6">
-        <summary tabIndex={0} className="mx-5 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 [&::-webkit-details-marker]:hidden"><span><span className="block text-sm font-semibold">Дополнительно</span><span className="mt-1 block text-xs text-mute">Демо Академии, бизнес и эксперименты</span></span><ChevronRight size={18} className="shrink-0 transition-transform group-open:rotate-90" aria-hidden="true"/></summary>
+        <summary tabIndex={0} className="mx-5 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 [&::-webkit-details-marker]:hidden"><span><span className="block text-sm font-semibold">Дополнительно</span><span className="mt-1 block text-xs text-mute">Демо Академии и эксперименты</span></span><ChevronRight size={18} className="shrink-0 transition-transform group-open:rotate-90" aria-hidden="true"/></summary>
         <div className="mx-5 mt-4 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
           <Tap onClick={()=>push({type:'academy',path:'/academy'})} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-4 text-left text-sm font-semibold"><BookOpen size={20} className="shrink-0 text-violet"/>Демо Академии</Tap>
-          <Tap onClick={() => push({type:'services'})} className="rounded-2xl border border-line bg-card p-4 text-left"><b className="block text-sm">Для бизнеса ↗</b><span className="mt-1 block text-xs text-mute">Примеры мини-аппок</span></Tap>
         </div>
       {(isDemo || import.meta.env.VITE_PLATFORM_ENABLED === 'true') && <Tap onClick={() => { const url = new URL(location.href); url.searchParams.set('platform', ''); location.href = url.href }} className="mx-5 mt-6 flex w-[calc(100%-40px)] items-center gap-3 rounded-[24px] border border-line bg-card2 p-5 text-left">
         <FlaskConical size={24} className="text-violet" />

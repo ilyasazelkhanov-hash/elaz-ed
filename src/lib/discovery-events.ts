@@ -3,7 +3,7 @@ import type { ClientEvent } from './types'
 
 /** Revision of the five free exercises; bump deliberately when their substance changes. v2: build, spot and sort tasks. */
 export const GUIDE_CONTENT_VERSION = 'free-guides-v2'
-export const discoveryEventNames = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open'] as const
+export const discoveryEventNames = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open','contact'] as const
 export type DiscoveryEventName = typeof discoveryEventNames[number]
 // The last five name where a tagged link was published (src/lib/entry-source.ts). The Edge list must hold the same values.
 const sources = ['direct','home','free_start','guide_next','telegram_guide','blog','post','course','telegram_post','telegram_course','instagram','telegram_channel','author_page','youtube','tiktok'] as const
@@ -32,6 +32,7 @@ export function isWarmupStartParam(value: unknown): boolean {
 /** This is an allowlist, not a generic property copier. Never send prompts, answers or raw entry parameters. */
 export function discoveryEvent(name: DiscoveryEventName, input: Record<string, unknown> = {}, lessonId?: number): ClientEvent | null {
  if (!discoveryEventNames.includes(name)) return null
+ if (name === 'contact') return input.source === 'business' ? {name,props:{source:'business'}} : null
  const source = normalizeDiscoverySource(input.source)
  if (name.startsWith('guide_')) {
   if (!knownGuide(input.guide_id)) return null

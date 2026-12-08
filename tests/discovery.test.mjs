@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {discoveryEvent} from '../src/lib/discovery-events.ts'
+import {cleanDiscoveryEvent} from '../supabase/functions/api/discovery-events.ts'
 import {newestPosts,beginnerPicks,updateSummary} from '../src/lib/discovery.ts'
 import {parseSavedPosts,parseFollowedTopics,toggleSavedPost,readSavedPosts,toggleFollowedTopic,readFollowedTopics} from '../src/lib/blog-library.ts'
 
@@ -45,4 +47,12 @@ test('bookmark callback observes the resulting transition and ignores invalid in
  assert.equal(toggleSavedPost(907,42,observe),false)
  assert.equal(toggleSavedPost(907,-1,observe),false)
  assert.deepEqual(transitions,[true,false])
+})
+
+test('business contact records the fixed section without user content',()=>{
+ const input={source:'business',message:'synthetic text',course_id:12}
+ assert.deepEqual(discoveryEvent('contact',input,45),{name:'contact',props:{source:'business'}})
+ assert.deepEqual(cleanDiscoveryEvent({name:'contact',props:input,lesson_id:45}),{name:'contact',lesson_id:null,props:{source:'business'}})
+ assert.equal(discoveryEvent('contact',{source:'course'}),null)
+ assert.equal(cleanDiscoveryEvent({name:'contact',props:{source:'course'}}),null)
 })
