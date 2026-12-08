@@ -42,12 +42,18 @@ test('the page works without JavaScript, links only to known addresses and follo
  for (const link of data.mainEntity.sameAs ?? []) assert.match(link, /^https:\/\/t\.me\/(?:OGCRE8R|elazart)$/)
  assert.doesNotMatch(html, /\son[a-z]+=|javascript:|<iframe|<form|<img|https?:\/\/(?!elaz-ed\.vercel\.app|t\.me\/(?:elazart_bot|OGCRE8R|elazart)\b|schema\.org)/)
  const publicPages = new Set([EXPERT_PATH, ...buildFreeStartPages().keys()])
+ const demos = new Set([
+  '/?platform=&amp;demo=&amp;mode=club&amp;industry=coffee',
+  '/?platform=&amp;demo=&amp;mode=team&amp;industry=company',
+  '/?platform=&amp;demo=&amp;mode=academy&amp;industry=expert',
+ ])
  const links = [...html.slice(html.indexOf('<main>')).matchAll(/<a\b[^>]*href="([^"]+)"([^>]*)>/g)]
  assert.ok(links.length >= 4)
  for (const [, href, rest] of links) {
-  if (href.startsWith('/')) assert.ok(publicPages.has(href), `${href} is not a public page`)
+  if (href.startsWith('/')) assert.ok(publicPages.has(href) || demos.has(href), `${href} is not a public page`)
   else { assert.match(href, /^https:\/\/t\.me\/(?:elazart_bot|OGCRE8R|elazart)(?:\?start=[\w-]+)?$/); assert.match(rest, /rel="noopener"/) }
  }
+ assert.deepEqual(new Set(links.map(link => link[1]).filter(href => href.startsWith('/?platform='))), demos)
  assert.equal((html.match(/<h1>/g) ?? []).length, 1)
  assert.doesNotMatch(html, /[—–]/, 'long dash')
  assert.deepEqual(scanText(visible(html)).hits, [])
@@ -68,7 +74,7 @@ test('cases appear only when the content file lists them, and nothing is shown f
  assert.ok(withCase.includes('<b>Клуб для школы &lt;b&gt;дизайна&lt;/b&gt;</b><small>Школа &amp; партнёры</small><span>Запустили приложение за три недели.</span>'))
  assert.doesNotMatch(visible(withCase), /[<>]/)
  // Optional blocks disappear together with their headings.
- const bare = buildExpertPage({...content, facts: [], principles: [], channel: null, cases: []})
+ const bare = buildExpertPage({...content, facts: [], principles: [], channel: null, cases: [], demos: []})
  assert.ok(!bare.includes('class="facts"') && !bare.includes(`<h2>${content.principlesTitle}</h2>`) && !bare.includes(content.channel.href))
  assert.equal((bare.match(/<h2>/g) ?? []).length, 1)
 })
@@ -81,6 +87,7 @@ test('a broken or unsafe content file stops the build', () => {
  assert.throws(broken({description: 'д'.repeat(201)}), /longer than 200/)
  assert.throws(broken({offers: []}), /offers must have from 1 to 4 items/)
  assert.throws(broken({cases: [{title: 'Без результата'}]}), /cases\[0\]\.result/)
+ assert.throws(broken({demos: [{id: 'unlisted'}]}), /known demo/)
  for (const href of ['https://example.com', 'https://t.me/someone_else', 'http://t.me/elazart', 'javascript:alert(1)', '//evil.example', '/start?next=//evil', 'https://t.me/elazart/../x']) {
   assert.throws(broken({secondary: {label: 'Написать', href}}), /local path or a known Telegram address/, href)
  }

@@ -14,6 +14,11 @@ export const PUBLIC_ROOTS = ['start', 'courses', 'ilyas']
 
 const TELEGRAM = /^https:\/\/t\.me\/(?:elazart_bot|OGCRE8R|elazart)(?:\?start=[\w-]{1,64})?$/
 const LOCAL = /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/
+const demoLinks = new Map([
+ ['coffee', '/?platform=&demo=&mode=club&industry=coffee'],
+ ['company', '/?platform=&demo=&mode=team&industry=company'],
+ ['expert', '/?platform=&demo=&mode=academy&industry=expert'],
+])
 const text = (value, name, max) => {
  if (typeof value !== 'string' || !value.trim()) throw new Error(`Expert page: ${name} must be a non-empty string`)
  if (value.length > max) throw new Error(`Expert page: ${name} is longer than ${max} characters`)
@@ -33,6 +38,11 @@ const button = (value, name) => ({label: text(value?.label, `${name}.label`, 40)
 export function checkExpert(source) {
  const description = text(source?.description, 'description', 200)
  if (description.length < 60) throw new Error('Expert page: description must be at least 60 characters for a link preview')
+ const demos = list(source.demos ?? [], 'demos', 0, demoLinks.size).map((item, index) => {
+  const field = 'demos[' + index + ']'
+  if (!demoLinks.has(item?.id)) throw new Error('Expert page: ' + field + ' must reference a known demo')
+  return {id: item.id, label: text(item.label, field + '.label', 40), text: text(item.text, field + '.text', 200)}
+ })
  return {
   name: text(source.name, 'name', 60),
   tagline: text(source.tagline, 'tagline', 60),
@@ -51,6 +61,8 @@ export function checkExpert(source) {
    client: item?.client == null ? '' : text(item.client, `cases[${index}].client`, 80),
    result: text(item?.result, `cases[${index}].result`, 400),
   })),
+  demosTitle: demos.length ? text(source.demosTitle, 'demosTitle', 60) : '',
+  demos,
   principlesTitle: text(source.principlesTitle, 'principlesTitle', 60),
   principles: list(source.principles ?? [], 'principles', 0, 5).map((item, index) => ({
    title: text(item?.title, `principles[${index}].title`, 80), text: text(item?.text, `principles[${index}].text`, 320),
@@ -73,6 +85,8 @@ function expertPage(content) {
 <ul class="plain">${content.offers.map(offer => `<li class="card"><a href="${e(offer.href)}"${external(offer.href)}><b>${e(offer.title)}</b><span>${e(offer.text)}</span><small>${e(offer.label)}</small></a></li>`).join('')}</ul>`,
   content.cases.length ? `<h2>${e(content.casesTitle)}</h2>
 <ul class="plain">${content.cases.map(item => `<li class="card"><b>${e(item.title)}</b>${item.client ? `<small>${e(item.client)}</small>` : ''}<span>${e(item.result)}</span></li>`).join('')}</ul>` : '',
+  content.demos.length ? `<h2>${e(content.demosTitle)}</h2>
+<ul class="plain">${content.demos.map(demo => `<li class="card"><a href="${e(demoLinks.get(demo.id))}"><b>${e(demo.label)}</b><span>${e(demo.text)}</span></a></li>`).join('')}</ul>` : '',
   content.principles.length ? `<h2>${e(content.principlesTitle)}</h2>
 <ol class="steps">${content.principles.map(item => `<li><div><b>${e(item.title)}</b><span>${e(item.text)}</span></div></li>`).join('')}</ol>` : '',
   content.channel ? `<h2>${e(content.channel.title)}</h2>
