@@ -7,7 +7,8 @@ import {practicePath} from '../lib/og-practice'
 import { GOALS } from '../lib/journey'
 import { experienceAction, experienceApi, experienceEnabled, openShowcase } from '../lib/experience'
 import { isDemo } from '../lib/api'
-import { confirmDialog, openInvoice } from '../lib/tg'
+import { confirmDialog, openInvoice, openLink } from '../lib/tg'
+import { track } from '../lib/track'
 import { useStore } from '../store'
 import { Cta, Emoji, Tap } from '../ui'
 import type { Entity, Snapshot } from '../platform-kit/src/platform/contracts'
@@ -92,22 +93,29 @@ const showcases = [
   { id:'expert', mode:'academy', title:'Эксперт', emoji:'🎓', category:'ОБУЧЕНИЕ', text:'Диагностика, маршрут, практика, наставник и клуб.' },
 ]
 export function ServicesScreen() {
-  const { snapshot, error } = useExperience()
-  const toast = useStore((s) => s.toast)
-  const [industry,setIndustry] = useState('coffee'), [name,setName] = useState(''), [contact,setContact] = useState(''), [note,setNote] = useState(''), [busy,setBusy] = useState(false), [sent,setSent] = useState(false)
-  const [requestId] = useState(() => crypto.randomUUID())
-  const service = snapshot?.entities.find((e) => e.kind === 'service' && e.data.purpose === 'miniapp-brief')
-  return <Frame title="Мини-аппка для вас"><section className="business-showcase-lead"><span className="business-showcase-kicker">OG CRE8R / ПРИМЕРЫ</span><h2>Идея, которую<br/><em>можно попробовать.</em></h2><p>Пять мини-приложений для разных задач. Откройте любое и пройдите сценарий своими руками.</p><span className="business-showcase-note">Демо · отдельные данные · без настоящих заказов</span></section><div className="business-showcase-list">{showcases.map((s,index) => <section key={s.id} className="business-showcase-card"><div aria-hidden="true" className={`business-showcase-image business-showcase-image--${s.id}`}><span>{String(index+1).padStart(2,'0')}</span></div><div className="business-showcase-copy"><span className="business-showcase-category">{s.category}</span><h2>{s.title}</h2><p>{s.text}</p><div className="business-showcase-actions"><Tap aria-label={`Попробовать: ${s.title}`} className="business-showcase-open" onClick={() => openShowcase(s.mode,s.id)}>Попробовать <ArrowUpRight size={16}/></Tap><Tap className="business-showcase-brief" onClick={() => { setIndustry(s.id); document.getElementById('og-service-brief')?.scrollIntoView({behavior:'smooth'}) }}>Обсудить проект</Tap></div></div></section>)}</div>
-    <form id="og-service-brief" className={`${panel} space-y-3`} onSubmit={async(e) => {
-      e.preventDefault(); if (busy || sent) return
-      if (!service) return toast('Приём заявок появится после подключения сервера клуба')
-      setBusy(true)
-      try {
-        const answers: Record<string,string> = { company:name, contact, industry, goal:note }
-        await experienceAction('order.create',{requestId,items:[{entityId:service.id,quantity:1,variant:''}],note:`${name} · ${contact} · ${industry}\n${note}`,brief:{[service.id]:answers}})
-        setSent(true)
-      } catch(error) { toast(error instanceof Error ? error.message : 'Не удалось отправить заявку') } finally { setBusy(false) }
-    }}><h2 className="font-display text-[18px]">Обсудим вашу задачу</h2>{sent ? <p role="status" className="text-sm text-mute">{isDemo ? 'Демо-заявка сохранена в истории. Настоящее сообщение автору не отправлялось.' : 'Заявка сохранена. Контакт для ответа указан в ней.'}</p> : <><label className="block text-sm">Сфера<select className="mt-1 w-full rounded-xl border border-line bg-card p-3" value={industry} onChange={(e)=>setIndustry(e.target.value)}>{showcases.map((s)=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label><label className="block text-sm">Имя или компания<input required maxLength={100} className="mt-1 w-full rounded-xl border border-line bg-card p-3" value={name} onChange={(e)=>setName(e.target.value)}/></label><label className="block text-sm">Контакт для ответа<input required maxLength={160} placeholder="@username или email" className="mt-1 w-full rounded-xl border border-line bg-card p-3" value={contact} onChange={(e)=>setContact(e.target.value)}/></label><label className="block text-sm">Какую задачу решаем?<textarea required maxLength={1600} rows={4} className="mt-1 w-full rounded-xl border border-line bg-card p-3" value={note} onChange={(e)=>setNote(e.target.value)}/></label>{error && <p className="text-sm text-mute">{error}</p>}<Cta type="submit" busy={busy} disabled={!service}>{isDemo ? 'Сохранить демо-заявку' : 'Отправить заявку'}</Cta></>}</form>
+  function contactAuthor() {
+    track('contact', {source:'business'})
+    openLink('https://t.me/elazart')
+  }
+
+  return <Frame title="Для бизнеса">
+    <section className="business-showcase-lead">
+      <h2>Мини-приложения для рабочих задач</h2>
+      <p>Откройте пример для вашей отрасли или напишите, чтобы обсудить свою задачу.</p>
+      <Tap className="business-showcase-open mt-4" onClick={contactAuthor}>Написать автору <ArrowUpRight size={16} aria-hidden="true"/></Tap>
+    </section>
+    <p className="business-showcase-note">В демо используются вымышленные данные.</p>
+    <div className="business-showcase-list">{showcases.map((item,index) => <section key={item.id} className="business-showcase-card">
+      <div aria-hidden="true" className={'business-showcase-image business-showcase-image--' + item.id}><span>{String(index+1).padStart(2,'0')}</span></div>
+      <div className="business-showcase-copy">
+        <span className="business-showcase-category">{item.category}</span>
+        <h2>{item.title}</h2>
+        <p>{item.text}</p>
+        <div className="business-showcase-actions">
+          <Tap aria-label={'Попробовать: ' + item.title} className="business-showcase-open" onClick={() => openShowcase(item.mode,item.id)}>Попробовать <ArrowUpRight size={16} aria-hidden="true"/></Tap>
+        </div>
+      </div>
+    </section>)}</div>
   </Frame>
 }
 export function JourneyCard() {

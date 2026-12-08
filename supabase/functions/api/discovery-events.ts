@@ -1,5 +1,5 @@
 /** Untrusted telemetry is allowlisted separately from server payment records. */
-const names = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open']
+const names = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open','contact']
 const guides = ['first-request','check-answer','choose-tool','image-brief','safe-workflow']
 const sources = ['direct','home','free_start','guide_next','telegram_guide','blog','post','course','telegram_post','telegram_course','instagram','telegram_channel','author_page','youtube','tiktok']
 const id = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0
@@ -9,6 +9,7 @@ export function cleanDiscoveryEvent(value: unknown): { name:string; lesson_id:nu
  const e=value as Record<string,unknown>
  if (typeof e.name!=='string' || !names.includes(e.name) || !e.props || typeof e.props!=='object' || Array.isArray(e.props)) return null
  const p=e.props as Record<string,unknown>
+ if (e.name === 'contact') return p.source === 'business' ? {name:e.name,lesson_id:null,props:{source:'business'}} : null
  const props:Record<string,string|number|boolean>={source:sources.includes(String(p.source))?String(p.source):'direct'}
  if (e.name.startsWith('guide_')) {
   if (!guides.includes(String(p.guide_id)) || !token(p.content_version)) return null
