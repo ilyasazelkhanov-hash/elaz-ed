@@ -1,7 +1,9 @@
+import { OG_CATALOG_REVISION } from '../supabase/functions/api/release-revision.ts'
+
 export const RELEASE = Object.freeze({
   api: 'og-roadmap-v1',
   capabilities: ['blog_newest', 'practice_outline', 'discovery_events', 'editorial_metadata'],
-  content_revision: 'ai-practice-paths-2026-11-01-v5',
+  content_revision: OG_CATALOG_REVISION,
 })
 
 export function checkRelease(health) {

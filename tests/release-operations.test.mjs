@@ -4,6 +4,7 @@ import {RELEASE,checkRelease,publicApiUrl} from '../scripts/release-contract.mjs
 import {chunkUrls,discoverApi,smoke} from '../scripts/release-smoke.mjs'
 import {reconcileRecovery,recoveryFixture} from '../scripts/verify-recovery.mjs'
 import {frontendRelease,frontendSourceIdentity,frontendSourceDiagnostics} from '../scripts/frontend-release.mjs'
+import {buildVercelCommit} from '../scripts/vercel-build.mjs'
 import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
@@ -113,7 +114,36 @@ test('smoke verifies the exact published commit and fails on missing or dirty id
 test('Vercel installs the frozen lockfile before capturing source identity',async()=>{
   const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'))
   assert.equal(config.installCommand,'npm ci')
-  assert.equal(config.buildCommand,'npm run build')
+  assert.equal(config.buildCommand,'npm run build:vercel')
+})
+
+test('Vercel builds committed inputs without modifying its original checkout', async t => {
+  const base = await mkdtemp(path.join(tmpdir(), 'og-vercel-fixture-'))
+  t.after(() => rm(base, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', args, { cwd: base, encoding: 'utf8' }).trim()
+  const identityPath = new URL('../scripts/frontend-release.mjs', import.meta.url).href
+  git('init', '--quiet')
+  await mkdir(path.join(base, 'node_modules'))
+  await writeFile(path.join(base, 'package.json'), '{}')
+  await writeFile(path.join(base, 'package-lock.json'), '{}')
+  await writeFile(path.join(base, 'vercel.json'), 'tracked by Git')
+  git('add', '.')
+  git('-c', 'user.name=Release test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'Fixture')
+  const commit = git('rev-parse', 'HEAD')
+  const runner = path.join(base, 'runner.mjs')
+  await writeFile(runner, `
+    import { mkdir, readFile, writeFile } from 'node:fs/promises'
+    import { frontendSourceIdentity } from ${JSON.stringify(identityPath)}
+    await mkdir('dist')
+    await writeFile('dist/release.json', JSON.stringify(frontendSourceIdentity(process.cwd())))
+    await writeFile('dist/index.html', await readFile('vercel.json'))
+  `)
+  await writeFile(path.join(base, 'vercel.json'), 'prepared by hosting platform')
+  await buildVercelCommit(base, { ...process.env, VERCEL_GIT_COMMIT_SHA: commit, npm_execpath: runner })
+  const load = name => readFile(path.join(base, name), 'utf8')
+  assert.equal(await load('dist/index.html'), 'tracked by Git')
+  assert.equal(await load('vercel.json'), 'prepared by hosting platform')
+  assert.deepEqual(JSON.parse(await load('dist/release.json')), { commit, dirty: false })
 })
 
 test('source identity remains honest for clean, modified and staged tracked files',async()=>{

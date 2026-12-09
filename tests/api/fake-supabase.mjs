@@ -332,6 +332,10 @@ export function createClient() {
         if(award.error){state.tables=before;return award}
         return {data:{gained,new_streak:user.streak,used_freeze:false,new_achievements:fresh},error:null}
       }
+      if (name === 'og_catalog_release_verified') {
+        const data = table('test_catalog_verification')[0] ?? { receipt_present: false, verified: false }
+        return { data, error: null }
+      }
       if (name === 'resolve_admin') {
         const admins=table('settings').find(s=>s.key==='admins')?.value??{}
         if(Object.values(admins).includes(args.p_user))return {data:true,error:null}

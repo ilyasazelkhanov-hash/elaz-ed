@@ -7,6 +7,7 @@ import { newsTelegramPost } from '../_shared/news.ts'
 import { rewardNotifications } from '../_shared/rewardNotifications.ts'
 import { handleCertifications, CertificationError } from './certifications.ts'
 import { processRefundJobs } from './payments.ts'
+import { OG_CATALOG_REVISION } from './release-revision.ts'
 import { telegramRequest, withDeadline, CHECKOUT_TIMEOUT_MS } from './telegram.ts'
 import { cleanDiscoveryEvent, isDiscoveryEvent } from './discovery-events.ts'
 import { levelOf } from '../_shared/game.ts'
@@ -1558,10 +1559,12 @@ async function setup(req: Request) {
 
 async function health() {
   const { error } = await db.from('settings').select('key').limit(1)
-  const s = error ? {} : await getSettings()
+  const [settings, catalog] = error ? [null, null] : await Promise.all([getSettings(), db.rpc('og_catalog_release_verified')])
+  const s = settings ?? {}
   const schemaReady=!!s['release_schema:og-roadmap-v1']
+  const receipt = catalog?.error ? null : catalog?.data
   return json({ ok: !error, token: !!BOT_TOKEN, db: !error, channel: s.channel?.title ?? null, app_url: s.app_url ?? null,
-    release:{api:'og-roadmap-v1',content_revision:s['content_revision:ai-practice-paths-2026-11-01-v5']?'ai-practice-paths-2026-11-01-v5':null,receipt_present:!!s['content_revision:ai-practice-paths-2026-11-01-v5'],schema_ready:schemaReady,
+    release:{api:'og-roadmap-v1',content_revision:receipt?.verified === true ? OG_CATALOG_REVISION : null,receipt_present:receipt?.receipt_present === true,schema_ready:schemaReady,
       capabilities:['blog_newest','practice_outline','discovery_events',...(schemaReady?['editorial_metadata','discovery_analytics']:[]),...(s['schema:og-birthday-campaign-v1']===true?['course_birthday_offer_v1']:[])]} })
 }
 
