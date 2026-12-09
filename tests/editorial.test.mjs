@@ -133,3 +133,13 @@ test('older API dropping the notice is not mistaken for a successful notice save
  assert.equal(outdatedNoticeMatches({}, notice), false)
  assert.equal(outdatedNoticeMatches({}, null), true)
 })
+
+test('NEWS v2 fields round-trip through the shared normalizer; older metadata is unchanged', () => {
+ const news = { ...update, event_on: '2026-11-06', format: 'brief', publisher: 'Google', cover_credit: 'Google', cover_kind: 'official_hero', cover_source_url: 'https://blog.google/hero.png', practice: { course_key: 'media', lesson_key: 'block-6', cta: 'Преврати запись в текст' }, offer: true }
+ assert.deepEqual(normalizeEditorial(news, { requireUpdateReview: true, today }), news)
+ assert.deepEqual(normalizeEditorial(update, { requireUpdateReview: true, today }), update)
+ assert.deepEqual(normalizeEditorial({ ...update, offer: false, format: '', cover_kind: '' }, { today }), update)
+ for (const broken of [{ format: 'longread' }, { cover_kind: 'slide' }, { cover_source_url: 'https://user:secret@example.org/a.png' }, { practice: { lesson_key: 'block-6' } }, { practice: [] }, { offer: 1 }, { event_on: '06.11.2026' }]) {
+  assert.throws(() => normalizeEditorial({ ...update, ...broken }, { today }), undefined, JSON.stringify(broken))
+ }
+})

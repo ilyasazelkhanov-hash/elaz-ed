@@ -1,0 +1,30 @@
+{
+ "title": "Claude вошёл в Google Meet и собирает документ прямо на созвоне",
+ "subtitle": "Claude становится видимым участником встречи: по просьбе команды собирает документ, оформляет идеи на доске и фиксирует следующие шаги. Пока бета для Team и Enterprise.",
+ "category": "Работа и команды",
+ "minutes": 1,
+ "event_on": "2026-11-12",
+ "emoji": "🎙",
+ "cover_url": "https://elaz-ed.vercel.app/news/placeholder/claude-meetings-cover.webp",
+ "body": "## Что нового\n\n- После встречи остаются заметки, расшифровка и созданные материалы. Аудио не сохраняется.\n- К подключённым сервисам Claude обращается только с разрешения.\n- По ходу разговора Claude отвечает на вопросы участников.\n- Claude подключается к Google Meet как отдельный участник, его видят все.\n\n## Доступ\n\nБета на тарифах Team и Enterprise, включается постепенно. Участников нужно предупредить о помощнике.\n\nЗачем тебе: протокол и список задач готовы к концу созвона, а не через час после него.",
+ "editorial": {
+  "kind": "update",
+  "format": "brief",
+  "checked_on": "2026-11-16",
+  "review_due": "2026-11-23",
+  "reviewer": "OG CRE8R",
+  "cover_credit": "Anthropic",
+  "cover_kind": "official_hero",
+  "sources": [
+   {
+    "title": "Anthropic",
+    "url": "https://claude.com/resources/articles/claude-meetings"
+   }
+  ],
+  "practice": {
+   "course_key": "media",
+   "lesson_key": "block-6",
+   "cta": "Преврати запись встречи в точный текст"
+  }
+ }
+}

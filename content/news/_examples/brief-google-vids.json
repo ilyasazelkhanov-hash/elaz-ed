@@ -1,0 +1,32 @@
+{
+ "title": "Google Vids даёт три бесплатных ИИ-ролика по 15 секунд в месяц",
+ "subtitle": "С обычным Google-аккаунтом в Vids теперь можно бесплатно создать до трёх видео по 15 секунд в месяц.",
+ "category": "Контент и визуалы",
+ "minutes": 1,
+ "event_on": "2026-11-05",
+ "emoji": "🎬",
+ "cover_url": "https://elaz-ed.vercel.app/news/placeholder/google-vids-omni.webp",
+ "body": "## Что нового\n\n- Vids перешёл на модель Omni 1.2 Flash.\n- Можно работать с исходными изображениями.\n- Google улучшил озвучивание.\n- Бесплатный лимит: три ролика по 15 секунд в месяц.\n\n## Доступ\n\nНужен Google-аккаунт или подписка Google Workspace. Лимит своего аккаунта смотри в самом сервисе.\n\nЗачем тебе: бесплатно проверишь ИИ-видео на своей задаче, например на коротком анонсе или объяснении. Для чужих изображений заранее получи разрешение.",
+ "editorial": {
+  "kind": "update",
+  "format": "brief",
+  "offer": true,
+  "checked_on": "2026-11-07",
+  "review_due": "2026-11-21",
+  "reviewer": "OG CRE8R",
+  "cover_credit": "Google",
+  "cover_kind": "official_hero",
+  "cover_source_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/pics-blog-header-2784x1566.max-1440x810.png",
+  "sources": [
+   {
+    "title": "Google",
+    "url": "https://blog.google/products-and-platforms/products/workspace/omni-1-2-flash-google-vids/"
+   }
+  ],
+  "practice": {
+   "course_key": "media",
+   "lesson_key": "block-5",
+   "cta": "Собери ролик по сценам"
+  }
+ }
+}
