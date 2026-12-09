@@ -3,6 +3,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Полный прогон всех зон раз в сутки: ловит то, что фильтр путей в PR мог не запустить.
+  schedule:
+    - cron: '41 3 * * *'
   workflow_dispatch:
     inputs:
       production_smoke:
@@ -16,8 +19,38 @@ concurrency:
   group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 jobs:
+  # Зоны изменений PR (scripts/ci-changes.mjs, таблица scripts/zones.mjs). На push, по расписанию,
+  # вручную и при любой ошибке классификации все флаги true. Пустой флаг (задача упала) тоже запускает всё.
+  changes:
+    name: Changed zones
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      og: ${{ steps.zones.outputs.og }}
+      academy: ${{ steps.zones.outputs.academy }}
+      master: ${{ steps.zones.outputs.master }}
+      platform_kit: ${{ steps.zones.outputs.platform_kit }}
+      skip_zones: ${{ steps.zones.outputs.skip_zones }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.19.0
+      - name: Classify changed files by zone
+        id: zones
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-changes.mjs
+  # Имя задачи сохранено для защиты ветки. Пропущенная по условию задача считается успешной.
   master:
     name: Master platform and client templates
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.master != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -47,6 +80,25 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:5180/ -o /dev/null
           npm run test:ui
+  # В PR группы Academy идут только здесь и только при изменениях Academy или её прямых связей с OG.
+  academy:
+    name: AI Academy
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.academy != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.12.10
+      - run: npm ci --ignore-scripts
+      - name: Academy test groups (test:academy, test:course-freshness, test:multiple-assessments)
+        run: node scripts/test-group.mjs academy
   edge-api:
     name: Edge API and release tools
     runs-on: ubuntu-latest
@@ -101,6 +153,8 @@ jobs:
           name: published-release-smoke
           path: test-results/release-smoke.json
   verify:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.og != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -124,6 +178,9 @@ jobs:
           (Get-ChildItem "$env:RUNNER_TEMP/ffmpeg" -Directory | Select-Object -First 1).FullName + '/bin' >> $env:GITHUB_PATH
       - run: npm ci
       - name: All tests and production build in isolated directory
+        env:
+          # В PR: academy (её проверяет задача AI Academy) и platform-kit без изменений кита. Иначе пусто: всё.
+          TEST_SKIP_ZONES: ${{ needs.changes.outputs.skip_zones }}
         run: npm run test:all
       - name: Verify the independent OG checkout
         run: node scripts/verify-og-portable.mjs
@@ -156,4 +213,22 @@ jobs:
         with:
           name: validation-summary
           path: test-results/audit-validation.json
-
+  # Итоговая проверка для защиты ветки: падает, если любая запущенная задача упала или отменена.
+  # Пропуск задачи по фильтру зон не считается ошибкой.
+  required:
+    name: Required checks
+    if: ${{ always() }}
+    needs: [changes, master, academy, edge-api, edge-types, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All needed jobs passed or were skipped by zone
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          node -e '
+          const results = JSON.parse(process.env.RESULTS)
+          for (const [job, value] of Object.entries(results)) console.log(job + " " + value.result)
+          const bad = Object.entries(results).filter(([, value]) => !["success", "skipped"].includes(value.result))
+          if (bad.length) { console.error("Failed or cancelled: " + bad.map(([job]) => job).join(", ")); process.exit(1) }
+          '
