@@ -10,3 +10,7 @@
 - Validation: `npm run test:news-assets`; also included in `npm run test:all`.
 
 The generated GIF is ignored by Git. The committed fragments and checksum are the reproducible source of truth.
+
+## NEWS v2: слайды 16 ноября исторические
+
+`2026-11-16/render.py` и `2026-11-16/manifest.json` сохранены как история пакета 16 ноября. Такие обложки (слайд с повтором заголовка, счётчиком и дисклеймером) запрещены [стандартом NEWS v2](../../docs/editorial/NEWS-FORMAT.md#4-картинки): обложка новости это официальный кадр анонса 16:9 от 1200 px с подписью «Кадр: Компания». Скрипт `render.py` пишет в путь вне репозитория и для новых новостей не используется.
