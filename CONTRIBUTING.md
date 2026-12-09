@@ -24,7 +24,7 @@
 4. Перед pull request выполните `npm run test:all` на окончательном коде. Для интерфейса проверьте в браузере основной, повторный и прерванный сценарий, Back и Close, обе темы, ширину 320 и 390, клавиатуру. Снимок делайте после завершения анимаций входа: во время проявления контраст и ширина измеряются неверно.
 5. После проверки обновите запись в журнале: что сделано, что не сделано, что не проверено.
 
-`main` защищён: слияние только через pull request и после четырёх проверок (verify, Master platform and client templates, Edge API and release tools, Edge API typecheck).
+`main` защищён: слияние только через pull request и после четырёх проверок (verify, Master platform and client templates, Edge API and release tools, Edge API typecheck). В pull request задачи мастера и AI Academy идут только при изменениях своей зоны, пропущенная задача считается успешной. Общий итог показывает задача Required checks ([зоны и CI](docs/architecture/ZONES.md#ci)).
 
 ## Что обязательно
 
@@ -47,6 +47,8 @@
 ## Границы подсистем
 
 OG, Academy, `Azelkhanov-master` и `src/platform-kit` разворачиваются независимо, их статус не наследуется. В переносимом мастере действует его собственный `AGENTS.md`.
+
+Зоны, правила импорта и владельцы таблиц описаны в [docs/architecture/ZONES.md](docs/architecture/ZONES.md). Перед pull request выполните `npm run boundaries`: новая связь между зонами падает с подсказкой, как её убрать.
 
 ## Вопросы безопасности
 
