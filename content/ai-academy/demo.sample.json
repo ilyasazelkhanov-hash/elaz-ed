@@ -62,10 +62,6 @@
           },
           {
             "type": "markdown",
-            "text": "### Практика · Модель отвечает, ученик проверяет\n\nВ карточке вымышленной мастерской написано «В субботу открыто с 10:00 до 14:00. Адрес появится после регистрации». Ответ А добавил улицу. Ответ Б повторил часы и указал, что адрес неизвестен.\n\n1. Отметь каждое утверждение как подтверждённое, выдуманное или неизвестное. Рядом с подтверждёнными часами сохрани цитату из карточки.\n2. Запиши запрос для второго прогона с тремя полями: факты, пробелы, следующий шаг. Укажи, как проверишь ответ на том же источнике.\n3. Представь, что карточка пришла как фотография. Запиши требование к модели и способ проверить распознанные часы.\n\n### Проверь результат\n\nПодтверждены часы 10:00–14:00 и способ узнать адрес. Название улицы остаётся без источника независимо от уверенности модели."
-          },
-          {
-            "type": "markdown",
             "learning_role": "beginner",
             "text": "## Простыми словами\n\nМодель — часть программы, которая, например, пишет текст или распознаёт изображение. Приложение соединяет модель с кнопками, файлами и другими инструментами; само по себе оно не получает доступ ко всем сведениям компании. Поэтому сначала выясни, какие данные нужны для задачи и откуда их можно взять.\n\n### Один маленький пример\n\nВ вымышленной библиотеке нужно сократить объявление о книжном клубе. Если исходник говорит «встреча в субботу, время уточняется», модель может сделать текст короче, но не должна назначать час. Чтобы узнать число свободных мест, понадобится актуальный список записей, а не более уверенная формулировка запроса.\n\n### Повтори на учебной копии\n\n1. Возьми короткое учебное объявление и подчеркни сведения, которые в нём действительно указаны.\n2. Раздели две задачи: переписать объявление и сообщить число свободных мест. Рядом запиши необходимый вход для каждой.\n3. Сформулируй действие при отсутствии списка: попросить данные или передать вопрос ответственному, не придумывая число.\n\n### Наблюдаемый результат\n\nПолучится маленькая таблица: задача, доступные сведения, недостающий источник и способ проверки ответа.\n\n### Частая ошибка\n\nПросить написать увереннее вместо получения отсутствующих данных: уверенный стиль не добавляет знания.\n\n### Объясни своими словами\n\n- Могу ли я показать источник каждого числа?\n- Объясню ли я, что именно делает модель, а что требует отдельного инструмента?\n\nПример вымышленный. В итоговую работу приложи свои входные данные, фактический результат и проверку.",
             "study": {
@@ -1026,72 +1022,6 @@
         "rights": "Ссылка на официальный источник. Материал не перепечатывается.",
         "authored_pack": "og-original:CORE-000:1"
       }
-    },
-    {
-      "code": "AUTH-SRC-GROK-AI-FOUNDATIONS",
-      "kind": "source",
-      "parent_code": null,
-      "title": "AI Foundations",
-      "position": 0,
-      "state": "published",
-      "version": 1,
-      "seed_managed": false,
-      "data": {
-        "url": "https://learn.grok.com/courses/ai-foundations",
-        "canonical_url": "https://learn.grok.com/courses/ai-foundations",
-        "type": "documentation",
-        "source_type": "documentation",
-        "language": "EN",
-        "rights_state": "public_link",
-        "link_state": "verified",
-        "checked_at": "2026-12-09",
-        "rights": "Ссылка на официальный источник. Материал не перепечатывается.",
-        "authored_pack": "og-original:CORE-000:1"
-      }
-    },
-    {
-      "code": "AUTH-SRC-GROK-AI-DURABLE-SKILLS-FRAMEWORK",
-      "kind": "source",
-      "parent_code": null,
-      "title": "AI Durable Skills Framework",
-      "position": 0,
-      "state": "published",
-      "version": 1,
-      "seed_managed": false,
-      "data": {
-        "url": "https://learn.grok.com/courses/ai-durable-skills-framework",
-        "canonical_url": "https://learn.grok.com/courses/ai-durable-skills-framework",
-        "type": "documentation",
-        "source_type": "documentation",
-        "language": "EN",
-        "rights_state": "public_link",
-        "link_state": "verified",
-        "checked_at": "2026-12-09",
-        "rights": "Ссылка на официальный источник. Материал не перепечатывается.",
-        "authored_pack": "og-original:CORE-000:1"
-      }
-    },
-    {
-      "code": "AUTH-SRC-GROK-MODEL-SELECTION-TOKEN-EFFICIENCY",
-      "kind": "source",
-      "parent_code": null,
-      "title": "Model Selection and Token Efficiency",
-      "position": 0,
-      "state": "published",
-      "version": 1,
-      "seed_managed": false,
-      "data": {
-        "url": "https://learn.grok.com/courses/model-selection-token-efficiency",
-        "canonical_url": "https://learn.grok.com/courses/model-selection-token-efficiency",
-        "type": "documentation",
-        "source_type": "documentation",
-        "language": "EN",
-        "rights_state": "public_link",
-        "link_state": "verified",
-        "checked_at": "2026-12-09",
-        "rights": "Ссылка на официальный источник. Материал не перепечатывается.",
-        "authored_pack": "og-original:CORE-000:1"
-      }
     }
   ],
   "links": [
@@ -1314,34 +1244,6 @@
     },
     {
       "source_code": "AUTH-SRC-CORE-ICO",
-      "target_code": "CORE-000",
-      "usage": "supplementary",
-      "visibility": "student",
-      "start_seconds": 0
-    },
-    {
-      "source_code": "AUTH-SRC-GROK-AI-FOUNDATIONS",
-      "target_code": "CORE-000",
-      "usage": "supplementary",
-      "visibility": "student",
-      "start_seconds": 0
-    },
-    {
-      "source_code": "AUTH-SRC-GROK-AI-FOUNDATIONS",
-      "target_code": "CORE-000-M1-L1",
-      "usage": "supplementary",
-      "visibility": "student",
-      "start_seconds": 0
-    },
-    {
-      "source_code": "AUTH-SRC-GROK-AI-DURABLE-SKILLS-FRAMEWORK",
-      "target_code": "CORE-000",
-      "usage": "supplementary",
-      "visibility": "student",
-      "start_seconds": 0
-    },
-    {
-      "source_code": "AUTH-SRC-GROK-MODEL-SELECTION-TOKEN-EFFICIENCY",
       "target_code": "CORE-000",
       "usage": "supplementary",
       "visibility": "student",

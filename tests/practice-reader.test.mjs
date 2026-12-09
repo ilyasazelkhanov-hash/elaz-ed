@@ -10,6 +10,8 @@ test('actual reader blocks stale hashes and unmounted results while preserving s
  code=code.replace(/import[^;\n]*from ["']react["'];?/g,'const {useState,useEffect,useMemo,useRef,useId}=globalThis.__readerLife;')
  for(const [path,names]of Object.entries({'./GuideJourney':'GuideJourney','../../lib/og-lesson-interactions':'ogLessonInteraction','./PracticeArtifact':'PracticeArtifact','../../Markdown':'Markdown','../../lib/og-practice':'practiceSections','../../lib/practice-reader':'practiceReaderRevision'}))code=code.replace(new RegExp(`import[^;\\n]*from ["']${path.replaceAll('.','\\.')}["'];?`,'g'),`const {${names}}=globalThis.__readerLife;`)
  code=code.replace(/import ["']\.\/practice\.css["'];?/g,'')
+ // The compiled component is imported through a data URL, which cannot resolve relative JSON imports.
+ code=code.replace(/from ["']([^"']+\/extra-practice\.json)["'];?/g,(_,path)=>`from ${JSON.stringify(new URL(path,file).href)} with {type:'json'};`)
  for(const name of ['react/jsx-runtime','lucide-react'])code=code.replaceAll(`from "${name}"`,`from ${JSON.stringify(import.meta.resolve(name))}`)
  const states=[],effects=[],queued=[],pending=[];let si=0,ei=0,writes=0
  const Journey=()=>null,Markdown=()=>null
@@ -33,6 +35,8 @@ test('actual reader blocks stale hashes and unmounted results while preserving s
   pending[0].resolve(flow);await settle();assertSource(render(),'B')
   pending[1].resolve(flow);await settle();let tree=render()
   assert.ok(nodes(tree).some(n=>n.type===Markdown&&n.props.text===body('B')))
+  const practice=nodes(tree).find(n=>n.props?.['data-og-extra-practice'])
+  assert.ok(nodes(practice).some(n=>n.type===Markdown&&n.props.text.includes('Модель отвечает, ученик проверяет')))
   assert.ok(nodes(tree).some(n=>n.type===Journey),'verified training remains available alongside the full source')
   assert.ok(nodes(tree).some(n=>n.type==='details'&&n.props.className==='og-reader-extra'&&!n.props.open),'learner opens training explicitly')
   props.lesson={...props.lesson,body:body('C')};assertSource(render(),'C') // before effect cleanup too

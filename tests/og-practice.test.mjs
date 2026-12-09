@@ -29,6 +29,24 @@ test('OG directory describes every lesson without eagerly loading the books',asy
 })
 
 const scopedStorage = () => {const data = new Map(); return {data, getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value)}}
+test('authored supplementary practice belongs to existing OG lessons and uses standalone examples', async () => {
+ const exercises = JSON.parse(await readFile(new URL('../content/ai-practice-2026-10-25/extra-practice.json', import.meta.url), 'utf8'))
+ const lessonPaths = new Set(ogPracticeCourses.flatMap(course => course.lessons.map(lesson => `${course.key}/${lesson.key}`)))
+ const titles = []
+ for (const [lesson, markdown] of Object.entries(exercises)) {
+  assert.ok(lessonPaths.has(lesson), lesson)
+  assert.doesNotMatch(markdown, /grok|spacex|https?:\/\//iu)
+  for (const section of markdown.split(/^### /m).slice(1)) {
+   titles.push(section.split('\n')[0])
+   assert.equal([...section.matchAll(/^\d\. /gm)].length, 3, lesson)
+   assert.match(section, /\*\*Проверь результат\*\*/, lesson)
+  }
+ }
+ assert.equal(Object.keys(exercises).length, 16)
+ assert.equal(titles.length, 17)
+ assert.equal(new Set(titles).size, titles.length)
+})
+
 const scope = (userId = 42, mode = 'live') => ({userId, mode})
 
 test('resume is isolated by account and mode, without adopting unowned legacy storage', () => {

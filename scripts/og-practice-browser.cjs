@@ -58,9 +58,23 @@ async function run() {
 
       await openLesson(page, fixture.first.key)
       await expect(block(fixture.first).getByRole('heading', {level:2}).first()).toBeVisible()
+      const extra = block(fixture.first).locator('[data-og-extra-practice]')
+      const extraHeading = extra.getByRole('heading', {name:'Модель отвечает, ученик проверяет'})
+      await expect(extraHeading).toBeVisible()
+      await extra.locator('summary').focus()
+      await page.keyboard.press('Enter')
+      assert.equal(await extraHeading.isVisible(), false)
+      await page.keyboard.press('Enter')
+      await expect(extraHeading).toBeVisible()
       await expect(footer.getByText('Продолжение курса')).toBeVisible()
       assert.deepEqual(await page.evaluate(() => window.__readerCheck.lessons.slice()), [fixture.first.id])
       await footer.getByRole('button', {name:'К программе', exact:true}).click()
+      await expect(page.getByRole('button',{name:/Бесплатный пробный урок/})).toBeVisible()
+      await openLesson(page, fixture.last.key)
+      const locked = page.locator('[data-paid-lesson-locked]:not([inert] *)')
+      await expect(locked).toBeVisible()
+      await expect(page.locator('[data-og-extra-practice]:not([inert] *)')).toHaveCount(0)
+      await locked.getByRole('button',{name:'К программе',exact:true}).click()
       await expect(page.getByRole('button',{name:/Бесплатный пробный урок/})).toBeVisible()
 
       await page.evaluate(async ({courseId, third}) => {
@@ -105,13 +119,14 @@ async function run() {
       await expect(block(fixture.fourth).getByRole('heading',{level:2}).first()).toBeInViewport()
 
       await openLesson(page, fixture.last.key)
+      await expect(block(fixture.last).getByRole('heading',{name:'Сколько стоит принятый результат'})).toBeVisible()
       await expect(footer.getByText('Конец программы')).toBeVisible()
       await expect(footer.getByRole('button',{name:'К заданию итогового проекта'})).toBeVisible()
       assert.equal(await page.locator('html').getAttribute('data-theme'), theme)
       assert.equal(await scope.evaluate(el=>el.scrollWidth > el.clientWidth + 1), false)
       assert.deepEqual(errors, [])
       await page.screenshot({path:out + '/' + width + '-' + theme + '.png'})
-      evidence.push({width,height,theme,paidQuiz:true,resumed:true,practiceWithoutReward:true,singleOpenRequest:true,courseEnd:true})
+      evidence.push({width,height,theme,paidQuiz:true,resumed:true,practiceWithoutReward:true,singleOpenRequest:true,courseEnd:true,supplementalPractice:true,lockedPracticeHidden:true})
       await page.close()
     }
   } finally {
