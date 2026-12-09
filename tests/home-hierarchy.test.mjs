@@ -27,7 +27,7 @@ test('home places one server XP target beside avatar and daily state replaces it
   activeStories,useStore:selector=>selector(state),useSavedPosts:()=>saved,useFollowedTopics:()=>[],knowledgeTopics:[],
   Avatar:()=>createElement('span',{'data-avatar':true}),Odometer:({value})=>value,Tap:button,
   Companion:()=>createElement('span',{'data-companion':true}),DailyCard:()=>createElement('span',null,'REWARD_AVAILABLE'),StreakCard:()=>createElement('span',null,'REWARD_CLAIMED'),
-  HomeAssembly:()=>null,LearningNext:()=>null,AdventBanner:()=>null,MainCourses:()=>null,Feed:()=>null,StoryBubble:({card})=>createElement('span',{'data-story-id':card.id}),openBlogLibrary(){},
+  HomeAssembly:()=>null,isDemo:true,LearningNext:()=>createElement('span',{'data-learning-next':true}),AdventBanner:()=>null,MainCourses:()=>null,Feed:()=>null,StoryBubble:({card})=>createElement('span',{'data-story-id':card.id}),openBlogLibrary(){},
  })
  let html=renderToStaticMarkup(createElement(Home))
  assert.equal((html.match(/id="xp-pill"/g)||[]).length,1)
@@ -38,6 +38,8 @@ test('home places one server XP target beside avatar and daily state replaces it
  assert.match(html,/<details[^>]+aria-label="Темы публикаций"/)
  assert.doesNotMatch(html,/<details[^>]+open/)
  assert.match(html,/id="daily-check-in" tabindex="-1"/)
+ assert.match(html,/Демо · прогресс на этом устройстве/)
+ assert.ok(html.indexOf('data-learning-next') < html.indexOf('data-companion'))
  assert.match(html,/data-story-id="1"/);assert.doesNotMatch(html,/data-story-id="[23]"/)
  state.me.daily_claimed=true;state.me.xp=1244;saved=[3]
  html=renderToStaticMarkup(createElement(Home))

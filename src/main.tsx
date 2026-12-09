@@ -24,13 +24,12 @@ window.addEventListener('vite:preloadError', (e) => {
   location.reload()
 })
 
-const reportError = (kind: 'boundary' | 'error' | 'rejection', error: unknown, source?: string) => {
-  void import('./lib/track').then(m => m.reportClientError(kind, error, source)).catch(() => {})
+const reportError = (kind: 'boundary' | 'error' | 'rejection', error: unknown) => {
+  void import('./lib/track').then(m => m.reportClientError(kind, error)).catch(() => {})
 }
 
 window.addEventListener('error', (e) => {
-  const source = e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : undefined
-  reportError('error', e.error ?? e.message, source)
+  reportError('error', e.error)
 })
 
 window.addEventListener('unhandledrejection', (e) => {

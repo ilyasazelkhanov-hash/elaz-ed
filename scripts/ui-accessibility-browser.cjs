@@ -16,7 +16,8 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
    const page=await browser.newPage({viewport:{width,height:width===320?640:844},colorScheme:theme,reducedMotion:'reduce'})
    page.setDefaultTimeout(10000)
    try {
-    await page.goto(process.env.UI_ORIGIN || 'http://127.0.0.1:5173/?demo')
+    await page.route('**/telegram.org/**', route => route.abort())
+    await page.goto(process.env.UI_ORIGIN || 'http://127.0.0.1:5173/?demo', {waitUntil:'domcontentloaded'})
     await page.waitForLoadState('networkidle')
     await page.waitForFunction(async()=> (await import('/src/store.ts')).useStore.getState().phase==='ok')
     if(scenario==='focus') {
@@ -68,7 +69,7 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
      assert.equal(await post.evaluate(el=>!!el.closest('[inert]')),true)
      await page.evaluate(async()=> (await import('/src/store.ts')).useStore.getState().pop())
      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Поделиться публикацией')
-     await post.getByRole('button',{name:'Назад',exact:true}).click()
+     await page.keyboard.press('Escape')
      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')?.startsWith('Читать публикацию:'))
      await page.waitForFunction(()=>document.querySelectorAll('[data-focus-layer]').length===0)
      assert.equal(await opener.evaluate(el=>el===document.activeElement),true,'Back restores the News card')

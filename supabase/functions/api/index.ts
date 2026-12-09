@@ -11,6 +11,7 @@ import { OG_CATALOG_REVISION } from './release-revision.ts'
 import { observeCoursePayments } from './course-payment-monitor.ts'
 import { telegramRequest, withDeadline, CHECKOUT_TIMEOUT_MS } from './telegram.ts'
 import { cleanDiscoveryEvent, isDiscoveryEvent } from './discovery-events.ts'
+import { cleanClientError } from './client-error-event.ts'
 import { levelOf } from '../_shared/game.ts'
 import { normalizeEditorial } from '../_shared/editorial.ts'
 import { assertNoCourseOverlap } from '../_shared/news-policy.ts'
@@ -771,6 +772,10 @@ async function track(body: Row) {
         const clean = cleanDiscoveryEvent(e)
         return clean ? {user_id:row.id,...clean} : null
       }
+      if (e.name === 'client_error') {
+        const props = cleanClientError(e.props)
+        return props ? { user_id: row.id, name: e.name, lesson_id: null, props } : null
+      }
       const lessonId = Number(e.lesson_id)
       const props = e.props && typeof e.props === 'object' && JSON.stringify(e.props).length <= 300 ? e.props : {}
       return { user_id: row.id, name: e.name, lesson_id: Number.isInteger(lessonId) && lessonId > 0 ? lessonId : null, props }
@@ -1037,14 +1042,12 @@ async function adminCourses(body: Row) {
   await member(body, true)
   const [courses, access, requests] = await Promise.all([
     db.from('courses').select('*').order('position').order('id'),
-    db.from('course_access').select('course_id'),
+    db.rpc('og_admin_course_students'),
     db.from('access_requests').select('user_id,course_id,created_at,users(first_name,username)').eq('status', 'pending').order('created_at'),
   ])
-  if ([courses, access, requests].some((result) => result.error)) throw new HttpError(500, 'db')
-  const students = new Map<number, number>()
-  for (const a of access.data ?? []) students.set(a.course_id, (students.get(a.course_id) ?? 0) + 1)
+  if ([courses, access, requests].some((result) => result.error || !result.data)) throw new HttpError(500, 'db')
   return {
-    courses: (courses.data ?? []).map((c) => ({ ...c, students: students.get(c.id) ?? 0 })),
+    courses: (courses.data ?? []).map((c) => ({ ...c, students: access.data[c.id] ?? 0 })),
     // deno-lint-ignore no-explicit-any
     requests: (requests.data ?? []).map((r: any) => ({
       user_id: r.user_id,
@@ -1192,10 +1195,15 @@ async function adminAnalytics(body: Row) {
   await member(body, true)
   const { data, error } = await db.rpc('analytics_summary', { p_days: 14, p_tz: clampTz(body.tz) })
   if (error) throw new HttpError(500, 'db')
-  const stars = await paymentStarsSummary()
-  const discovery=await db.rpc('discovery_summary')
+  const countErrors = (days: number) => db.from('events').select('id', { count: 'exact', head: true })
+    .eq('name', 'client_error').gte('created_at', new Date(Date.now() - days * 86_400_000).toISOString())
+  const [stars, discovery, last24h, last7d] = await Promise.all([
+    paymentStarsSummary(), db.rpc('discovery_summary'), countErrors(1), countErrors(7),
+  ])
   if(discovery.error) console.error('discovery_summary unavailable',discovery.error.code ?? 'db')
-  return { ...data, stars, discovery:discovery.error || !discovery.data ? {available:false} : discovery.data }
+  const client_errors = last24h.error || last7d.error || last24h.count === null || last7d.count === null
+    ? null : { last24h: last24h.count, last7d: last7d.count }
+  return { ...data, stars, client_errors, discovery:discovery.error || !discovery.data ? {available:false} : discovery.data }
 }
 
 async function adminSave(body: Row) {
@@ -1570,7 +1578,7 @@ async function health() {
   const schemaReady=!!s['release_schema:og-roadmap-v1']
   const receipt = catalog?.error ? null : catalog?.data
   return json({ ok: !error, token: !!BOT_TOKEN, db: !error, channel: s.channel?.title ?? null, app_url: s.app_url ?? null,
-    release:{api:'og-roadmap-v1',content_revision:receipt?.verified === true ? OG_CATALOG_REVISION : null,receipt_present:receipt?.receipt_present === true,schema_ready:schemaReady,
+    release:{api:'og-roadmap-v1',content_revision:receipt?.receipt_present === true && receipt?.verified === true ? OG_CATALOG_REVISION : null,receipt_present:receipt?.receipt_present === true,schema_ready:schemaReady,
       capabilities:['blog_newest','practice_outline','discovery_events',...(schemaReady?['editorial_metadata','discovery_analytics']:[]),...(s['schema:og-birthday-campaign-v1']===true?['course_birthday_offer_v1']:[])]} })
 }
 
@@ -2339,40 +2347,14 @@ async function adminAdventPulse(body: Row) {
   const days = int(a.days, 1, 60, 24)
   const today = cfg ? adventToday(cfg) : 0
   const season = seasonOf(a)
-  const [tickets, events, rewards, codes] = await Promise.all([
-    db.from('advent_tickets').select('source,used_at,revoked_at').eq('season', season),
-    db.from('events').select('user_id,props').eq('name', 'catchup').limit(5000),
-    db.from('advent_rewards').select('id,title,emoji,mode,stock,day_from,day_to,drawn_at').eq('season', season).order('id'),
-    db.from('reward_codes').select('reward_id,status'),
-  ])
-  const bySource: Record<string, { earned: number; used: number; revoked: number }> = {}
-  for (const t of tickets.data ?? []) {
-    const b = (bySource[t.source] ??= { earned: 0, used: 0, revoked: 0 })
-    if (t.revoked_at) b.revoked++
-    else {
-      b.earned++
-      if (t.used_at) b.used++
-    }
-  }
-  const opened = new Set<number>()
-  const tries: Record<string, number> = {}
-  for (const e of events.data ?? []) {
-    if (e.props?.step === 'open') opened.add(e.user_id)
-    if (e.props?.step === 'try' && typeof e.props?.method === 'string') tries[e.props.method] = (tries[e.props.method] ?? 0) + 1
-  }
-  const issued = new Map<number, { issued: number; redeemed: number }>()
-  for (const c of codes.data ?? []) {
-    const x = issued.get(c.reward_id) ?? { issued: 0, redeemed: 0 }
-    x.issued++
-    if (c.status === 'redeemed') x.redeemed++
-    issued.set(c.reward_id, x)
-  }
+  const { data, error } = await db.rpc('og_admin_advent_activity', { p_season: season })
+  if (error || !data?.catchup || !Array.isArray(data.rewards)) throw new HttpError(500, 'db')
   return {
     today,
     days,
-    catchup: { sheet_users: opened.size, tries, sources: bySource },
-    // Ожидание: лимит, равномерно разложенный по дням окна. Сильно впереди — призы кончатся рано, сильно позади — останутся.
-    pacing: (rewards.data ?? []).map((r) => {
+    catchup: data.catchup,
+    // Ожидание: лимит, равномерно разложенный по дням окна.
+    pacing: data.rewards.map((r: Row) => {
       const from = r.day_from ?? 1
       const to = r.day_to ?? days
       const span = Math.max(1, to - from + 1)
@@ -2386,8 +2368,8 @@ async function adminAdventPulse(body: Row) {
         day_from: r.day_from,
         day_to: r.day_to,
         drawn: !!r.drawn_at,
-        issued: issued.get(r.id)?.issued ?? 0,
-        redeemed: issued.get(r.id)?.redeemed ?? 0,
+        issued: r.issued,
+        redeemed: r.redeemed,
         expected: r.mode === 'instant' && r.stock != null ? Math.round((r.stock * elapsed) / span) : null,
       }
     }),

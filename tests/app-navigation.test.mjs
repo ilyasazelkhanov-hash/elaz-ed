@@ -143,7 +143,7 @@ test('Dots settings use one real navigation entry, Back/Forward, close and no pe
  h.close()
  const app=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8')
  assert.match(app,/case 'companion-settings': return <CompanionSettings\/>/)
- assert.match(app,/onClose=\{o.type === 'companion-settings' \? pop : undefined\}/)
+ assert.match(app,/onClose=\{o.type === 'companion-settings' \|\| o.type === 'lesson' \? pop : undefined\}/)
 })
 
 

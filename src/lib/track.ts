@@ -24,10 +24,10 @@ const report = createErrorReporter((props) => {
   track('client_error', props)
 })
 
-export function reportClientError(kind: ClientErrorKind, error: unknown, source?: string) {
+export function reportClientError(kind: ClientErrorKind, error: unknown) {
   if (isDemo) return
   const route = location.hash || location.pathname
-  report(kind, error, source, route)
+  report(kind, error, route)
 }
 
 // Приложение сворачивают без предупреждения — отправляем накопленное сразу.

@@ -34,7 +34,7 @@ function document(shell, page, siteOrigin) {
   // Public curriculum stays readable outside Telegram. The explicit app link opens the unchanged SPA shell.
   html = html.replace(/<script\b[^>]*type=["']module["'][^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*rel=["']modulepreload["'][^>]*>/gi,'')
   html = html.replace(/<\/head>/i, () => `${metadata}\n${previewStyle}\n</head>`)
-  const preview = `<main class="academy-static" aria-label="Публичная программа курсов" style="max-width:960px;margin:auto;padding:32px 24px;max-height:100dvh;overflow:auto"><nav><a href="/courses">Курсы</a> · <a href="/?demo#/academy">Демо Академии</a> · <a href="/#${e(page.path)}">Открыть приложение</a></nav><h1>${e(page.title)}</h1>${page.body}<p>Это публичная программа из каталога. Учебные материалы, запись, доступ и актуальный статус занятий доступны в приложении. Готовность программы не означает, что учебные материалы уже опубликованы.</p></main>`
+  const preview = `<main class="academy-static" aria-label="Публичная программа курсов" style="max-width:960px;margin:auto;padding:32px 24px;max-height:100dvh;overflow:auto"><nav><a href="/courses">Каталог AI Academy</a> · <a href="/?demo#/courses">Курсы OG</a> · <a href="/?demo#/academy">Демо Академии</a> · <a href="/#${e(page.path)}">Открыть приложение</a></nav><h1>${e(page.title)}</h1>${page.body}<p>Это публичная программа из каталога. Учебные материалы, запись, доступ и актуальный статус занятий доступны в приложении. Готовность программы не означает, что учебные материалы уже опубликованы.</p></main>`
   if (!/<div\s+id=["']root["']\s*>\s*<\/div>/i.test(html)) throw new Error('Vite shell is missing an empty root element')
   return html.replace(/<div\s+id=["']root["']\s*>\s*<\/div>/i, () => `<div id="root">${preview}</div>`)
 }
@@ -49,7 +49,7 @@ export function buildAcademyPages(catalog, shell, { siteUrl = '' } = {}) {
   }
   const directions = ordered(publicEntities.filter(entity => entity.kind === 'direction'))
   const courses = ordered(publicEntities.filter(entity => entity.kind === 'course' && (!entity.parent_code || directions.some(direction => direction.code === entity.parent_code))))
-  const pages = [{ path:'/courses',title:'Курсы',description:'Публичная программа курсов: направления, курсы и занятия. Готовность материалов указана у каждого курса.',body:`<p>Готовность материалов указана у каждого курса. Это план направлений и курсов; готовность учебных материалов подтверждается отдельно в приложении.</p><h2>Направления</h2><ul>${directions.map(card).join('')}</ul><h2>Все курсы</h2><ul>${courses.map(card).join('')}</ul>` }]
+  const pages = [{ path:'/courses',title:'Каталог AI Academy',description:'Публичная программа курсов: направления, курсы и занятия. Готовность материалов указана у каждого курса.',body:`<p>Готовность материалов указана у каждого курса. Это план направлений и курсов; готовность учебных материалов подтверждается отдельно в приложении.</p><h2>Направления</h2><ul>${directions.map(card).join('')}</ul><h2>Все курсы</h2><ul>${courses.map(card).join('')}</ul>` }]
   for (const direction of directions) {
     const directionCourses = courses.filter(course => course.parent_code === direction.code)
     const summary = directionCourses.length ? `<p>${e(directionStatus(directionCourses))}</p><ul>${directionCourses.map(card).join('')}</ul>` : ''

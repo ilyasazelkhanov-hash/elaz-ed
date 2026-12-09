@@ -28,6 +28,7 @@ export const state = {
   uploads: [],
   academyCalls: [],
   academyReply: null,
+  catalogReleaseVerified: false,
 }
 
 export function reset(tables) {
@@ -37,6 +38,7 @@ export function reset(tables) {
   state.uploads = []
   state.academyCalls = []
   state.academyReply = null
+  state.catalogReleaseVerified = false
 }
 
 // Сезоны адвента, как в миграции 20261115120000: строки без метки относятся к прежней кампании (legacy),
@@ -217,6 +219,7 @@ class Query {
           if (pk && t.some((x) => pk.every((k) => x[k] === row[k]))) return { data: null, error: { code: '23505' } }
           if (AUTO_ID.includes(this.name) && row.id == null) row.id = t.reduce((n, x) => Math.max(n, x.id ?? 0), 0) + 1
           if (this.name === 'payments') row.refunded_at ??= null
+          if (this.name === 'events') row.created_at ??= new Date().toISOString()
           t.push(row)
         }
         return this.shape(rows)
@@ -280,6 +283,35 @@ export function createClient() {
     // Функции базы здесь не проверяются: их логика живёт в миграциях.
     _rpc: async (name, args) => {
       if (state.failNext?.rpc === name) { state.failNext = null; return { data: null, error: { message: 'injected' } } }
+      if (name === 'og_catalog_release_verified') return { data: {
+        receipt_present: table('settings').some(row => row.key === 'content_revision:og-catalog-desktop-motion-2026-12-01'),
+        verified: state.catalogReleaseVerified,
+      }, error: null }
+      if (name === 'og_admin_course_students') {
+        const data = {}
+        for (const row of table('course_access')) data[row.course_id] = (data[row.course_id] ?? 0) + 1
+        return { data, error: null }
+      }
+      if (name === 'og_admin_advent_activity') {
+        const sources = {}, tries = {}, opened = new Set()
+        for (const row of table('advent_tickets').filter(row => row.season === args.p_season)) {
+          const record = sources[row.source] ??= { earned: 0, used: 0, revoked: 0 }
+          if (row.revoked_at) record.revoked++
+          else {
+            record.earned++
+            if (row.used_at) record.used++
+          }
+        }
+        for (const { user_id, props } of table('events').filter(row => row.name === 'catchup')) {
+          if (props?.step === 'open') opened.add(user_id)
+          if (props?.step === 'try' && typeof props.method === 'string') tries[props.method] = (tries[props.method] ?? 0) + 1
+        }
+        const rewards = table('advent_rewards').filter(row => row.season === args.p_season).map(row => {
+          const codes = table('reward_codes').filter(code => code.reward_id === row.id)
+          return { ...row, issued: codes.length, redeemed: codes.filter(code => code.status === 'redeemed').length }
+        })
+        return { data: { catchup: { sheet_users: opened.size, tries, sources }, rewards }, error: null }
+      }
       if (name === 'toggle_like') {
         const likes = table('likes')
         const index = likes.findIndex(like => like.user_id === args.p_user && like.lesson_id === args.p_lesson)
