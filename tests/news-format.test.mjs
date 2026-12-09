@@ -108,13 +108,25 @@ test('format_hedges: at most two disclaimer markers per text', () => {
  const two = withBody(brief(), brief().body.replace('Зачем тебе:', 'Это не означает доступ для всех. Результат зависит от задачи.\n\nЗачем тебе:'))
  assert.ok(!codes(two).includes('format_hedges'))
  rule('format_hedges', withBody(two, two.body.replace('Зачем тебе:', 'Наш вывод простой.\n\nЗачем тебе:')))
+ rule('format_hedges', withBody(two, two.body.replace('Зачем тебе:', 'Подключай сервисы осторожно.\n\nЗачем тебе:')))
+ // Whole words only: an ordinary adjective or noun is not a disclaimer.
+ assert.ok(!codes(withBody(two, two.body.replace('Зачем тебе:', 'Подходит для самостоятельной работы, нужна осторожность с доступами.\n\nЗачем тебе:'))).includes('format_hedges'))
 })
 
-test('format_lead: 60-220 characters, a complete sentence, not opening with a date', () => {
+test('format_lead: 60-200 characters, a complete sentence, not opening with a date', () => {
+ // 201 characters: the API (str(subtitle, 200)) and the editor input (maxLength 200) would cut it on the next save.
+ rule('format_lead', {...brief(), subtitle: `${'Claude собирает документ на созвоне. '.repeat(6)}Итог готов.`.padEnd(201, 'я').slice(0, 200) + '.'})
+ assert.ok(!codes({...brief(), subtitle: `${'Claude собирает документ на созвоне. '.repeat(5)}Итог готов.`}).includes('format_lead'))
  rule('format_lead', {...brief(), subtitle: 'Claude теперь участвует во встречах.'})
  rule('format_lead', {...brief(), subtitle: `${'Очень длинный лид без конца. '.repeat(8)}`.trim()})
  rule('format_lead', {...brief(), subtitle: 'Claude становится видимым участником встречи и собирает документ прямо во время звонка'})
  for (const subtitle of ['Обновление от 5 ноября: ролики до 15 секунд и понятный лимит для первого знакомства.', '12 ноября Anthropic показала, как Claude собирает документ прямо во время звонка в Google Meet.']) rule('format_lead', {...brief(), subtitle})
+})
+
+test('format_title: 40-90 characters, so the API never cuts it at 120 on the next save', () => {
+ rule('format_title', {...brief(), title: 'Claude в Google Meet'})
+ rule('format_title', {...brief(), title: `${brief().title}, а после звонка оставляет заметки, расшифровку и созданные материалы`})
+ for (const example of examples) assert.ok(!codes(example).includes('format_title'), example.title)
 })
 
 test('format_bullets: a brief opens with «Что нового» and 3-5 short items', () => {
@@ -204,7 +216,7 @@ test('NEWS-FORMAT.md carries the examples verbatim, every rule code and no long 
  const doc = await read('docs/editorial/NEWS-FORMAT.md')
  const blocks = [...doc.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]))
  for (const [index, example] of examples.entries()) assert.ok(blocks.some(block => JSON.stringify(block) === JSON.stringify(example)), `${exampleNames[index]} is shown in full`)
- for (const code of ['format_iso_date', 'format_dash', 'format_banned_phrase', 'format_source_in_body', 'format_length', 'format_template_heading', 'batch_template', 'format_hedges', 'format_lead', 'format_bullets', 'format_structure', 'format_inline_image', 'cover_credit_required', 'cover_kind', 'source_title_generic', 'category_unknown', 'cover_too_small', 'cover_not_self_hosted', 'practice_unknown', 'telegram_preview']) assert.ok(doc.includes(code), code)
+ for (const code of ['format_title', 'format_iso_date', 'format_dash', 'format_banned_phrase', 'format_source_in_body', 'format_length', 'format_template_heading', 'batch_template', 'format_hedges', 'format_lead', 'format_bullets', 'format_structure', 'format_inline_image', 'cover_credit_required', 'cover_kind', 'source_title_generic', 'category_unknown', 'cover_too_small', 'cover_not_self_hosted', 'practice_unknown', 'telegram_preview']) assert.ok(doc.includes(code), code)
  for (const file of ['docs/editorial/NEWS-FORMAT.md', 'docs/NEWS-AUTOMATION.md', 'docs/NEWS-PUBLISHING.md', 'content/news/_examples/README.md']) {
   const text = await read(file)
   assert.deepEqual(scanText(text.replace(/```json\n[\s\S]*?\n```/g, '')).hits.map(hit => `${file}:${hit.line} ${hit.kind} ${hit.phrase}`), [], file)

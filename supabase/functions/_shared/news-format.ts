@@ -17,7 +17,10 @@ export type NewsCoverKind = typeof NEWS_COVER_KINDS[number]
 export const NEWS_FORMAT_LIMITS = {
  brief: { minWords: 60, maxWords: 180, maxHeadings: 2, minImages: 0, maxImages: 1 },
  explainer: { minWords: 250, maxWords: 600, maxHeadings: 4, minImages: 1, maxImages: 3 },
- lead: { min: 60, max: 220 },
+ // The API keeps 120 characters of a title; the standard asks for a shorter, concrete one.
+ title: { min: 40, max: 90 },
+ // The API and the editor store at most 200 characters of a subtitle; a longer lead would be cut mid-word on the next save.
+ lead: { min: 60, max: 200 },
  bullets: { min: 3, max: 5, maxChars: 120 },
  hedges: 2,
  coverCredit: { min: 2, max: 40 },
@@ -32,7 +35,7 @@ export const NEWS_MEDIA_PREFIXES = [
 ] as const
 
 export type NewsFormatCode =
- | 'format_iso_date' | 'format_dash' | 'format_banned_phrase' | 'format_source_in_body' | 'format_length'
+ | 'format_title' | 'format_iso_date' | 'format_dash' | 'format_banned_phrase' | 'format_source_in_body' | 'format_length'
  | 'format_template_heading' | 'format_hedges' | 'format_lead' | 'format_bullets' | 'format_structure'
  | 'format_inline_image' | 'cover_credit_required' | 'cover_kind' | 'source_title_generic' | 'category_unknown'
  | 'batch_template'
@@ -50,7 +53,9 @@ const HEDGE_MARKERS = [
  /не обеща/g, /не гарантир/g, /не подтвержда/g, /не означает/g, /не доказывает/g, /не измерен/g, /не заменяет/g,
  /не следует выдавать/g, /не стоит воспринимать/g, /заявлени[яе] разработчика/g, /требует (?:просмотра|проверки)/g,
  /зависит от задачи/g, /мо(?:гут|жет) (?:меняться|измениться)/g, /наш(?:и)? (?:пример|вывод|вариант|рекомендаци)/g,
- /редакционный вывод/g, /не путай/g, /проверять отдельно/g, /проводить отдельно/g, /самостоятельно/g, /осторожно/g,
+ /редакционный вывод/g, /не путай/g, /проверять отдельно/g, /проводить отдельно/g,
+ // Whole words only: «самостоятельной работы» and «осторожность» are not disclaimers.
+ /(?<![а-я])самостоятельно(?![а-я])/g, /(?<![а-я])осторожно(?![а-я])/g,
  /на ваш(?:их|ей) (?:задачах|выборке)/g,
 ]
 const GENERIC_LINK_LABEL = /^(?:перво)?источник|^официальн\S*\s+(?:анонс|публикаци|материал|объявлени|пост|блог|страниц)|^(?:анонс\S*|стать[яиеу]|публикаци\S*|пост|блог\S*|пресс-релиз\S*)(?:\s|$)/iu
@@ -157,6 +162,8 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  const hedges = HEDGE_MARKERS.flatMap(pattern => [...hedgeText.matchAll(pattern)].map(match => match[0]))
  if (hedges.length > NEWS_FORMAT_LIMITS.hedges) add('format_hedges', 'body', `${hedges.length} оговорок (${hedges.slice(0, 3).map(item => `«${item}»`).join(', ')}), допустимо ${NEWS_FORMAT_LIMITS.hedges}. Все ограничения пиши одной строкой в «Доступ».`)
 
+ const titleLimits = NEWS_FORMAT_LIMITS.title
+ if (title.length < titleLimits.min || title.length > titleLimits.max) add('format_title', 'title', `Заголовок ${title.length} знаков, нужно ${titleLimits.min}-${titleLimits.max}: кто, что сделал и для чего, без даты и слогана.`)
  const lead = NEWS_FORMAT_LIMITS.lead
  if (subtitle.length < lead.min || subtitle.length > lead.max) add('format_lead', 'subtitle', `Лид ${subtitle.length} знаков, нужно ${lead.min}-${lead.max}: одно-два предложения с сутью и главным ограничением.`)
  else if (!/[.!?…][»")]?$/u.test(subtitle)) add('format_lead', 'subtitle', 'Лид должен быть законченным предложением с точкой в конце.')
