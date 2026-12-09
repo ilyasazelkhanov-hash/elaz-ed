@@ -41,7 +41,9 @@ test('season shell has no reward/API write, exposes local limits and retains old
  assert.match(source,/<AdventScreen\/>/);assert.match(source,/Отметки только на этом устройстве/);assert.match(source,/без синхронизации и начисления XP/)
  assert.match(source,/!missionAvailable\(selected, today\)/);assert.match(source,/m.date === selected && missionAvailable/)
  const home=await readFile(new URL('../src/screens/Home.tsx',import.meta.url),'utf8')
- assert.ok(home.indexOf('<Companion')<home.indexOf('<AdventBanner'));assert.ok(home.indexOf('<AdventBanner')<home.indexOf('<LearningNext'))
+ assert.ok(home.indexOf('<LearningNext')<home.indexOf('<Companion'))
+ assert.ok(home.indexOf('<Companion')<home.indexOf('id="daily-check-in"'))
+ assert.ok(home.indexOf('id="daily-check-in"')<home.indexOf('<AdventBanner'))
 })
 
 test('actual seasonal components render without a backend calendar and hide future task bodies',async()=>{

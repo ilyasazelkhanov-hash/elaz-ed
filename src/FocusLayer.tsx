@@ -35,7 +35,7 @@ export function FocusLayer({ active, label, children, onClose, className = 'abso
       return el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[hidden], [inert], [aria-hidden="true"]') &&
         visibility !== 'hidden' && visibility !== 'collapse' && el.getClientRects().length > 0
     })
-    const Observer = root.ownerDocument?.defaultView?.MutationObserver
+    const Observer = root.ownerDocument?.defaultView?.MutationObserver ?? globalThis.MutationObserver
     const observer = Observer ? new Observer(() => {
       if (document.activeElement === root) focusContent()
     }) : undefined
