@@ -86,7 +86,7 @@ function seed() {
   reset({
     settings: [
       { key: 'channel', value: { id: CHANNEL, title: 'Канал' } },
-      { key: 'admins', value: { boss: null } },
+      { key: 'admins', value: { boss: ADMIN, unassigned: null } },
       { key: 'bot', value: { username: 'test_bot' } },
       { key: 'app_url', value: 'https://app.example' },
       // Устаревший адрес из старого проекта: вебхук на него ставиться не должен.
@@ -997,6 +997,21 @@ test('мгновенный выигрыш в начале длинного ок�
   assert.ok(winners(1).length < 3)
 })
 
+test('повторный просмотр восстанавливает записанный выигрыш, новые броски вне окна не выдаются', async () => {
+  await everyoneBoots()
+  adventOn()
+  state.tables.advent_rewards = [reward({ mode: 'instant', day_from: 1, day_to: 4, stock: 3 })]
+  state.tables.advent_opens = [{ user_id: BUYER, day: 3, score: 0, total: 0, xp: 0, late: false }]
+  assert.equal((await call('advent_door', { day: 3 }, BUYER)).status, 200)
+  assert.deepEqual(winners(1), [])
+  state.tables.advent_reward_decisions = [{ user_id: BUYER, day: 3, reward_id: 1, take: true }]
+  assert.equal((await call('advent_door', { day: 3 }, BUYER)).status, 200)
+  assert.deepEqual(winners(1), [BUYER])
+  assert.equal((await call('admin_advent_ticket_grant', { username: 'ivanxp', count: 1 }, ADMIN)).status, 200)
+  assert.equal((await call('advent_open', { day: 4 }, OTHER)).status, 200)
+  assert.deepEqual(winners(1), [BUYER])
+})
+
 test('розыгрыш: проходит после окна, ровно по лимиту, разным людям; до окна — нет', async () => {
   await everyoneBoots()
   adventOn()
@@ -1075,11 +1090,20 @@ test('точка погашения: PIN хранится хешем, по но�
   state.tables.advent_rewards = [reward({ doors: 1 })]
   await call('advent_open', { day: 5 }, BUYER)
   const code = state.tables.reward_codes[0].code
-  const cashier = (pin) => handler(new Request(`${SUPABASE_URL}/functions/v1/api/redeem`, { method: 'POST', body: JSON.stringify({ point: point.id, pin, code }) })).then((r) => r.status)
-  assert.equal(await cashier('000000'), 403)
-  // Погашение делает SQL-функция redeem_code — здесь проверяем, что PIN принят.
-  state.tables.reward_codes[0].status = 'issued'
-  assert.notEqual(await cashier('482913'), 403)
+  assert.match(body.key, /^[a-f0-9]{32}$/)
+  assert.ok(!JSON.stringify(point).includes(body.key))
+  assert.equal((await call('redeem_login', { key: body.key, pin: '000000' })).status, 403)
+  const shift = await call('redeem_login', { key: body.key, pin: '482913' })
+  assert.equal(shift.status, 200)
+  assert.equal(shift.body.name, 'Касса 1')
+  const [pointId, expiry, signature] = shift.body.token.split('.')
+  assert.equal(signature, hmac(TOKEN, `og-cashier-shift:v1:${point.cashier_key_hash}:${pointId}.${expiry}`).toString('hex'))
+  assert.equal((await call('redeem', { token: shift.body.token, code })).status, 200)
+  assert.equal((await call('redeem', { token: shift.body.token, code })).status, 409)
+
+  await call('admin_advent_point_save', { id: point.id, name: 'Касса 1', pin: '123459' }, ADMIN)
+  assert.equal((await call('redeem', { token: shift.body.token, code, check: true })).status, 401)
+  assert.equal((await call('redeem_login', { key: body.key, pin: '482913' })).status, 403)
 })
 
 test('касса сообщает о сбое базы при проверке кода, не погашая его', async () => {
@@ -1087,7 +1111,8 @@ test('касса сообщает о сбое базы при проверке �
   state.tables.advent_points = []
   const { body: point } = await call('admin_advent_point_save', { name: 'Касса', pin: '482913' }, ADMIN)
   state.tables.reward_codes = [{ code: 'AAAA-AAAA', user_id: BUYER, reward_id: 1, status: 'issued' }]
-  const check = { point: point.id, pin: '482913', code: 'AAAA-AAAA', check: true }
+  const { body: shift } = await call('redeem_login', { key: point.key, pin: '482913' })
+  const check = { token: shift.token, code: 'AAAA-AAAA', check: true }
   state.failNext = { table: 'reward_codes', op: 'select' }
   assert.deepEqual(await call('redeem', check), { status: 500, body: { error: 'db' } })
   assert.equal(state.tables.reward_codes[0].status, 'issued')
@@ -1176,6 +1201,34 @@ test('advent push leaves its cursor alone if the subscriber page or opened doors
   }
   assert.equal((await run()).status, 200)
   assert.deepEqual(sent('sendMessage').map(call => call.payload.chat_id), [ADMIN, BUYER, OTHER])
+})
+
+test('advent push reserves a page once when cron invocations overlap', async () => {
+  await everyoneBoots()
+  adventOn()
+  state.tables.settings.push({ key: 'cron_key', value: 'secret-cron' })
+  state.tables.advent_doors[4].emoji = '<gift>&'
+  const request = () => handler(new Request(`${SUPABASE_URL}/functions/v1/api/advent_push`, {
+    method: 'POST', headers: { 'x-cron-key': 'secret-cron' },
+  }))
+  const responses = await Promise.all([request(), request()])
+  assert.ok(responses.every(response => response.ok))
+  assert.deepEqual(sent('sendMessage').map(call => call.payload.chat_id), [ADMIN, BUYER, OTHER])
+  assert.match(sent('sendMessage')[0].payload.text, /&lt;gift&gt;&amp;/)
+})
+
+test('advent push continues after the last reserved recipients when a lease expires', async () => {
+  await everyoneBoots()
+  adventOn()
+  state.tables.settings.push(
+    { key: 'cron_key', value: 'secret-cron' },
+    { key: 'advent_push_morning', value: { season: 'legacy', day: 5, cursor: ADMIN, lease: 'expired', lease_until: Date.now() - 1, done: false } },
+  )
+  const response = await handler(new Request(`${SUPABASE_URL}/functions/v1/api/advent_push`, {
+    method: 'POST', headers: { 'x-cron-key': 'secret-cron' },
+  }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(sent('sendMessage').map(call => call.payload.chat_id), [BUYER, OTHER])
 })
 
 test('напоминание о двери: утренний пуш с подсказкой и вечернее напоминание', async () => {

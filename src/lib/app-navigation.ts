@@ -31,6 +31,11 @@ export function navigationHash(state: NavigationSnapshot): string {
   return state.tab === 'home' ? '' : `#/${state.tab}`
 }
 
+/** Telegram can reserve the fragment for WebApp launch data. */
+export function appRouteHash(hash: string): string {
+  return hash.startsWith('#/') ? hash : ''
+}
+
 /** A new hash replaces the visible route, including any stale reader/overlay. */
 export function navigationFromHash(hash: string): NavigationSnapshot {
   const route = hash.replace(/\/+$/, '')

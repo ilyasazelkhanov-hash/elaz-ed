@@ -27,7 +27,7 @@ import { useStore, type Overlay } from './store'
 import { enableSparks, Toasts } from './ui'
 import { NavigationFrame } from './NavigationFrame'
 import { navigationTab } from './lib/navigation-context'
-import { bindAppNavigation, navigationFromHash } from './lib/app-navigation'
+import { appRouteHash, bindAppNavigation, navigationFromHash } from './lib/app-navigation'
 
 // Админку видит один человек — незачем грузить её всем.
 const AdminScreen = lazy(() => import('./screens/Admin').then((m) => ({ default: m.AdminScreen })))
@@ -168,11 +168,14 @@ function Shell() {
 
   // Прямая ссылка на урок: t.me/бот?start=l12
   useEffect(() => {
-    const freeGuide = parseGuideStartParam(location.hash ? '' : startParam)
-    const warmup = !location.hash && isWarmupStartParam(startParam)
-    const academyPath = academyEntry(location.hash, location.hash ? '' : location.pathname, location.hash ? '' : startParam)
-    const coursesPath = coursesEntry(location.hash, location.hash ? '' : location.pathname, location.hash ? '' : startParam)
-    const entryHash = location.hash || entryHashFromParam(startParam)
+    const hash = appRouteHash(location.hash)
+    const landingParam = hash ? '' : startParam
+    const landingPath = hash ? '' : location.pathname
+    const freeGuide = parseGuideStartParam(landingParam)
+    const warmup = isWarmupStartParam(landingParam)
+    const academyPath = academyEntry(hash, landingPath, landingParam)
+    const coursesPath = coursesEntry(hash, landingPath, landingParam)
+    const entryHash = hash || entryHashFromParam(landingParam)
     const initialRoute = entryHash ? navigationFromHash(entryHash) : null
     const postId = initialRoute?.stack.find(overlay => overlay.type === 'lesson')?.id
     if (initialRoute) useStore.setState(initialRoute)
@@ -182,7 +185,7 @@ function Shell() {
     else if (warmup) {useStore.getState().setTab('courses');useStore.getState().push({type:'learning',path:'/courses/start/'+WARMUP_ID})}
     // Метка из ссылки точнее вывода по маршруту: она называет место публикации.
     track('discovery_open',{source:entrySource??(freeGuide||warmup?'telegram_guide':postId?'blog':/(?:^|_)l\d+(?:_|$)/.test(startParam)?'telegram_post':/(?:^|_)c\d+(?:_|$)/.test(startParam)?'telegram_course':'direct')})
-    if (!initialRoute && !location.hash && !postId && !coursesPath && !academyPath && !freeGuide && !warmup) {
+    if (!initialRoute && !hash && !coursesPath && !academyPath && !freeGuide && !warmup) {
       const id = Number(/(?:^|_)l(\d+)/.exec(startParam)?.[1] ?? 0)
       const course = Number(/(?:^|_)c(\d+)/.exec(startParam)?.[1] ?? 0)
       if (id) useStore.getState().push({ type: 'lesson', id })

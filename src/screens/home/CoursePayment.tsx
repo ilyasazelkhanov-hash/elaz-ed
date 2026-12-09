@@ -1,8 +1,8 @@
-import {useEffect, useSyncExternalStore} from 'react'
+import {useEffect, useState, useSyncExternalStore} from 'react'
 import {ArrowRight, RefreshCw} from 'lucide-react'
 import {api, ApiError, errorText, isDemo} from '../../lib/api'
 import {checkCourseAccess, openCourseAccess, type CourseAccessDeps} from '../../lib/course-checkout'
-import {createCoursePaymentStore, isUnresolvedPayment, paymentMessage} from '../../lib/course-payment-state'
+import {COURSE_PAYMENT_RETRY_MS, createCoursePaymentStore, isUnresolvedPayment, paymentActionStatus, paymentMessage} from '../../lib/course-payment-state'
 import {practiceOffer} from '../../lib/og-course-access'
 import {canPayStars, confirmDialog, haptic, openInvoice, telegram} from '../../lib/tg'
 import {sfx} from '../../lib/sfx'
@@ -16,6 +16,7 @@ const scopeFor = (id: number) => `${isDemo ? 'demo' : 'telegram'}:${id}`
 const currentScope = () => scopeFor(useStore.getState().me?.id ?? 0)
 
 function dependencies(scope: string, id: number): CourseAccessDeps {
+ let unknownAt: number | undefined
  const active = () => currentScope() === scope && useStore.getState().phase === 'ok'
  return {
   demo: isDemo, canPay: canPayStars, confirm: confirmDialog,
@@ -27,7 +28,8 @@ function dependencies(scope: string, id: number): CourseAccessDeps {
    openInvoice(link).then(status => {
     // The user may spend longer than a minute in Telegram's invoice. Keep its
     // eventual result, but never overwrite a newer attempt or confirmed access.
-    if (timedOut && payments.get(scope, id)?.status === 'unknown') {
+    const latest = payments.get(scope, id)
+    if (timedOut && latest?.status === 'unknown' && latest.updatedAt === unknownAt) {
      payments.set(scope, id, {status: status === 'paid' ? 'waiting' : status, updatedAt: Date.now()})
      if (active() && (status === 'paid' || status === 'pending')) void checkAccess(scope, id)
     }
@@ -50,9 +52,12 @@ function dependencies(scope: string, id: number): CourseAccessDeps {
    const course = useStore.getState().courses.find(course => course.id === courseId)
    return active() && course?.access === true && !course.birthday_offer?.temporary
   },
-  paymentStatus: () => payments.get(scope, id)?.status,
+  paymentStatus: () => paymentActionStatus(payments.get(scope, id)),
   onPaymentStatus: status => {
-   if (!isDemo) payments.set(scope, id, status ? {status, updatedAt: Date.now()} : null)
+   if (isDemo) return
+   const updatedAt = Date.now()
+   unknownAt = status === 'unknown' ? updatedAt : undefined
+   payments.set(scope, id, status ? {status, updatedAt} : null)
   },
   track: (name, props) => { if (active()) track(name, props) },
   notify: (text, emoji) => { if (active()) useStore.getState().toast(text, emoji) },
@@ -75,8 +80,18 @@ async function checkAccess(scope: string, id: number) {
 export function CoursePaymentAction({course, compact = false}: {course: Course; compact?: boolean}) {
  const userId = useStore(state => state.me?.id ?? 0), scope = scopeFor(userId)
  const state = useSyncExternalStore(payments.subscribe, () => payments.get(scope, course.id))
- const unresolved = isUnresolvedPayment(state?.status), busy = state?.status === 'opening' || state?.checking
- const message = state && paymentMessage(state.status)
+ const [, refreshClock] = useState(0)
+ const status = paymentActionStatus(state)
+ useEffect(() => {
+  if (state?.status !== 'pending' && state?.status !== 'unknown') return
+  const remaining = state.updatedAt + COURSE_PAYMENT_RETRY_MS - Date.now()
+  if (remaining > 0) {
+   const timer = window.setTimeout(() => refreshClock(value => value + 1), remaining)
+   return () => window.clearTimeout(timer)
+  }
+ }, [state?.status, state?.updatedAt])
+ const unresolved = isUnresolvedPayment(status), busy = status === 'opening' || state?.checking
+ const message = status && paymentMessage(status)
  const purchase = () => {
   if (currentScope() !== scope) return
   // Re-read current access rather than trusting a stale rendered card.
@@ -84,7 +99,7 @@ export function CoursePaymentAction({course, compact = false}: {course: Course; 
   if (live) void openCourseAccess(live, dependencies(scope, course.id))
  }
  if (course.access) return null
- return <div className={compact ? 'px-4 pb-4' : 'mt-3'} data-course-payment={state?.status ?? 'idle'}>
+ return <div className={compact ? 'px-4 pb-4' : 'mt-3'} data-course-payment={status ?? 'idle'}>
   {message && <div role="status" aria-live="polite" className="rounded-2xl border border-violet/20 bg-violet/8 p-3"><p className="text-sm font-semibold">{message.title}</p><p className="mt-1 text-xs leading-relaxed text-mute">{message.description}</p>{unresolved && state?.status !== 'opening' && <p className="mt-2 text-xs leading-relaxed text-mute">Если доступ долго не появляется, открой чат с ботом и отправь /paysupport.</p>}</div>}
   {state?.error && <p role="alert" className="mt-2 text-xs leading-relaxed text-mute">{state.error}</p>}
   {state && <Tap disabled={!!busy} onClick={() => void checkAccess(scope, course.id)} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-violet/35 px-3 text-sm font-semibold text-violet disabled:opacity-60"><RefreshCw size={16} className={state.checking ? 'animate-spin' : ''}/>{state.checking ? 'Проверяем доступ…' : 'Проверить доступ'}</Tap>}
@@ -108,7 +123,7 @@ export function useCoursePaymentRecovery() {
   const recover = () => {
    if (document.visibilityState === 'hidden' || currentScope() !== scope || Date.now() - lastCheck < 5000) return
    reconcile()
-   const course = useStore.getState().courses.find(item => isUnresolvedPayment(payments.get(scope, item.id)?.status))
+   const course = useStore.getState().courses.find(item => isUnresolvedPayment(paymentActionStatus(payments.get(scope, item.id))))
    if (course) { lastCheck = Date.now(); void checkAccess(scope, course.id) }
   }
   const unsubscribe = useStore.subscribe(reconcile)

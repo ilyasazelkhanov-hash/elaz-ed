@@ -109,6 +109,27 @@ test('an open course and a second tap during checkout do nothing', async () => {
 })
 
 
+test('retrying an expired invoice rechecks access and waits for explicit consent', async () => {
+  const open = fakes({ paymentStatus: () => 'expired', hasAccess: () => true })
+  assert.equal(await openCourseAccess(paid, open.deps), 'opened')
+  assert.equal(open.log.refreshed, 1)
+  assert.deepEqual(open.log.invoices, [])
+
+  const declined = fakes({ paymentStatus: () => 'expired', confirm: async () => false })
+  assert.equal(await openCourseAccess(paid, declined.deps), 'declined')
+  assert.equal(declined.log.refreshed, 1)
+  assert.deepEqual(declined.log.invoices, [])
+
+  let status = 'expired'
+  const late = fakes({ paymentStatus: () => status, confirm: async () => { status = 'waiting'; return true } })
+  assert.equal(await openCourseAccess(paid, late.deps), 'waiting')
+  assert.deepEqual(late.log.invoices, [])
+
+  const retry = fakes({ paymentStatus: () => 'expired' })
+  assert.equal(await openCourseAccess(paid, retry.deps), 'opened')
+  assert.deepEqual(retry.log.invoices, [paid.id])
+})
+
 test('pending and paid-without-access survive refresh errors and do not create a second invoice', async () => {
   for (const status of ['pending', 'waiting', 'unknown']) {
     let current = status

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { registerHooks } from 'node:module'
 import { reset, state } from './fake-supabase.mjs'
-import { HttpError, readJson, rateLimit, JSON_BODY_LIMIT, SHARE_BODY_LIMIT, ACADEMY_BODY_LIMIT, ANON_ROUTE_LIMIT, API_USER_LIMIT } from '../../supabase/functions/api/request-guards.ts'
+import { HttpError, readJson, rateLimit, JSON_BODY_LIMIT, SHARE_BODY_LIMIT, ACADEMY_BODY_LIMIT, API_USER_LIMIT } from '../../supabase/functions/api/request-guards.ts'
 
 const TOKEN = 'fixture-token', BASE = 'https://fixture.invalid/functions/v1/api'
 const hmac = (key, value) => createHmac('sha256', key).update(value).digest()
@@ -43,7 +43,7 @@ async function call(route, body = {}, headers = {}) {
 }
 function streamed(chunks, headers = {}, { cancelRejects = false } = {}) {
   let pulled = 0, cancelled = false
-  const request = new Request(`${BASE}/redeem_points`, { method: 'POST', headers, duplex: 'half', body: new ReadableStream({
+  const request = new Request(`${BASE}/redeem_login`, { method: 'POST', headers, duplex: 'half', body: new ReadableStream({
     pull(controller) { if (pulled < chunks.length) controller.enqueue(chunks[pulled++]); else controller.close() },
     cancel() { cancelled = true; if (cancelRejects) return Promise.reject(new Error('fixture cancellation failure')) },
   }, { highWaterMark: 0 }) })
@@ -103,10 +103,10 @@ test('invalid JSON, scalar/array/null and invalid UTF-8 return 400', async () =>
 })
 test('ordinary API rejects oversized and malformed bodies before route side effects', async () => {
   seed()
-  assert.equal((await call('redeem_points', { padding: 'x'.repeat(2 * 1024 * 1024) })).status, 413)
-  assert.deepEqual((await call('redeem_points', '{')).body, { error: 'invalid_json' })
-  for (const raw of ['null', '[]', '"text"']) assert.equal((await call('redeem_points', raw)).status, 400)
-  assert.equal((await call('redeem_points', {})).status, 200)
+  assert.equal((await call('redeem_login', { padding: 'x'.repeat(2 * 1024 * 1024) })).status, 413)
+  assert.deepEqual((await call('redeem_login', '{')).body, { error: 'invalid_json' })
+  for (const raw of ['null', '[]', '"text"']) assert.equal((await call('redeem_login', raw)).status, 400)
+  assert.equal((await call('redeem_login', {})).status, 403)
 })
 test('share upload retains the existing 1,300,000-character image allowance', async () => {
   seed()
@@ -151,17 +151,13 @@ test('an anonymous flood on signed routes never touches a shared quota or locks 
   assert.deepEqual(state.tables.az_rate_limits ?? [], [])
   assert.equal((await call('lesson', { auth: auth(), id: 11 })).status, 200)
 })
-test('anonymous routes have their own per-route quota, rejected before body reading, isolated from signed users', async () => {
+test('cashier authentication requires a valid key before using a point quota', async () => {
   seed()
-  state.tables.az_rate_limits = [{ key: 'api:anon:redeem_points', window_at: Date.now(), count: ANON_ROUTE_LIMIT - 1 }]
-  assert.equal((await call('redeem_points')).status, 200)
-  const stream = streamed([bytes('{}')], { 'x-forwarded-for': 'new-address' })
-  const response = await handler(stream.request)
-  assert.equal(response.status, 429)
-  assert.equal(stream.pulled(), 0)
+  assert.deepEqual((await call('redeem_login', { key: 'a'.repeat(32), pin: '123456' })).body, { error: 'cashier_invalid' })
+  assert.deepEqual((await call('redeem', { code: 'AAAA-AAAA' })).body, { error: 'cashier_session_expired' })
+  assert.equal((await call('redeem_points')).status, 404)
+  assert.deepEqual(state.tables.az_rate_limits ?? [], [])
   assert.equal((await call('boot', { auth: auth(3) })).status, 200)
-  assert.equal((await call('lesson', { auth: auth(), id: 11 })).status, 200)
-  assert.equal((await call('redeem', { point: 1, pin: '0000' })).status === 429, false)
 })
 test('rate limiter outage fails closed without application writes or raw backend details', async () => {
   seed()
@@ -173,9 +169,9 @@ test('rate limiter outage fails closed without application writes or raw backend
   for (const result of [{ data: null, error: null }, { data: null, error: new Error('private database detail') }]) await rejectsCode(rateLimit({ rpc: async () => result }, 'fixture', 1), 503, 'rate_limit_unavailable')
   await rejectsCode(rateLimit({ rpc: async () => { throw new Error('private network detail') } }, 'fixture', 1), 503, 'rate_limit_unavailable')
 })
-test('exhausted public quota does not block authenticated webhook delivery; webhook JSON is bounded', async () => {
+test('exhausted cashier quota does not block authenticated webhook delivery; webhook JSON is bounded', async () => {
   seed()
-  state.tables.az_rate_limits = ['redeem', 'redeem_points'].map(route => ({ key: `api:anon:${route}`, window_at: Date.now(), count: ANON_ROUTE_LIMIT }))
+  state.tables.az_rate_limits = [{ key: 'api:cashier:1', window_at: Date.now(), count: 120 }]
   const secret = hmac('elaz-ed-webhook', TOKEN).toString('hex').slice(0, 48)
   assert.equal((await call('webhook', {}, { 'x-telegram-bot-api-secret-token': secret })).status, 200)
   assert.equal((await call('webhook', { padding: 'x'.repeat(JSON_BODY_LIMIT) }, { 'x-telegram-bot-api-secret-token': secret })).status, 413)
@@ -188,7 +184,7 @@ test('health has an independent finite quota', async () => {
   seed()
   state.tables.az_rate_limits = [{ key: 'api:health', window_at: Date.now(), count: 120 }]
   assert.equal((await handler(new Request(`${BASE}/health`))).status, 429)
-  assert.equal((await call('redeem_points')).status, 200)
+  assert.equal((await call('redeem_login')).status, 403)
 })
 test('expired, missing, invalid or future membership cache never grants access during Telegram errors', async () => {
   for (const checked of [new Date(Date.now() - 30 * 86400000).toISOString(), null, 'invalid', new Date(Date.now() + 86400000).toISOString()]) {

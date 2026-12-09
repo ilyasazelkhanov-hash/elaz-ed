@@ -424,8 +424,8 @@ export interface AdventAdmin {
   reward_list?: AdminReward[]
 }
 
-export interface RedeemPoint {
-  id: number
+export interface CashierShift {
+  token: string
   name: string
 }
 
@@ -570,12 +570,12 @@ export interface Api {
   /** Выдать билеты «догнать» по @username; возвращает имя. */
   adminAdventTicketGrant(username: string, count: number): Promise<string>
   adminAdventPoints(): Promise<AdminPoint[]>
-  adminAdventPointSave(point: { id?: number; name: string; pin?: string }): Promise<void>
+  adminAdventPointSave(point: { id?: number; name: string; pin?: string }): Promise<{ id: number; key?: string }>
   adminAdventPointDelete(id: number): Promise<void>
-  redeemPoints(): Promise<RedeemPoint[]>
+  redeemLogin(key: string, pin: string): Promise<CashierShift>
   /** check — только проверить код, не гасить. */
-  redeemCheck(point: number, pin: string, code: string): Promise<RedeemCheck>
-  redeem(point: number, pin: string, code: string): Promise<{ title: string; emoji: string }>
+  redeemCheck(token: string, code: string): Promise<RedeemCheck>
+  redeem(token: string, code: string): Promise<{ title: string; emoji: string }>
 }
 
 export interface LearningGoalState { enabled: boolean; goal: number; day: number; hour: number; timezone: string; completed: number; nextLesson: { id: number; title: string } | null }

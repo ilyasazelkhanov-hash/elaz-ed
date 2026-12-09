@@ -39,7 +39,8 @@ test('warm-up has its own entry parameter and public route, apart from the five 
 })
 test('application entry routes both parameters before the generic lesson and course links',async()=>{
  const app=await read('../src/App.tsx')
- assert.match(app,/const warmup = !location\.hash && isWarmupStartParam\(startParam\)/)
+ assert.match(app,/const landingParam = hash \? '' : startParam/)
+ assert.match(app,/const warmup = isWarmupStartParam\(landingParam\)/)
  assert.match(app,/else if \(warmup\) \{useStore\.getState\(\)\.setTab\('courses'\);useStore\.getState\(\)\.push\(\{type:'learning',path:'\/courses\/start\/'\+WARMUP_ID\}\)\}/)
  assert.match(app,/!freeGuide && !warmup\) \{/,'an invitation suffix must not be mistaken for a lesson or course id')
 })

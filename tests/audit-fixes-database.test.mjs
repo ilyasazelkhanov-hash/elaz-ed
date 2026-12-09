@@ -39,6 +39,33 @@ test('atomic audit fixes on actual PostgreSQL functions',async t=>{
   assert.equal(await rpc('advent_reward_decision',[2,1,1,true]),false)
  })
  await db.exec(`update settings set value='{"boss":1}' where key='admins'`)
+ await t.test('assigned admin IDs survive the migration and a blank assignment cannot grant rights', async () => {
+  await db.exec(`update settings set value='{"boss":1,"unassigned":null}' where key='admins'`)
+  await db.exec(await readFile(new URL('../supabase/migrations/20261208170429_og_admin_and_advent_guardrails.sql', import.meta.url), 'utf8'))
+  assert.equal(await rpc('resolve_admin', [1, 'renamed']), true)
+  assert.equal(await rpc('resolve_admin', [2, 'unassigned']), false)
+  assert.deepEqual((await db.query("select value from settings where key='admins'")).rows[0].value, { boss: 1 })
+ })
+ await t.test('cashier point state changes only after verifying its own key', async () => {
+  await db.exec("update advent_points set cashier_key_hash = 'known-key', locked_until = null, fails = 0 where id = 1")
+  assert.equal(await rpc('cashier_check_pin', [1, 'other-key', 'wrong']), 'cashier_invalid')
+  assert.equal((await db.query('select fails from advent_points where id=1')).rows[0].fails, 0)
+  assert.equal(await rpc('cashier_check_pin', [1, 'known-key', 'good']), 'ok')
+ })
+ await t.test('instant recovery reads only recorded decisions', async () => {
+  assert.equal(await rpc('advent_reward_decision', [2, 2, 1, null]), false)
+  assert.equal(await rpc('advent_reward_decision', [2, 2, 1, true]), true)
+  assert.equal(await rpc('advent_reward_decision', [2, 2, 1, null]), true)
+ })
+ await t.test('one push worker wins the claim and a stale checkpoint cannot overwrite it', async () => {
+  const [first, second] = ['a','b'].map(lease => JSON.stringify({ lease, day: 1, cursor: 0 }))
+  const results = await Promise.all([first, second].map(state => rpc('advent_push_compare_and_set', ['morning', null, state])))
+  assert.deepEqual(results.sort(), [false, true])
+  const before = (await db.query("select value from settings where key='advent_push_morning'")).rows[0].value
+  assert.equal(await rpc('advent_push_compare_and_set', ['morning', JSON.stringify(before), JSON.stringify({ day: 1, cursor: 25 })]), true)
+  assert.equal(await rpc('advent_push_compare_and_set', ['morning', JSON.stringify(before), JSON.stringify({ day: 1, cursor: 50 })]), false)
+  assert.equal((await db.query("select value from settings where key='advent_push_morning'")).rows[0].value.cursor, 25)
+ })
  const action=(actor,kind,payload={})=>rpc('academy_action',[actor,kind,JSON.stringify(payload)])
  const save=(code,kind,parent_code,data={})=>action(1,'admin_save',{expected_version:0,entity:{code,kind,parent_code,title:code,position:['CAP2','LCAP'].includes(code)?1:0,state:'draft',data}})
  const change=async(code,patch)=>{const n=(await db.query('select * from aa_nodes where code=$1',[code])).rows[0];return action(1,'admin_save',{expected_version:n.version,entity:{...n,...patch}})}
