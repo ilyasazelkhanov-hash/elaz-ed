@@ -53,7 +53,7 @@ test('no paid content import, backend grading, or persistent writes in public fo
 
 test('reader keeps source visible and never bypasses an entitlement boundary',()=>{
  const reader=readFileSync(new URL('../src/screens/home/PracticeReader.tsx',import.meta.url),'utf8')
- assert.match(reader,/verified\?\.body===lesson.body/)
+ assert.match(reader,/verified\?\.body===originalBody/)
  assert.match(reader,/verified.key===interactionKey/)
  assert.match(reader,/if\(active&&value\)/)
  assert.match(reader,/<Markdown text=\{lesson.body\}\/>/)
