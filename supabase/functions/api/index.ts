@@ -820,7 +820,7 @@ async function shareMessage(body: Row) {
   let start = `r${row.id}`
   let articleLink: string | null = null
   if (kind === 'lesson' && lessonId > 0) {
-    const { data: les, error } = await db.from('lessons').select('id,title,subtitle,body,emoji,course_id,free_preview').eq('id', lessonId).eq('published', true).maybeSingle()
+    const { data: les, error } = await db.from('lessons').select('id,title,subtitle,body,emoji,editorial,course_id,free_preview').eq('id', lessonId).eq('published', true).maybeSingle()
     if (error) throw new HttpError(500, 'db')
     if (!les) throw new HttpError(404, 'not_found')
     if (!(await canRead(row, les))) throw new HttpError(403, 'course_locked')
@@ -844,7 +844,7 @@ async function shareMessage(body: Row) {
       thumbnail_url: photo,
       caption,
       ...(articleLink ? { parse_mode: 'HTML' } : {}),
-      reply_markup: { inline_keyboard: [[{ text: articleLink ? 'Читать полностью' : 'Открыть OG CRE8R²', url: articleLink ?? `https://t.me/${s.bot.username}?${s.bot.main_app ? 'startapp' : 'start'}=${start}` }]] },
+      reply_markup: { inline_keyboard: [[{ text: articleLink ? 'Читать в OG' : 'Открыть OG CRE8R²', url: articleLink ?? `https://t.me/${s.bot.username}?${s.bot.main_app ? 'startapp' : 'start'}=${start}` }]] },
     },
     allow_user_chats: true,
     allow_group_chats: true,

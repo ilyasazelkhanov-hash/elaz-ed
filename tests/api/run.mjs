@@ -1456,15 +1456,18 @@ test('academy propagates SQL permission/conflict errors and rejects malformed ac
   assert.equal(state.academyCalls.length,count)
 })
 
-test('shared news contains a short article excerpt and a direct article link', async () => {
+test('shared news contains a short article excerpt and the direct article link in its button', async () => {
   await everyoneBoots()
-  state.tables.lessons.push({id:20,title:'Новости ИИ',kind:'lesson',published:true,course_id:null,body:'Инструмент готовит презентацию по источникам. '+ 'Деталь. '.repeat(500),subtitle:'Описание',emoji:'🤖'})
+  state.tables.lessons.push({id:20,title:'Новости ИИ',kind:'lesson',published:true,course_id:null,body:'Инструмент готовит презентацию по источникам. '+ 'Деталь. '.repeat(500),subtitle:'Описание',emoji:'🤖',editorial:{kind:'update',sources:[{title:'Google',url:'https://blog.google/x'}]}})
   replies.savePreparedInlineMessage={ok:true,result:{id:'prepared-news'}}
   const response=await call('share_message',{kind:'lesson',lesson_id:20},BUYER)
   assert.equal(response.status,200)
   const result=sent('savePreparedInlineMessage')[0].payload.result
   assert(result.caption.includes('Инструмент готовит презентацию'))
-  assert(result.caption.includes('https://t.me/test_bot?start=l20_r2'))
+  assert(result.caption.endsWith('Источник: Google'))
+  // NEWS v2: the referral link travels only in the button, never as a raw URL in the caption.
+  assert(!result.caption.includes('https://'))
+  assert.deepEqual(result.reply_markup.inline_keyboard[0][0],{text:'Читать в OG',url:'https://t.me/test_bot?start=l20_r2'})
   assert(result.caption.length<=1024)
 })
 
@@ -1474,13 +1477,14 @@ test('share cannot leak an excerpt from a locked course lesson', async () => {
   assert.equal(sent('savePreparedInlineMessage').length,0)
 })
 
-test('manual announcement is short and includes the full article link in its text', async () => {
+test('manual announcement is short and links the article from its button', async () => {
   await everyoneBoots()
   state.tables.lessons.push({id:20,title:'Новости ИИ',kind:'lesson',published:true,course_id:null,body:'Инструмент готовит презентацию по источникам. '+ 'Деталь. '.repeat(500),emoji:'🤖'})
   assert.equal((await call('admin_announce',{id:20},ADMIN)).status,200)
-  const text=sent('sendMessage')[0].payload.text
+  const payload=sent('sendMessage')[0].payload,text=payload.text
   assert(text.includes('Инструмент готовит презентацию'))
-  assert(text.includes('https://t.me/test_bot?start=l20'))
+  assert(!text.includes('https://'))
+  assert.equal(payload.reply_markup.inline_keyboard[0][0].url,'https://t.me/test_bot?start=l20')
   assert(text.length<=1024)
 })
 
