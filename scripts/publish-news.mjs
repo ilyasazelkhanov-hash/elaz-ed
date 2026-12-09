@@ -222,7 +222,7 @@ export function validateNewsPayload(value,{now=new Date(),checkFormat=true}={}) 
  if(editorial?.kind!=='update')fail('editorial_update_required')
  if(dayDiff(today,editorial.checked_on)>1||editorial.checked_on<result.event_on||editorial.review_due<today)fail('editorial_dates_stale')
  for(const source of editorial.sources)canonicalSource(source.url)
- // NEWS v2: the source is shown once under the lead and the event date in the meta line.
+ // NEWS v2: the source lives in editorial.sources and the event date in event_on.
  // URLs and ISO dates in the body are format errors now (format_source_in_body, format_iso_date).
  // Persist the announcement date with provenance; rolling source pages can cover later events.
  result.editorial={...editorial,event_on:result.event_on}
