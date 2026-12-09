@@ -8,6 +8,7 @@ import {editorialReviewLabel,editorialReviewStatus} from '../src/lib/editorial.t
 import {starsEstimateText} from '../src/lib/stars-economy.ts'
 import * as accessGrant from '../src/lib/access-grant.ts'
 import {plural} from '../src/lib/game.ts'
+import {NEWS_CATEGORIES,newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
 let nonce=0
 const Tap=({children,feedback,onClick,...props})=>createElement('button',props,children)
 const state={push(){throw Error('render cannot navigate')},pop(){},stack:[],feed:[],guard(){},toast(){},boot(){}}
@@ -19,7 +20,7 @@ async function load(file, overrides={}, initial=[]){
  for(const name of ['react','react/jsx-runtime','motion/react','lucide-react'])code=code.replaceAll(`from "${name}"`,`from ${JSON.stringify(import.meta.resolve(name))}`)
  let index=0;globalThis.__adminState=value=>useState(index in initial?initial[index++]:((index++),value))
  code=code.replace(/useState\(/g,'globalThis.__adminState(')
- globalThis.__adminUX={useStore,Tap,Cta:Tap,EmojiTile:()=>null,Spinner:()=>null,CoverImage:()=>null,inTelegram:false,sheet:{},Header:({title,right})=>createElement('header',null,title,right),api:new Proxy({},{get(){throw Error('SSR cannot call API')}}),errorText:String,editorialReviewLabel,editorialReviewStatus,GRADIENT_NAMES:[],GRADIENTS:{},readMinutes:()=>1,newsCategories:()=>[],slidesOf:()=>[''],starsEstimateText,plural,...accessGrant,appLink:()=>null,confirmDialog:async()=>false,copyText:async()=>false,haptic:{},...overrides}
+ globalThis.__adminUX={useStore,Tap,Cta:Tap,EmojiTile:()=>null,Spinner:()=>null,CoverImage:()=>null,inTelegram:false,sheet:{},Header:({title,right})=>createElement('header',null,title,right),api:new Proxy({},{get(){throw Error('SSR cannot call API')}}),errorText:String,editorialReviewLabel,editorialReviewStatus,NEWS_CATEGORIES,newsFormatIssues,GRADIENT_NAMES:[],GRADIENTS:{},readMinutes:()=>1,newsCategories:()=>[],slidesOf:()=>[''],starsEstimateText,plural,...accessGrant,appLink:()=>null,confirmDialog:async()=>false,copyText:async()=>false,haptic:{},...overrides}
  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}#${++nonce}`)
 }
 test('admin task hub prioritizes create and keeps statistics/archive folded',async()=>{
@@ -55,6 +56,21 @@ test('published material can be hidden from inside the editor without offering d
  assert.doesNotMatch(html.slice(0,html.indexOf('</header>')),/Удалить/)
  assert.match(html,/Снять с публикации/)
  assert.doesNotMatch(html,/Удаление материала|Удалить навсегда/)
+})
+test('news editor lists NEWS v2 warnings under the fields without blocking save; guides get none',async()=>{
+ const {EditorScreen}=await load('AdminEditor')
+ const news={id:8,title:'Сервис получил функцию',subtitle:'Коротко',body:'Дата события: 2026-11-12. [Официальный анонс](https://example.org/a).',kind:'lesson',published:false,category:'Инструменты',editorial:{kind:'update',sources:[{title:'Официальный анонс',url:'https://example.org/a'}]},quiz:[],minutes:1,xp:0,gradient:'aurora',emoji:'✨',course_id:null}
+ const html=renderToStaticMarkup(createElement(EditorScreen,{lesson:news,kind:'lesson'}))
+ assert.match(html,/aria-label="Стандарт новостей"/)
+ assert.match(html,/Стандарт новостей · замечаний: \d+/)
+ assert.match(html,/ISO-дата «2026-11-12»/);assert.match(html,/Рубрика «Инструменты» вне списка/)
+ assert.match(html,/Подсказки не мешают сохранить/)
+ for(const category of NEWS_CATEGORIES)assert.ok(html.includes(`>${category}</button>`),category)
+ assert.match(html,/Формат новости/);assert.match(html,/Чей кадр на обложке/);assert.match(html,/Тип обложки/)
+ assert.ok(html.indexOf('Стандарт новостей')<html.indexOf('Первоисточники и проверка'),'warnings sit right under the text fields')
+ const guide=renderToStaticMarkup(createElement(EditorScreen,{lesson:{...news,editorial:{kind:'evergreen'}},kind:'lesson'}))
+ assert.doesNotMatch(guide,/Стандарт новостей|Формат новости/)
+ assert.match(guide,/>Туториалы<\/button>/)
 })
 test('legacy operations open on requests instead of an endless list plus payment controls',async()=>{
  const {CoursesAdminScreen}=await load('AdminCourses')
