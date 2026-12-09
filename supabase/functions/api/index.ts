@@ -12,7 +12,7 @@ import { cleanDiscoveryEvent, isDiscoveryEvent } from './discovery-events.ts'
 import { levelOf } from '../_shared/game.ts'
 import { normalizeEditorial } from '../_shared/editorial.ts'
 import { assertNoCourseOverlap } from '../_shared/news-policy.ts'
-import { HttpError, readJson, rateLimit, JSON_BODY_LIMIT, SHARE_BODY_LIMIT, ACADEMY_BODY_LIMIT, PUBLIC_BODY_LIMIT, ANON_ROUTE_LIMIT, API_USER_LIMIT, HEALTH_LIMIT } from './request-guards.ts'
+import { HttpError, readJson, rateLimit, JSON_BODY_LIMIT, SHARE_BODY_LIMIT, ACADEMY_BODY_LIMIT, PUBLIC_BODY_LIMIT, API_USER_LIMIT, HEALTH_LIMIT } from './request-guards.ts'
 
 const BOT_TOKEN = Deno.env.get('BOT_TOKEN') ?? ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
@@ -42,8 +42,7 @@ const GRADIENTS = ['aurora', 'sunset', 'mint', 'ocean', 'candy', 'lime']
 const SUB_TTL = 5 * 60_000
 // How long a confirmed subscription keeps working while Telegram cannot be reached.
 const SUB_GRACE = 24 * 3600_000
-// Routes that work without a Telegram login (cashier PIN redemption). Each gets its own quota.
-const ANON_ROUTES = new Set(['redeem', 'redeem_points'])
+const CASHIER_ROUTES = new Set(['redeem', 'redeem_login'])
 const OG_PLATFORM_ENABLED = Deno.env.get('OG_PLATFORM_ENABLED') === 'true'
 const AUTH_TTL = 48 * 3600
 
@@ -234,15 +233,10 @@ async function refreshSub(row: Row, s: Settings, force: boolean): Promise<Row> {
   return { ...row, ...patch }
 }
 
-// Админка — только у аккаунтов из настройки admins (ключ — @username в нижнем регистре).
-// При первом входе username привязывается к Telegram ID: если его потом займёт другой человек, прав он не получит.
-async function resolveAdmin(row: Row, s: Settings): Promise<boolean> {
-  const { data, error } = await db.rpc('resolve_admin', { p_user: row.id, p_username: String(row.username ?? '').toLowerCase() })
+async function resolveAdmin(userId: number): Promise<boolean> {
+  if (!Number.isSafeInteger(userId) || userId <= 0) return false
+  const { data, error } = await db.rpc('resolve_admin', { p_user: userId, p_username: '' })
   if (error) throw new HttpError(503, 'db')
-  if (data === true && s.admins) {
-    const username = String(row.username ?? '').toLowerCase()
-    if (Object.hasOwn(s.admins, username) && s.admins[username] == null) { s.admins[username] = row.id; settingsCache = null }
-  }
   return data === true
 }
 
@@ -319,7 +313,7 @@ async function member(body: Row, admin = false): Promise<Row> {
   if (!data) throw new HttpError(401, 'no_user')
   const row = await refreshSub(data, await getSettings(), false)
   if (!row.subscribed) throw new HttpError(403, 'locked')
-  row.is_admin = await resolveAdmin({ ...row, username: tu.username }, {})
+  row.is_admin = await resolveAdmin(row.id)
   if (admin && !row.is_admin) throw new HttpError(403, 'forbidden')
   return row
 }
@@ -479,7 +473,7 @@ async function boot(body: Row) {
     channel: { title: s.channel?.title ?? null, invite: s.channel_invite ?? null },
     bot: { username: s.bot?.username ?? null, main_app: !!s.bot?.main_app },
   }
-  const admin = await resolveAdmin(row, s)
+  const admin = await resolveAdmin(row.id)
   if (admin !== row.is_admin) {
     await db.from('users').update({ is_admin: admin }).eq('id', row.id)
     row = { ...row, is_admin: admin }
@@ -1474,7 +1468,7 @@ async function webhook(req: Request) {
     const cb = update.callback_query
     if (typeof cb?.data === 'string' && cb.data.startsWith('req:')) {
       const [, action, courseId, userId] = cb.data.split(':')
-      if (await resolveAdmin({ id: cb.from?.id, username: cb.from?.username }, {})) {
+      if (await resolveAdmin(cb.from?.id)) {
         const approve = action === 'a'
         await decideRequest(Number(courseId), Number(userId), approve)
         await tg('answerCallbackQuery', { callback_query_id: cb.id, text: approve ? 'Доступ открыт' : 'Заявка отклонена' })
@@ -1918,14 +1912,15 @@ async function instantChance(r: Row, today: number, left: number) {
   const to = r.day_to ?? 60
   const span = to - from + 1
   const elapsed = Math.min(Math.max(today - from + 1, 1), span)
-  const { count } = await db.from('advent_opens').select('day', { count: 'exact', head: true }).eq('season', r.season ?? 'legacy').gte('day', from).lte('day', to)
+  const { count, error } = await db.from('advent_opens').select('day', { count: 'exact', head: true }).eq('season', r.season ?? 'legacy').gte('day', from).lte('day', to)
+  if (error) throw new HttpError(500, 'db')
   const rate = (count ?? 0) / elapsed
   const expected = rate * (span - elapsed) + 1
   return Math.min(1, left / expected)
 }
 
 /** Призы, которые можно получить этим открытием двери: за N дверей, подарок дня, мгновенный выигрыш. */
-async function awardOnOpen(row: Row, season: string, opened: number, day: number, today: number, s: Settings) {
+async function awardOnOpen(row: Row, season: string, opened: number, day: number, today: number, s: Settings, newOpen = false) {
   const [rewards, mine] = await Promise.all([
     db.from('advent_rewards').select('*').eq('season', season).order('doors').order('position'),
     db.from('reward_codes').select('reward_id').eq('user_id', row.id),
@@ -1936,13 +1931,18 @@ async function awardOnOpen(row: Row, season: string, opened: number, day: number
   for (const r of rewards.data ?? []) {
     if (have.has(r.id)) continue
     const mode = r.mode ?? 'threshold'
-    let take = false
+    let take: boolean | null = false
     if (mode === 'threshold') take = opened >= r.doors
     else if (mode === 'day') take = inWindow(r, day)
-    else if (mode === 'instant' && inWindow(r, day) && r.stock != null) {
-      const { count } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('reward_id', r.id)
-      const left = r.stock - (count ?? 0)
-      take = left > 0 && secureRandom() < (await instantChance(r, today, left))
+    else if (mode === 'instant') {
+      // Old openings can recover a recorded win, even after the window has closed.
+      take = null
+      if (newOpen && inWindow(r, day) && inWindow(r, today) && r.stock != null) {
+        const { count, error } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('reward_id', r.id)
+        if (error) throw new HttpError(500, 'db')
+        const left = r.stock - (count ?? 0)
+        take = left > 0 && secureRandom() < (await instantChance(r, today, left))
+      }
     }
     const decision = await db.rpc('advent_reward_decision', { p_user: row.id, p_day: day, p_reward: r.id, p_take: take })
     if (decision.error) throw new HttpError(500, 'db')
@@ -2032,7 +2032,7 @@ async function adventOpen(body: Row) {
   const res = Array.isArray(data) ? data[0] : data
   if (late && res && !res.ticket) throw new HttpError(402, 'need_ticket')
   const inserted = !!res?.inserted
-  const newCodes = await awardOnOpen(row, cfg.season, res.opened, door.day, today, s)
+  const newCodes = await awardOnOpen(row, cfg.season, res?.opened ?? 0, door.day, today, s, inserted)
   if (inserted) await logEvent(row.id, 'advent_open', null, { season: cfg.season, day: door.day, kind: door.kind, score, late })
   const after = { score, total, xp, late }
   return {
@@ -2053,18 +2053,50 @@ async function sha256Hex(text: string) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(text))))
 }
 
-async function cashierPoint(body: Row) {
-  const id = Number(body.point)
-  const hash = await sha256Hex(`${id}:${str(body.pin, 12)}`)
-  const { data, error } = await db.rpc('cashier_auth', { p_point: id, p_hash: hash })
-  if (error || !data) throw new HttpError(500, 'db')
-  if (!data.ok) throw new HttpError(data.error === 'pin_locked' ? 429 : data.error === 'point_not_found' ? 404 : 403, data.error)
-  return data.point
+const CASHIER_SHIFT_SECONDS = 12 * 3600
+
+async function cashierPinHash(pin: string, salt: string) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 600_000 }, key, 256)
+  return hex(new Uint8Array(bits))
 }
 
-async function redeemPoints() {
-  const { data } = await db.from('advent_points').select('id,name').order('id')
-  return { points: data ?? [] }
+async function cashierSignature(keyHash: string, claims: string) {
+  if (!BOT_TOKEN) throw new HttpError(503, 'no_token')
+  return hex(await hmac(enc.encode(BOT_TOKEN), `og-cashier-shift:v1:${keyHash}:${claims}`))
+}
+
+async function cashierLogin(body: Row) {
+  const key = typeof body.key === 'string' ? body.key.trim().toLowerCase() : ''
+  if (!/^[a-f0-9]{32}$/.test(key)) throw new HttpError(403, 'cashier_invalid')
+  const pin = typeof body.pin === 'string' ? body.pin : ''
+  if (!/^\d{6,8}$/.test(pin)) throw new HttpError(400, 'bad_pin_format')
+  const keyHash = await sha256Hex(key)
+  const { data: point, error } = await db.from('advent_points').select('id,name').eq('cashier_key_hash', keyHash).maybeSingle()
+  if (error) throw new HttpError(500, 'db')
+  if (!point) throw new HttpError(403, 'cashier_invalid')
+  await rateLimit(db, `api:cashier-login:${point.id}`, 20)
+  const result = await db.rpc('cashier_check_pin', { p_point: point.id, p_key_hash: keyHash, p_pin_hash: await cashierPinHash(pin, keyHash) })
+  if (result.error || !result.data) throw new HttpError(500, 'db')
+  if (result.data !== 'ok') throw new HttpError(result.data === 'pin_locked' ? 429 : 403, result.data)
+  const expires = Math.floor(Date.now() / 1000) + CASHIER_SHIFT_SECONDS
+  const claims = `${point.id}.${expires}`
+  return { name: point.name, token: `${claims}.${await cashierSignature(keyHash, claims)}` }
+}
+
+async function cashierPoint(body: Row) {
+  const token = typeof body.token === 'string' ? body.token : ''
+  const parts = /^([1-9]\d{0,15})\.(\d{10})\.([a-f0-9]{64})$/.exec(token)
+  if (!parts || !Number.isSafeInteger(Number(parts[1])) || Number(parts[2]) <= Math.floor(Date.now() / 1000)) {
+    throw new HttpError(401, 'cashier_session_expired')
+  }
+  const { data: point, error } = await db.from('advent_points').select('id,cashier_key_hash').eq('id', Number(parts[1])).maybeSingle()
+  if (error) throw new HttpError(500, 'db')
+  if (!point?.cashier_key_hash || !safeEqual(parts[3], await cashierSignature(point.cashier_key_hash, `${parts[1]}.${parts[2]}`))) {
+    throw new HttpError(401, 'cashier_session_expired')
+  }
+  await rateLimit(db, `api:cashier:${point.id}`, 120)
+  return point
 }
 
 async function redeem(body: Row) {
@@ -2429,25 +2461,26 @@ async function adminAdventPoints(body: Row) {
   }
 }
 
-// PIN храним только как sha256(`<id>:<pin>`) — у новой точки id появляется после вставки, поэтому хеш пишем вторым шагом.
 async function adminAdventPointSave(body: Row) {
   await member(body, true)
   const name = str(body.name, 60)
   if (!name) throw new HttpError(400, 'title_required')
-  const pin = str(body.pin, 12)
-  if (pin && !/^\d{4,8}$/.test(pin)) throw new HttpError(400, 'bad_pin_format')
-  let id = Number(body.id)
-  if (!id) {
-    if (!pin) throw new HttpError(400, 'bad_pin_format')
-    const { data, error } = await db.from('advent_points').insert({ name, pin_hash: '' }).select('id').single()
-    if (error || !data) throw new HttpError(500, 'db')
-    id = data.id
-  }
+  const id = body.id == null ? null : Number(body.id)
+  if (id !== null && (!Number.isSafeInteger(id) || id < 1)) throw new HttpError(404, 'point_not_found')
+  const pin = typeof body.pin === 'string' ? body.pin : ''
+  if ((!id || pin) && !/^\d{6,8}$/.test(pin)) throw new HttpError(400, 'bad_pin_format')
   const patch: Row = { name }
-  if (pin) Object.assign(patch, { pin_hash: await sha256Hex(`${id}:${pin}`), fails: 0, locked_until: null })
-  const { error } = await db.from('advent_points').update(patch).eq('id', id)
+  let key: string | undefined
+  if (pin) {
+    key = hex(crypto.getRandomValues(new Uint8Array(16)))
+    const keyHash = await sha256Hex(key)
+    Object.assign(patch, { cashier_key_hash: keyHash, pin_hash: await cashierPinHash(pin, keyHash), fails: 0, locked_until: null })
+  }
+  const query = id ? db.from('advent_points').update(patch).eq('id', id) : db.from('advent_points').insert(patch)
+  const { data, error } = await query.select('id').maybeSingle()
   if (error) throw new HttpError(500, 'db')
-  return { id }
+  if (!data) throw new HttpError(404, 'point_not_found')
+  return { id: data.id, key }
 }
 
 // Точку с погашениями не удаляем: в журнале «где погашен» осталась бы пустота. Можно сменить PIN.
@@ -2502,24 +2535,25 @@ async function adventPush(req: Request) {
   const bodyJson = await readJson(req)
 
   const type = String(bodyJson.type ?? url.searchParams.get('type') ?? 'morning')
+  if (type !== 'morning' && type !== 'evening') throw new HttpError(400, 'invalid_push_type')
   const isEvening = type === 'evening'
   const reset = bodyJson.reset === true || url.searchParams.get('reset') === '1'
-
-  // Состояние рассылки хранится отдельно для утреннего и вечернего пушей.
-  const stateKey = isEvening ? 'advent_push_evening' : 'advent_push_morning'
-  const state: Row = s[stateKey] ?? {}
-  const dayChanged = state.day !== today
-
-  if (dayChanged || reset) {
-    state.day = today
-    state.cursor = 0
-    state.done = false
-    state.sent = 0
-  } else if (state.done) {
-    return json({ ok: true, sent: 0, reason: 'already_completed', day: today, type })
+  const previous: Row | null = s[`advent_push_${type}`] ?? null
+  if (Number(previous?.lease_until) > Date.now()) {
+    return json({ ok: true, sent: 0, reason: 'in_progress', day: today, type })
   }
-
+  const sameDay = previous?.day === today && (previous.season ?? cfg.season) === cfg.season
+  const state: Row = sameDay && !reset
+    ? { ...previous, season: cfg.season }
+    : { season: cfg.season, day: today, cursor: 0, done: false, sent: 0 }
+  if (state.done) return json({ ok: true, sent: 0, reason: 'already_completed', day: today, type })
   const cursor = Number(state.cursor) || 0
+
+  const compareAndSet = async (expected: Row | null, next: Row) => {
+    const { data, error } = await db.rpc('advent_push_compare_and_set', { p_type: type, p_previous: expected, p_next: next })
+    if (error) throw new HttpError(500, 'db')
+    return data === true
+  }
 
   const [door, usersRes] = await Promise.all([
     db.from('advent_doors').select('title,emoji,kind,xp').eq('season', cfg.season).eq('day', today).maybeSingle(),
@@ -2530,10 +2564,9 @@ async function adventPush(req: Request) {
   if (!door.data) return json({ ok: true, sent: 0, reason: 'no_door' })
   const users = usersRes.data ?? []
   if (!users.length) {
-    state.done = true
-    await setSetting(stateKey, state)
-    if (!isEvening) await setSetting('advent_push_day', today)
-    return json({ ok: true, sent: 0, reason: 'completed', day: today, type })
+    const finished = await compareAndSet(previous, { ...state, done: true, lease: null, lease_until: null })
+    if (finished && !isEvening) await setSetting('advent_push_day', today)
+    return json({ ok: true, sent: 0, reason: finished ? 'completed' : 'in_progress', day: today, type })
   }
 
   // Only this page matters. Bounded ID batches fit URL and response limits.
@@ -2544,7 +2577,7 @@ async function adventPush(req: Request) {
     if (error) throw new HttpError(500, 'db')
     for (const open of done ?? []) skip.add(open.user_id)
   }
-  const ids = userIds.filter((id) => !skip.has(id))
+  const queued = userIds.length - skip.size
 
   const kindHints: Record<string, string> = {
     quiz: '🧠 Внутри квиз: ответь без ошибок и получи билет «догнать»!',
@@ -2559,13 +2592,13 @@ async function adventPush(req: Request) {
     ? [
         `⏳ <b>Дверь №${today} закроется через несколько часов!</b>`,
         '',
-        `${door.data.emoji} <b>«${escapeHtml(door.data.title)}»</b>${xpBadge}`,
+        `${escapeHtml(door.data.emoji)} <b>«${escapeHtml(door.data.title)}»</b>${xpBadge}`,
         `Не упусти шанс забрать XP и защитить свой стрик без траты заморозки или билета! 🔥`,
       ].join('\n')
     : [
         `🎄 <b>Адвент-календарь: Дверь №${today} открыта!</b>`,
         '',
-        `${door.data.emoji} <b>«${escapeHtml(door.data.title)}»</b>${xpBadge}`,
+        `${escapeHtml(door.data.emoji)} <b>«${escapeHtml(door.data.title)}»</b>${xpBadge}`,
         hint,
         '',
         `⚡ <i>Открой дверь сегодня, чтобы забрать максимум XP и не прерывать новогодний стрик!</i>`,
@@ -2580,35 +2613,48 @@ async function adventPush(req: Request) {
   const nextCursor = users[users.length - 1].id
   const isLastBatch = users.length < PUSH_BATCH
 
-  const send = async () => {
-    let sent = 0
-    for (let i = 0; i < ids.length; i += 25) {
-      const res = await Promise.all(
-        ids.slice(i, i + 25).map((id) => tg('sendMessage', { chat_id: id, text, parse_mode: 'HTML', reply_markup: markup }))
-      )
-      sent += res.filter((r) => r.ok).length
-      if (i + 25 < ids.length) await new Promise((r) => setTimeout(r, 1000))
-    }
-    state.cursor = nextCursor
-    state.done = isLastBatch
-    state.sent = (state.sent || 0) + sent
-    state.updated_at = new Date().toISOString()
-    await setSetting(stateKey, state)
-    if (!isEvening && isLastBatch) await setSetting('advent_push_day', today)
-    console.log('advent_push', type, today, sent, '/', ids.length, 'cursor:', nextCursor, 'done:', isLastBatch)
+  const leaseUntil = () => Date.now() + 90_000
+  let checkpoint: Row = { ...state, lease: crypto.randomUUID(), lease_until: leaseUntil() }
+  if (!await compareAndSet(previous, checkpoint)) {
+    return json({ ok: true, sent: 0, reason: 'in_progress', day: today, type })
   }
 
-  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(send())
+  const send = async () => {
+    let sent = Number(state.sent) || 0
+    let complete = false
+    try {
+      for (let index = 0; index < userIds.length; index += 25) {
+        const group = userIds.slice(index, index + 25)
+        const ids = group.filter(id => !skip.has(id))
+        // Reserve at most 25 recipients before calling Telegram. A restart resumes
+        // after this group because sendMessage does not provide an idempotency key.
+        const next = { ...checkpoint, cursor: group[group.length - 1], sent, lease_until: leaseUntil() }
+        if (!await compareAndSet(checkpoint, next)) return
+        checkpoint = next
+        const responses = await Promise.all(ids.map(id => tg('sendMessage', { chat_id: id, text, parse_mode: 'HTML', reply_markup: markup })))
+        sent += responses.filter(response => response.ok).length
+        if (ids.length && index + 25 < userIds.length) await new Promise(resolve => setTimeout(resolve, 1000))
+      }
+      complete = isLastBatch
+    } finally {
+      const finished = await compareAndSet(checkpoint, {
+        ...checkpoint, sent, done: complete, lease: null, lease_until: null, updated_at: new Date().toISOString(),
+      })
+      if (finished && !isEvening && complete) await setSetting('advent_push_day', today)
+    }
+  }
+
+  if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(send().catch(error => console.error('advent_push delivery failed', error)))
   else await send()
 
   return json({
     ok: true,
     type,
     day: today,
-    queued: ids.length,
+    queued,
     batch_size: users.length,
     cursor: nextCursor,
-    done: isLastBatch,
+    last_batch: isLastBatch,
   })
 }
 
@@ -2702,9 +2748,9 @@ const routes: Record<string, (body: Row) => Promise<unknown>> = {
   admin_advent_door_save: adminAdventDoorSave,
   admin_advent_door_delete: adminAdventDoorDelete,
   advent_ticket_invoice: adventTicketInvoice,
-  // Без Telegram: страница кассира проверяет PIN точки, а не подпись пользователя.
+  // The browser cashier has its own credential and shift token.
   redeem,
-  redeem_points: redeemPoints,
+  redeem_login: cashierLogin,
 }
 
 Deno.serve(async (req) => {
@@ -2731,8 +2777,7 @@ Deno.serve(async (req) => {
     // Signed-in routes are limited per verified Telegram user in verifyInitData. There is
     // no shared pre-login quota: one anonymous flood must not lock everyone out. Requests
     // without a valid signature stop at the HMAC check without touching the database.
-    if (ANON_ROUTES.has(route)) await rateLimit(db, `api:anon:${route}`, ANON_ROUTE_LIMIT)
-    const limit = route === 'share_upload' ? SHARE_BODY_LIMIT : route === 'academy' ? ACADEMY_BODY_LIMIT : JSON_BODY_LIMIT
+    const limit = route === 'share_upload' ? SHARE_BODY_LIMIT : route === 'academy' ? ACADEMY_BODY_LIMIT : CASHIER_ROUTES.has(route) ? PUBLIC_BODY_LIMIT : JSON_BODY_LIMIT
     const body = await readJson(req, limit)
     return json(await handler(body))
   } catch (e) {

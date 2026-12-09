@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { outsideEntryLinks, entryHashFromParam, publicEntryHash } from '../src/lib/outside-entry.ts'
 import directory from '../content/ai-practice-2026-10-25/course-directory.json' with {type:'json'}
-import { bindAppNavigation, backWithinApp, navigationFromHash, navigationHash } from '../src/lib/app-navigation.ts'
+import { appRouteHash, bindAppNavigation, backWithinApp, navigationFromHash, navigationHash } from '../src/lib/app-navigation.ts'
 
 function harness(initial = { tab: 'home', stack: [] }, href = 'https://app.test/?demo') {
   let value = initial, index = 0
@@ -188,6 +188,14 @@ test('pathname and legacy sp content routes survive without relaying referrals o
   }
 })
 
+test('Telegram launch fragments allow the start parameter while explicit app routes take priority', () => {
+  const telegramLaunch = appRouteHash('#tgWebAppData=fixture&tgWebAppVersion=8.0')
+  assert.equal(telegramLaunch, '')
+  assert.equal(telegramLaunch || entryHashFromParam('open_blog_42'), '#/blog/42')
+  assert.equal(appRouteHash('#/') || entryHashFromParam('open_blog_42'), '#/')
+  assert.equal(appRouteHash('#/courses'), '#/courses')
+})
+
 test('returned article is a real post route and direct-entry Back cannot reopen a stale reader', async () => {
   const hash = entryHashFromParam('open_blog_42')
   const h = harness(navigationFromHash(hash), 'https://app.test/?sp=open_blog_42')
@@ -197,8 +205,9 @@ test('returned article is a real post route and direct-entry Back cannot reopen 
   assert.equal(h.records.length, 1)
   h.close()
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  assert.match(app, /const entryHash = location.hash \|\| entryHashFromParam\(startParam\)/)
-  assert.match(app, /if \(!initialRoute && !location.hash/)
+  assert.match(app, /const hash = appRouteHash\(location.hash\)/)
+  assert.match(app, /const entryHash = hash \|\| entryHashFromParam\(landingParam\)/)
+  assert.match(app, /if \(!initialRoute && !hash/)
   const outside = await readFile(new URL('../src/screens/States.tsx', import.meta.url), 'utf8')
   for (const event of ['hashchange', 'popstate']) {
     assert.ok(outside.includes(`window.addEventListener('${event}', refresh)`))

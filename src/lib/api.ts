@@ -2,7 +2,7 @@ import { withRequestDeadline, responseJsonOr, RequestTimeoutError } from './requ
 import { ApiError } from './errors'
 import { initData, inTelegram, platform, startParam } from './tg'
 import { newestPosts } from './discovery'
-import type { AdminDoor, AdminPoint, AdventWinner, Api, BlogPage, Boot, Card, RedeemPoint } from './types'
+import type { AdminDoor, AdminPoint, AdventWinner, Api, BlogPage, Boot, Card } from './types'
 
 const API_URL: string = import.meta.env.VITE_API_URL ?? ''
 
@@ -16,10 +16,13 @@ async function call<T>(route: string, payload: Record<string, unknown> = {}, kee
   try {
     return await withRequestDeadline(async signal => {
       // text/plain avoids a CORS preflight; keepalive supports background tracking.
+      const body = route === 'redeem' || route === 'redeem_login'
+        ? payload
+        : { auth: initData, tz: -new Date().getTimezoneOffset(), ...payload }
       const res = await fetch(`${API_URL}/${route}`, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify({ auth: initData, tz: -new Date().getTimezoneOffset(), ...payload }),
+        body: JSON.stringify(body),
         keepalive,
         signal,
       })
@@ -138,15 +141,13 @@ const httpApi: Api = {
   adminAdventWinners: async (rewardId) => (await call<{ winners: AdventWinner[] }>('admin_advent_winners', { reward_id: rewardId ?? 0 })).winners,
   adminAdventTicketGrant: async (username, count) => (await call<{ name: string }>('admin_advent_ticket_grant', { username, count })).name,
   adminAdventPoints: async () => (await call<{ points: AdminPoint[] }>('admin_advent_points')).points,
-  adminAdventPointSave: async (point) => {
-    await call('admin_advent_point_save', point)
-  },
+  adminAdventPointSave: (point) => call('admin_advent_point_save', point),
   adminAdventPointDelete: async (id) => {
     await call('admin_advent_point_delete', { id })
   },
-  redeemPoints: async () => (await call<{ points: RedeemPoint[] }>('redeem_points')).points,
-  redeemCheck: (point, pin, code) => call('redeem', { point, pin, code, check: true }),
-  redeem: (point, pin, code) => call('redeem', { point, pin, code }),
+  redeemLogin: (key, pin) => call('redeem_login', { key, pin }),
+  redeemCheck: (token, code) => call('redeem', { token, code, check: true }),
+  redeem: (token, code) => call('redeem', { token, code }),
 }
 
 /**
@@ -213,7 +214,7 @@ export function errorText(e: unknown) {
     case 'not_for_sale':
       return 'Этот курс не продаётся за звёзды'
     case 'bad_pin_format':
-      return 'PIN - от 4 до 8 цифр'
+      return 'PIN должен содержать от 6 до 8 цифр'
     case 'point_used':
       return 'На этой точке уже гасили коды - удалить нельзя, можно сменить PIN'
     case 'stock_required':
@@ -266,6 +267,10 @@ export function errorText(e: unknown) {
       return 'Календарь закончился'
     case 'advent_off':
       return 'Календарь сейчас выключен'
+    case 'cashier_invalid':
+      return 'Проверь ключ кассы'
+    case 'cashier_session_expired':
+      return 'Смена закончилась. Войди в кассу снова'
     case 'bad_pin':
       return 'Неверный PIN точки'
     case 'pin_locked':

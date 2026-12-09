@@ -5,7 +5,7 @@ import seed from './adventSeed.json'
 import season from './adventSeasonSeed.json'
 import { adventStreak, doorXp } from './advent'
 import { ApiError } from './errors'
-import type { AdminDoor, AdminReward, AdventAdmin, AdventSettings, AdventThemeId, AdventState, AdventSummary, Api, DoorKind, DoorView, Me, NewCode, RedeemCheck, RedeemPoint } from './types'
+import type { AdminDoor, AdminReward, AdventAdmin, AdventSettings, AdventThemeId, AdventState, AdventSummary, Api, DoorKind, DoorView, Me, NewCode, RedeemCheck } from './types'
 
 // v2: двери нового сезона. Прогресс демо прежнего набора дверей остаётся под старым ключом и не переносится на другие двери.
 const KEY = 'elaz-ed-demo-advent-v2'
@@ -13,8 +13,9 @@ const DEMO_DAY = 7
 const DAYS = season.days
 const GRACE = 3
 const TITLE = season.title
-const DEMO_POINT: RedeemPoint = { id: 1, name: 'Демо-касса' }
-const DEMO_PIN = '1234'
+const DEMO_POINT = { id: 1, name: 'Демо-касса' }
+const DEMO_PIN = '123456'
+const DEMO_SHIFT = 'demo-shift'
 
 interface Door {
   day: number
@@ -178,7 +179,7 @@ export function setAdventThemeDemo(theme: AdventThemeId) {
   save()
 }
 
-type AdventApi = Pick<Api, 'advent' | 'adventDoor' | 'adventOpen' | 'adminAdvent' | 'adminAdventTheme' | 'adventTicketInvoice' | 'adminAdventSave' | 'adminAdventRewardSave' | 'adminAdventRewardDelete' | 'adminAdventDraw' | 'adminAdventDoors' | 'adminAdventDoorSave' | 'adminAdventDoorDelete' | 'adminAdventPulse' | 'adminAdventWinners' | 'adminAdventTicketGrant' | 'adminAdventPoints' | 'adminAdventPointSave' | 'adminAdventPointDelete' | 'redeemPoints' | 'redeemCheck' | 'redeem'>
+type AdventApi = Pick<Api, 'advent' | 'adventDoor' | 'adventOpen' | 'adminAdvent' | 'adminAdventTheme' | 'adventTicketInvoice' | 'adminAdventSave' | 'adminAdventRewardSave' | 'adminAdventRewardDelete' | 'adminAdventDraw' | 'adminAdventDoors' | 'adminAdventDoorSave' | 'adminAdventDoorDelete' | 'adminAdventPulse' | 'adminAdventWinners' | 'adminAdventTicketGrant' | 'adminAdventPoints' | 'adminAdventPointSave' | 'adminAdventPointDelete' | 'redeemLogin' | 'redeemCheck' | 'redeem'>
 
 /** me и addXp приходят из основного демо: XP у человека общий. */
 export function makeAdventMock(me: () => Me, addXp: (n: number) => void): AdventApi {
@@ -189,9 +190,8 @@ export function makeAdventMock(me: () => Me, addXp: (n: number) => void): Advent
     const reward = rewards().find((r) => r.id === Number(hit[0]))!
     return { entry: hit[1], reward }
   }
-  const checkPin = (point: number, pin: string) => {
-    if (point !== DEMO_POINT.id) throw new ApiError('point_not_found', 404)
-    if (pin !== DEMO_PIN) throw new ApiError('bad_pin', 403)
+  const checkShift = (token: string) => {
+    if (token !== DEMO_SHIFT) throw new ApiError('cashier_session_expired', 401)
   }
 
   return {
@@ -346,8 +346,9 @@ export function makeAdventMock(me: () => Me, addXp: (n: number) => void): Advent
       return [{ id: DEMO_POINT.id, name: DEMO_POINT.name, locked: false, redeemed: 37 }]
     },
 
-    async adminAdventPointSave() {
+    async adminAdventPointSave(point) {
       await wait(250)
+      return { id: DEMO_POINT.id, key: point.pin ? 'demo' : undefined }
     },
 
     async adminAdventPointDelete() {
@@ -395,21 +396,23 @@ export function makeAdventMock(me: () => Me, addXp: (n: number) => void): Advent
       }
     },
 
-    async redeemPoints() {
+    async redeemLogin(key, pin) {
       await wait(150)
-      return [DEMO_POINT]
+      if (key !== 'demo') throw new ApiError('cashier_invalid', 403)
+      if (pin !== DEMO_PIN) throw new ApiError('bad_pin', 403)
+      return { name: DEMO_POINT.name, token: DEMO_SHIFT }
     },
 
-    async redeemCheck(point, pin, raw): Promise<RedeemCheck> {
+    async redeemCheck(token, raw): Promise<RedeemCheck> {
       await wait()
-      checkPin(point, pin)
+      checkShift(token)
       const { entry, reward } = findCode(raw)
       return { status: entry.redeemed ? 'redeemed' : 'issued', redeemed_at: null, title: reward.title, emoji: reward.emoji }
     },
 
-    async redeem(point, pin, raw) {
+    async redeem(token, raw) {
       await wait(350)
-      checkPin(point, pin)
+      checkShift(token)
       const { entry, reward } = findCode(raw)
       if (entry.redeemed) throw new ApiError('code_used', 409)
       entry.redeemed = true

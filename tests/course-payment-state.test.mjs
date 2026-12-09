@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createCoursePaymentStore, isUnresolvedPayment, paymentMessage} from '../src/lib/course-payment-state.ts'
+import {COURSE_PAYMENT_RETRY_MS, createCoursePaymentStore, isUnresolvedPayment, paymentActionStatus, paymentMessage} from '../src/lib/course-payment-state.ts'
 
 function storage() {
  const data = new Map()
@@ -38,6 +38,15 @@ test('malformed storage, paid/open tampering and missing identity cannot grant a
  assert.equal(disk.data.size, 0)
  assert.match(paymentMessage('waiting').description, /Сервер ещё не подтвердил доступ/)
  assert.doesNotMatch(paymentMessage('failed').description, /не списаны/)
+})
+
+test('expired pending or unknown invoice permits a deliberate retry, while a paid callback still blocks it', () => {
+ const updatedAt = 12345
+ for (const status of ['pending', 'unknown']) {
+  assert.equal(paymentActionStatus({ status, updatedAt }, updatedAt + COURSE_PAYMENT_RETRY_MS - 1), status)
+  assert.equal(paymentActionStatus({ status, updatedAt }, updatedAt + COURSE_PAYMENT_RETRY_MS), 'expired')
+ }
+ assert.equal(paymentActionStatus({ status: 'waiting', updatedAt }, updatedAt + 2 * COURSE_PAYMENT_RETRY_MS), 'waiting')
 })
 
 test('storage denial preserves in-memory recovery and stable subscribed snapshots', () => {

@@ -26,7 +26,7 @@ export const telegram={onEvent:(name,fn)=>fixture.callbacks.push([name,fn]),offE
 export const sfx={levelUp(){}},track=(...args)=>fixture.events.push(args),celebrate=()=>{},Tap='button';
 `)
 const fake=await import(fixtureUrl)
-const reactUrl=moduleUrl(`export const useEffect=fn=>globalThis.__paymentEffects.push(fn);export const useSyncExternalStore=(_,snapshot)=>snapshot();`)
+const reactUrl=moduleUrl(`export const useEffect=fn=>globalThis.__paymentEffects.push(fn);export const useState=value=>[value,()=>{}];export const useSyncExternalStore=(_,snapshot)=>snapshot();`)
 const path=new URL('../src/screens/home/CoursePayment.tsx',import.meta.url)
 let {code}=await transformWithOxc(await readFile(path,'utf8'),path.pathname,{lang:'tsx'})
 const imports={react:reactUrl,'../../lib/api':fixtureUrl,'../../store':fixtureUrl,'../../lib/tg':fixtureUrl,'../../lib/sfx':fixtureUrl,'../../lib/track':fixtureUrl,'../../ui':fixtureUrl}

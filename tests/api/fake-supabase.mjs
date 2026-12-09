@@ -335,20 +335,42 @@ export function createClient() {
       if (name === 'resolve_admin') {
         const admins=table('settings').find(s=>s.key==='admins')?.value??{}
         if(Object.values(admins).includes(args.p_user))return {data:true,error:null}
-        if(args.p_username && Object.hasOwn(admins,args.p_username) && admins[args.p_username]===null){admins[args.p_username]=args.p_user;return {data:true,error:null}}
         return {data:false,error:null}
       }
-      if(name==='cashier_auth'){
-        const p=table('advent_points').find(p=>p.id===args.p_point)
-        if(!p)return {data:{ok:false,error:'point_not_found'},error:null}
-        if(Date.parse(p.locked_until)>Date.now())return {data:{ok:false,error:'pin_locked'},error:null}
-        if(p.pin_hash!==args.p_hash){const n=p.locked_until?1:(p.fails??0)+1;p.fails=n>=8?0:n;p.locked_until=n>=8?new Date(Date.now()+900000).toISOString():null;return {data:{ok:false,error:'bad_pin'},error:null}}
-        p.fails=0;p.locked_until=null;return {data:{ok:true,point:p},error:null}
+      if (name === 'cashier_check_pin') {
+        const point = table('advent_points').find(row => row.id === args.p_point && row.cashier_key_hash === args.p_key_hash)
+        if (!point) return { data: 'cashier_invalid', error: null }
+        if (Date.parse(point.locked_until) > Date.now()) return { data: 'pin_locked', error: null }
+        if (point.pin_hash !== args.p_pin_hash) {
+          const attempts = point.locked_until ? 1 : (point.fails ?? 0) + 1
+          point.fails = attempts >= 8 ? 0 : attempts
+          point.locked_until = attempts >= 8 ? new Date(Date.now() + 900000).toISOString() : null
+          return { data: 'bad_pin', error: null }
+        }
+        point.fails = 0
+        point.locked_until = null
+        return { data: 'ok', error: null }
+      }
+      if (name === 'redeem_code') {
+        const code = table('reward_codes').find(row => row.code === args.p_code)
+        if (!code || code.status !== 'issued') return { data: { ok: false, error: code ? 'already' : 'not_found' }, error: null }
+        const reward = table('advent_rewards').find(row => row.id === code.reward_id)
+        Object.assign(code, { status: 'redeemed', point_id: args.p_point, redeemed_at: new Date(Date.now()).toISOString() })
+        return { data: { ok: true, title: reward?.title, emoji: reward?.emoji }, error: null }
+      }
+      if (name === 'advent_push_compare_and_set') {
+        const settings = table('settings')
+        const key = 'advent_push_' + args.p_type
+        const row = settings.find(item => item.key === key)
+        if (JSON.stringify(row?.value ?? null) !== JSON.stringify(args.p_previous)) return { data: false, error: null }
+        if (row) row.value = structuredClone(args.p_next)
+        else settings.push({ key, value: structuredClone(args.p_next) })
+        return { data: true, error: null }
       }
       if(name==='advent_reward_decision'){
         const rows=table('advent_reward_decisions');let d=rows.find(d=>d.user_id===args.p_user&&d.day===args.p_day&&d.reward_id===args.p_reward)
-        if(!d){d={user_id:args.p_user,day:args.p_day,reward_id:args.p_reward,take:args.p_take};rows.push(d)}
-        return {data:d.take,error:null}
+        if(!d && args.p_take !== null){d={user_id:args.p_user,day:args.p_day,reward_id:args.p_reward,take:args.p_take};rows.push(d)}
+        return {data:d?.take ?? false,error:null}
       }
       if(name==='grant_course_access'){
         const prior=table('course_access').find(a=>a.user_id===args.p_user&&a.course_id===args.p_course)

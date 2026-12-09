@@ -1,5 +1,5 @@
 import type { Course } from './types'
-import { isUnresolvedPayment, type CoursePaymentStatus } from './course-payment-state.ts'
+import { isUnresolvedPayment, type CoursePaymentActionStatus, type CoursePaymentStatus } from './course-payment-state.ts'
 
 export type InvoiceStatus = 'paid' | 'cancelled' | 'failed' | 'pending'
 export type CourseAccessResult = 'open' | 'busy' | 'unavailable' | 'declined' | 'opened' | 'waiting' | 'unknown' | InvoiceStatus | 'requested' | 'already_requested' | 'error'
@@ -20,7 +20,7 @@ export type CourseAccessDeps = {
   guard: (error: unknown) => void
   errorText: (error: unknown) => string
   wait: (ms: number) => Promise<void>
-  paymentStatus?: () => CoursePaymentStatus | undefined
+  paymentStatus?: () => CoursePaymentActionStatus | undefined
   onPaymentStatus?: (status: CoursePaymentStatus | null) => void
 }
 
@@ -48,7 +48,14 @@ export async function openCourseAccess(course: AccessCourse, deps: CourseAccessD
   pending = true
   try {
     // A pending/uncertain payment must never create or reopen an invoice on another tap.
-    if (isUnresolvedPayment(deps.paymentStatus?.())) return await refreshAccess(course.id, deps)
+    const status = deps.paymentStatus?.()
+    if (isUnresolvedPayment(status)) return await refreshAccess(course.id, deps)
+    if (status === 'expired') {
+      const access = await refreshAccess(course.id, deps, false)
+      if (access === 'opened' || access === 'error') return access
+      if (!(await deps.confirm('Открыть новый счёт? Продолжай, только если звёзды по прежнему счёту не списались.'))) return 'declined'
+      if (isUnresolvedPayment(deps.paymentStatus?.())) return await refreshAccess(course.id, deps)
+    }
     if (!(Number.isFinite(course.price_stars) && course.price_stars > 0)) {
       if (course.request === 'pending') {
         deps.notify('Заявка уже отправлена. Ответ придёт в чат с ботом', '📨')
@@ -79,7 +86,7 @@ export async function checkCourseAccess(courseId: number, deps: CourseAccessDeps
   finally { pending = false }
 }
 
-async function refreshAccess(id: number, deps: CourseAccessDeps): Promise<CourseAccessResult> {
+async function refreshAccess(id: number, deps: CourseAccessDeps, notifyMissing = true): Promise<CourseAccessResult> {
   try {
     await deps.refresh()
     if (deps.hasAccess(id)) {
@@ -87,7 +94,7 @@ async function refreshAccess(id: number, deps: CourseAccessDeps): Promise<Course
       deps.notify('Доступ к курсу открыт', '🔓')
       return 'opened'
     }
-    deps.notify('Доступ пока не подтверждён. Если звёзды списаны, не оплачивай повторно')
+    if (notifyMissing) deps.notify('Доступ пока не подтверждён. Если звёзды списаны, не оплачивай повторно')
     const status = deps.paymentStatus?.()
     return status === 'waiting' ? 'waiting' : status === 'pending' ? 'pending' : 'unknown'
   } catch (error) {

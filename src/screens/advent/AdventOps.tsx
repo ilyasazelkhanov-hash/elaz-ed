@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { formatCode } from '../../lib/advent'
 import { api, errorText } from '../../lib/api'
 import { plural } from '../../lib/game'
-import { confirmDialog, haptic } from '../../lib/tg'
+import { confirmDialog, copyText, haptic } from '../../lib/tg'
 import type { AdminPoint, AdventPulse, AdventWinner, CatchupMethod } from '../../lib/types'
 import { useStore } from '../../store'
 import { Cta, Emoji, Sheet, Spinner, Tap } from '../../ui'
@@ -203,10 +203,12 @@ export function WinnersPanel({ rewards }: { rewards: { id?: number; title: strin
   )
 }
 
-/** Точки погашения: кассы с PIN. Страница кассира — /?redeem. */
+/** Точки погашения: вход по ключу кассы и PIN. Страница кассира — /?redeem. */
 export function PointsPanel() {
   const [points, reload] = useLoad<AdminPoint[]>(() => api.adminAdventPoints())
   const [edit, setEdit] = useState<{ id?: number; name: string } | null>(null)
+  const [busy, setBusy] = useState<'save' | 'delete' | null>(null)
+  const finish = () => { setEdit(null); reload() }
   const appUrl = typeof location !== 'undefined' ? `${location.origin}/?redeem` : '/?redeem'
   return (
     <>
@@ -229,16 +231,15 @@ export function PointsPanel() {
       <Cta tone="quiet" className="mt-3 w-full" onClick={() => setEdit({ name: '' })}>
         <Plus size={17} /> Новая касса
       </Cta>
-      <p className="mt-2 text-[12px] leading-snug text-faint">Кассир открывает {appUrl}, выбирает точку и вводит PIN. После 8 неверных PIN точка блокируется на 15 минут.</p>
-      <Sheet open={!!edit} onClose={() => setEdit(null)}>
+      <p className="mt-2 text-[12px] leading-snug text-faint">Кассир открывает {appUrl} и вводит ключ кассы и PIN. Передай их кассиру лично.</p>
+      <Sheet open={!!edit} onClose={() => { if (!busy) finish() }} focusManaged>
         {edit && (
           <PointForm
             key={edit.id ?? 'new'}
             initial={edit}
-            onDone={() => {
-              setEdit(null)
-              reload()
-            }}
+            busy={busy}
+            setBusy={setBusy}
+            onDone={finish}
           />
         )}
       </Sheet>
@@ -246,20 +247,25 @@ export function PointsPanel() {
   )
 }
 
-function PointForm({ initial, onDone }: { initial: { id?: number; name: string }; onDone: () => void }) {
+function PointForm({ initial, busy, setBusy, onDone }: {
+  initial: { id?: number; name: string }
+  busy: 'save' | 'delete' | null
+  setBusy: (value: 'save' | 'delete' | null) => void
+  onDone: () => void
+}) {
   const toast = useStore((s) => s.toast)
   const [name, setName] = useState(initial.name)
   const [pin, setPin] = useState('')
-  const [busy, setBusy] = useState<string | null>(null)
+  const [cashierKey, setCashierKey] = useState('')
   const save = async () => {
     if (!name.trim()) return toast('Нужно название')
-    if (!initial.id && !/^\d{4,8}$/.test(pin)) return toast('PIN - от 4 до 8 цифр')
+    if ((!initial.id || pin) && !/^\d{6,8}$/.test(pin)) return toast('PIN должен содержать от 6 до 8 цифр')
     setBusy('save')
     try {
-      await api.adminAdventPointSave({ id: initial.id, name: name.trim(), pin: pin || undefined })
+      const result = await api.adminAdventPointSave({ id: initial.id, name: name.trim(), pin: pin || undefined })
       haptic.success()
-      toast(pin ? 'Касса сохранена, PIN обновлён' : 'Касса сохранена')
-      onDone()
+      if (result.key) setCashierKey(result.key)
+      else { toast('Касса сохранена'); onDone() }
     } catch (e) {
       toast(errorText(e))
     } finally {
@@ -279,20 +285,32 @@ function PointForm({ initial, onDone }: { initial: { id?: number; name: string }
       setBusy(null)
     }
   }
+  if (cashierKey) return (
+    <div>
+      <p className="font-display text-[18px] font-semibold">Касса сохранена</p>
+      <label className="mt-3 block text-sm text-mute">
+        Ключ кассы
+        <input className={`${field} mt-2 font-mono`} readOnly value={cashierKey} onFocus={event => event.target.select()} />
+      </label>
+      <p className="mt-2 text-xs text-mute">Скопируй ключ перед закрытием. Если он потеряется, задай новый PIN для выпуска нового ключа.</p>
+      <Cta className="mt-4 w-full" onClick={async () => toast(await copyText(cashierKey) ? 'Ключ скопирован' : 'Выдели ключ и скопируй вручную')}>Скопировать ключ</Cta>
+      <Tap className="mt-2 min-h-12 w-full text-center" onClick={onDone}>Готово</Tap>
+    </div>
+  )
   return (
     <div data-navigation-busy={!!busy || undefined}>
       <div className="flex items-center justify-between">
         <p className="font-display text-[18px] font-semibold">{initial.id ? 'Касса' : 'Новая касса'}</p>
         {initial.id && (
-          <Tap onClick={remove} aria-label="Удалить кассу" className="grid h-9 w-9 place-items-center rounded-full border border-line text-rose">
+          <Tap onClick={remove} disabled={!!busy} aria-label="Удалить кассу" className="grid h-9 w-9 place-items-center rounded-full border border-line text-rose">
             {busy === 'delete' ? <Spinner size={16} /> : <Trash2 size={16} />}
           </Tap>
         )}
       </div>
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Название: «Кофейня на Абая»" maxLength={60} className={`${field} mt-3`} />
-      <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" placeholder={initial.id ? 'Новый PIN - оставь пустым, чтобы не менять' : 'PIN, 4–8 цифр'} className={`${field} mt-2`} />
-      <p className="mt-2 text-[12px] leading-snug text-faint">PIN хранится в зашифрованном виде - посмотреть его потом нельзя, только задать новый. Новый PIN снимает блокировку.</p>
-      <Cta className="mt-4 w-full" busy={busy === 'save'} onClick={save}>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Название: «Кофейня на Абая»" disabled={!!busy} maxLength={60} className={`${field} mt-3`} />
+      <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" type="password" autoComplete="new-password" disabled={!!busy} aria-label="PIN кассы" placeholder={initial.id ? 'Новый PIN (по желанию)' : 'PIN, 6–8 цифр'} className={`${field} mt-2`} />
+      <p className="mt-2 text-[12px] leading-snug text-faint">Новый PIN выдаёт новый ключ, завершает текущие смены и снимает блокировку.</p>
+      <Cta className="mt-4 w-full" busy={busy === 'save'} disabled={!!busy} onClick={save}>
         Сохранить
       </Cta>
     </div>
