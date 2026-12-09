@@ -53,6 +53,10 @@ test('prerender writes static route files after Vite and leaves shell and dynami
  const rules=config.rewrites
  assert.ok(!rules.some(rule=>rule.source==='/((?!assets/).*)'))
  assert.ok(rules.some(rule=>rule.source==='/space'&&rule.destination==='/index.html'))
+ assert.ok(rules.some(rule=>rule.source==='/space/:path*'&&rule.destination==='/index.html'))
+ const courseAppRule = rules.find(rule=>rule.source.startsWith('/courses/:area('))
+ assert.equal(courseAppRule.destination, '/index.html')
+ assert.ok(courseAppRule.source.match(/\(([^)]+)\)/)[1].split('|').includes('start'))
  assert.match(await readFile(new URL('../public/404.html',import.meta.url),'utf8'),/<meta name="robots" content="noindex">/)
  assert.equal(rules.find(rule=>rule.source==='/courses').destination,'/courses/index.html')
  const actual=JSON.parse(await readFile(new URL('../content/ai-academy/catalog.normalized.json',import.meta.url),'utf8'))

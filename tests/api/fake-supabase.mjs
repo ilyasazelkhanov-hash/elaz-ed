@@ -28,7 +28,6 @@ export const state = {
   uploads: [],
   academyCalls: [],
   academyReply: null,
-  catalogReleaseVerified: false,
 }
 
 export function reset(tables) {
@@ -38,7 +37,6 @@ export function reset(tables) {
   state.uploads = []
   state.academyCalls = []
   state.academyReply = null
-  state.catalogReleaseVerified = false
 }
 
 // Сезоны адвента, как в миграции 20261115120000: строки без метки относятся к прежней кампании (legacy),
@@ -283,10 +281,6 @@ export function createClient() {
     // Функции базы здесь не проверяются: их логика живёт в миграциях.
     _rpc: async (name, args) => {
       if (state.failNext?.rpc === name) { state.failNext = null; return { data: null, error: { message: 'injected' } } }
-      if (name === 'og_catalog_release_verified') return { data: {
-        receipt_present: table('settings').some(row => row.key === 'content_revision:og-catalog-desktop-motion-2026-12-01'),
-        verified: state.catalogReleaseVerified,
-      }, error: null }
       if (name === 'og_admin_course_students') {
         const data = {}
         for (const row of table('course_access')) data[row.course_id] = (data[row.course_id] ?? 0) + 1

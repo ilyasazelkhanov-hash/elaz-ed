@@ -1829,6 +1829,8 @@ test('health advertises a catalog revision only after database verification', as
   assert.equal(mismatch.content_revision, null)
   state.tables.test_catalog_verification[0].verified = true
   assert.equal((await health()).release.content_revision, 'og-catalog-desktop-motion-2026-12-01')
+  state.failNext = { rpc: 'og_catalog_release_verified' }
+  assert.equal((await health()).release.content_revision, null)
 })
 test('ambiguous OG import receipts cannot assign one course to two programs',async()=>{
  state.tables.settings.push({key:'content_revision:ai-practice-paths-2026-11-01-v5',value:{courses:{foundations:1,text:1},lessons:{'block-1':11}}})
@@ -1902,10 +1904,11 @@ test('top reports a failed ranking read and keeps a valid empty leaderboard', as
   assert.deepEqual(retry.body.top, [])
 })
 
-test('cashier reports a failed point lookup and keeps a valid empty list', async () => {
+test('cashier distinguishes a failed point lookup from an invalid shift key', async () => {
+  const credentials = { key: 'a'.repeat(32), pin: '482913' }
   state.failNext = { table: 'advent_points', op: 'select' }
-  assert.deepEqual(await call('redeem_points'), { status: 500, body: { error: 'db' } })
-  assert.deepEqual(await call('redeem_points'), { status: 200, body: { points: [] } })
+  assert.deepEqual(await call('redeem_login', credentials), { status: 500, body: { error: 'db' } })
+  assert.deepEqual(await call('redeem_login', credentials), { status: 403, body: { error: 'cashier_invalid' } })
 })
 
 test('boot logs a failed Advent summary and stays available while Advent recovers', async () => {
@@ -1942,13 +1945,14 @@ test('advent reports a failed ticket read instead of showing a zero balance', as
   assert.equal(retry.body.catchup.tickets, 1)
 })
 
-test('advent pulse reports a failed read for every part of its aggregate', async () => {
+test('advent pulse distinguishes an aggregate error from a valid empty season', async () => {
   await everyoneBoots()
   adventOn()
-  for (const table of ['advent_tickets', 'events', 'advent_rewards', 'reward_codes']) {
-    state.failNext = { table, op: 'select' }
-    assert.deepEqual(await call('admin_advent_pulse', {}, ADMIN), { status: 500, body: { error: 'db' } }, table)
-  }
+  state.failNext = { rpc: 'og_admin_advent_activity' }
+  assert.deepEqual(await call('admin_advent_pulse', {}, ADMIN), { status: 500, body: { error: 'db' } })
+  const retry = await call('admin_advent_pulse', {}, ADMIN)
+  assert.equal(retry.status, 200)
+  assert.deepEqual(retry.body.catchup, { sheet_users: 0, sources: {}, tries: {} })
 })
 
 test('admin point statistics report failed point and redemption reads', async () => {
@@ -2089,17 +2093,6 @@ test('track stores only error categories, including for an older frontend', asyn
   assert.deepEqual(analytics.body.client_errors, { last24h: 2, last7d: 2 })
   state.failNext = { table: 'events', op: 'select' }
   assert.equal((await call('admin_analytics', {}, ADMIN)).body.client_errors, null)
-})
-
-test('health announces the current catalog only after the database verifies its receipt', async () => {
-  state.tables.settings.push({ key: 'content_revision:og-catalog-desktop-motion-2026-12-01', value: {} })
-  const health = async () => (await (await handler(new Request(`${SUPABASE_URL}/functions/v1/api/health`))).json()).release
-  assert.equal((await health()).receipt_present, true)
-  assert.equal((await health()).content_revision, null)
-  state.catalogReleaseVerified = true
-  assert.equal((await health()).content_revision, 'og-catalog-desktop-motion-2026-12-01')
-  state.failNext = { rpc: 'og_catalog_release_verified' }
-  assert.equal((await health()).content_revision, null)
 })
 
 for (const { name, fn } of tests) {
