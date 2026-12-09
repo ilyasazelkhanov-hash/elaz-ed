@@ -76,7 +76,7 @@
 ```
 НОВОЕ НАРУШЕНИЕ [импорт og -> academy] src/screens/Home.tsx:12 импортирует src/screens/academy/shared.tsx (статически)
   Как исправить: OG открывает Academy только через src/lib/academy-entry.ts и ленивые src/screens/Academy.tsx, src/AcademyPublic.tsx. ...
-check-boundaries: 617 файлов, 1748 импортов, 64 замороженных записей, 1 новых нарушений, 0 предупреждений, 0 исчезнувших.
+check-boundaries: 618 файлов, 1752 импортов, 64 замороженных записей, 1 новых нарушений, 0 предупреждений, 0 исчезнувших.
 ```
 
 ## Как запустить
