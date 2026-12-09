@@ -122,7 +122,8 @@ test('zoom is enabled, daily rituals follow Dots, and profile groups optional de
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8')
   assert.doesNotMatch(html,/maximum-scale|user-scalable/); assert.match(html,/viewport-fit=cover/)
   const home=await readFile(new URL('../src/screens/Home.tsx',import.meta.url),'utf8')
-  assert.ok(home.indexOf('<Companion')<home.indexOf('aria-label="Бонус дня и стрик"') && home.indexOf('aria-label="Бонус дня и стрик"')<home.indexOf('<AdventBanner') && home.indexOf('<AdventBanner')<home.indexOf('aria-label="Последние новости"'))
+  const daily = home.indexOf('id="daily-check-in"'), news = home.indexOf('aria-labelledby="home-news-title"')
+  assert.ok(home.indexOf('<Companion') < daily && daily < home.indexOf('<AdventBanner') && home.indexOf('<AdventBanner') < news)
   const profile=await readFile(new URL('../src/screens/Profile.tsx',import.meta.url),'utf8')
   assert.ok(profile.indexOf('Моё обучение')<profile.indexOf('Настройки'))
   assert.ok(profile.indexOf('<HoloCard')<profile.indexOf('Моё обучение'))
@@ -215,4 +216,16 @@ test('returned article is a real post route and direct-entry Back cannot reopen 
   }
   assert.match(outside, /href=\{links.telegram\}/)
   assert.match(outside, /href=\{links.demo\}/)
+})
+
+test('an asynchronously loaded screen has a local pending and recovery state', async () => {
+  const fromSrc = name => readFile(new URL('../src/' + name, import.meta.url), 'utf8')
+  const [app, boundary, status, root] = await Promise.all(['App.tsx', 'ScreenBoundary.tsx', 'ScreenLoading.tsx', 'main.tsx'].map(fromSrc))
+  assert.doesNotMatch(app, /fallback=\{null\}/)
+  assert.match(app, /<ScreenBoundary resetKey=\{JSON.stringify\(o\)\} onBack=\{pop\}><OverlayView/)
+  assert.match(boundary, /fallback=\{<ScreenLoading\/>\}/)
+  assert.match(status, /role="status"/)
+  assert.match(boundary, /onClick=\{this.retry\}.*Повторить/)
+  assert.match(boundary, /onClick=\{this.props.onBack\}.*Назад/)
+  assert.match(root, /<Boundary>/)
 })

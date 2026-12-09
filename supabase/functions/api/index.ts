@@ -2490,8 +2490,10 @@ async function adminAdventPointSave(body: Row) {
 async function adminAdventPointDelete(body: Row) {
   await member(body, true)
   const id = Number(body.id)
-  const { count } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('point_id', id)
-  if ((count ?? 0) > 0) throw new HttpError(409, 'point_used')
+  const { count, error: countError } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('point_id', id)
+  // Сбой подсчёта не означает «кодов нет»: без ответа базы удалять нельзя, вместе со строкой уйдут выданные коды.
+  if (countError || count == null) throw new HttpError(500, 'db')
+  if (count > 0) throw new HttpError(409, 'point_used')
   const { error } = await db.from('advent_points').delete().eq('id', id)
   if (error) throw new HttpError(500, 'db')
   return { ok: true }
@@ -2501,8 +2503,10 @@ async function adminAdventPointDelete(body: Row) {
 async function adminAdventRewardDelete(body: Row) {
   await member(body, true)
   const id = Number(body.id)
-  const { count } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('reward_id', id)
-  if ((count ?? 0) > 0) throw new HttpError(409, 'reward_issued')
+  const { count, error: countError } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('reward_id', id)
+  // Сбой подсчёта не означает «кодов нет»: без ответа базы удалять нельзя, вместе со строкой уйдут выданные коды.
+  if (countError || count == null) throw new HttpError(500, 'db')
+  if (count > 0) throw new HttpError(409, 'reward_issued')
   const { error } = await db.from('advent_rewards').delete().eq('id', id)
   if (error) throw new HttpError(500, 'db')
   return { ok: true }

@@ -17,7 +17,7 @@ export function saveLastFreeGuide(user: number, demo: boolean, id: string) {
  if (!beginnerGuides.some(guide => guide.id === id)) return
  try {localStorage.setItem(`og:last-free-guide:v1:${demo ? 'demo' : 'live'}:${user}`, id)} catch { /* Reading works without storage. */ }
 }
-export type LearningNextStep = {path: string; title: string; label: string; reason: string; detail: string}
+export type LearningNextStep = {path: string; title: string; label: string; reason: string; detail: string; goalAffectsRecommendation?: true}
 /** A recommendation is not a credential or an access grant. Paid access always comes from the server. */
 export function learningNextStep(input: {choice: PathwayChoice; attempts: string[]; lastFree: string | null; progress: PracticeProgress; courses: Course[]; feed: Card[]}): LearningNextStep {
  const {choice, attempts, lastFree, progress, courses, feed} = input
@@ -29,5 +29,5 @@ export function learningNextStep(input: {choice: PathwayChoice; attempts: string
  const guide = beginnerGuides.find(item => item.id === current)
  if (guide) return {path: '/start/' + guide.id, title: guide.title, label: lastFree === guide.id ? 'Продолжить разбор' : choice.audience === 'experienced' ? 'Проверить себя на задаче' : 'Попробовать бесплатно', reason: choice.audience === 'experienced' ? 'Без повторения основ: проверь ответ, источник и расчёт на одной задаче. Это самопроверка, не экзамен.' : 'Короткая последовательность для первого полезного результата. Можно выбрать другой шаг.', detail: `${guide.minutes} минут практики · ${guide.result}`}
  const course = ogPracticeCourses.find(item => item.key === choice.goal)
- return course ? {path: practicePath(course.key), title: course.title, label: 'Посмотреть следующий проект', reason: 'По выбранной цели. Программа платная, условия и доступ проверяются отдельно.', detail: course.project} : {path: '/og-practice', title: 'Выбери задачу для следующего проекта', label: 'Сравнить программы', reason: 'Бесплатный шаг попробован. Самоотметка не подтверждает освоение навыка.', detail: 'Условия платных программ доступны до покупки.'}
+ return course ? {path: practicePath(course.key), title: course.title, label: 'Посмотреть следующий проект', reason: 'По выбранной цели. Программа платная, условия и доступ проверяются отдельно.', detail: course.project, goalAffectsRecommendation: true} : {path: '/og-practice', title: 'Выбери задачу для следующего проекта', label: 'Сравнить программы', reason: 'Бесплатный шаг попробован. Самоотметка не подтверждает освоение навыка.', detail: 'Условия платных программ доступны до покупки.', goalAffectsRecommendation: true}
 }

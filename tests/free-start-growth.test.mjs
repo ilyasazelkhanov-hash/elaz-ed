@@ -166,7 +166,7 @@ async function warmupHarness(){
  const log=[],shared=[],scroller={scrollTo:options=>log.push(['scroll',options.top])}
  const useStore={setState:patch=>shared.push(patch.share)}
  globalThis.__warmup={...interactions,...sparks,...warm,...cards,beginnerGuides,WARMUP_ID,useStore,Tap(){},freeStartLink:target=>`https://t.me/og_bot?start=g_${target}_r7`,
-  useSparks:scope=>sparks.readSparks(scope),answerEffect:(correct,combo)=>log.push(['answer',correct,combo]),finishEffect:()=>log.push(['finish']),
+  useSparks:scope=>sparks.readSparks(scope),answerEffect:(correct,combo)=>log.push(['answer',correct,combo]),finishEffect:()=>log.push(['finish']),revealGuideNav:()=>log.push(['reveal']),
   useId:()=>':warmup:',useRef:()=>({current:{focus(){},closest:()=>scroller}}),
   useState(initial){const i=index++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],next=>{states[i]=typeof next==='function'?next(states[i]):next}]}}
  globalThis.__warmup.GuideTaskInput=(await load('../src/screens/home/GuideTask.tsx')).GuideTaskInput

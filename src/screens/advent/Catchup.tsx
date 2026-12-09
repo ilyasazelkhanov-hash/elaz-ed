@@ -8,7 +8,7 @@ import type { AdventCatchup, AdventState, CatchupMethod, RewardContent, RewardKi
 import { track } from '../../lib/track'
 import { useStore } from '../../store'
 import { Cta, Emoji, Sheet, Spinner, Tap } from '../../ui'
-import { Video } from '../Lesson'
+import { Video } from '../../Video'
 import { Markdown } from '../../Markdown'
 
 // Билеты «догнать» и содержимое призов. Всё, что даёт билет, проверяет сервер:

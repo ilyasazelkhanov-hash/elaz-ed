@@ -3,6 +3,7 @@
 // Exit code 1 when --max is given and the total is above it. Without --max it only reports.
 import {readdirSync, readFileSync, statSync} from 'node:fs'
 import {extname, join, relative} from 'node:path'
+import {pathToFileURL} from 'node:url'
 
 /** Each marker names the habit, not a banned word: the fix is to say the concrete thing instead. */
 export const SLOP_MARKERS = [
@@ -56,7 +57,7 @@ export function scanPaths(paths, root = process.cwd()) {
  return files
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
  const args = process.argv.slice(2), json = args.includes('--json')
  const max = Number(args.find(arg => arg.startsWith('--max='))?.slice(6) ?? Number.NaN)
  const paths = args.filter(arg => !arg.startsWith('--'))

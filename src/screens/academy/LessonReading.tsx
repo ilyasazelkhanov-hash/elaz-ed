@@ -33,8 +33,8 @@ function ReadingSection({ part }: { part: Exclude<ReadingPart, { kind: 'code' }>
 }
 
 /** Only the supplied student-visible blocks are rendered; no grading fields are read. */
-export function LessonReading({ blocks,section="all" }: { blocks: any[];section?:ReadingSectionName }) {
-  return <div className="academy-lesson-reading">{blocks.map((block, index) => {
+export function LessonReading({ blocks, section = 'all', summary }: { blocks: any[]; section?: ReadingSectionName; summary?: string }) {
+  const articles = blocks.map((block, index) => {
     const body = block.data || block, kind = block.type || block.kind || body.type || 'markdown'
     const content = text(body.text || body.body || body.content || body.markdown)
     const title = text(body.title)
@@ -49,5 +49,8 @@ export function LessonReading({ blocks,section="all" }: { blocks: any[];section?
     const parts = readingParts(content).filter(part=>belongsToReadingSection(part,section))
     if(!parts.length)return null
     return <article key={block.id || index} className={`${panel} academy-reading-article`}>{title && <h2>{title}</h2>}{parts.map((part, partIndex) => part.kind === 'code' ? <ReadingCode key={partIndex} part={part}/> : <ReadingSection key={partIndex} part={part}/>)}</article>
-  })}</div>
+  }).filter(Boolean)
+  if (!articles.length) return null
+  const content = <div className="academy-lesson-reading">{articles}</div>
+  return summary ? <details className={`${panel} academy-study-sources`}><summary>{summary}</summary>{content}</details> : content
 }

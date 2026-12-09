@@ -28,18 +28,23 @@ async function feedPresentation() {
  const mocks = {
   '../../lib/blog-feed': 'useBlogFeed', '../../lib/blog-read': 'useReadPosts',
   '../../lib/blog-library': 'toggleFollowedTopic, toggleSavedPost, useFollowedTopics, useSavedPosts',
-  '../../CoverImage': 'CoverImage', '../../store': 'useStore', '../../ui': 'Tap', './blog-view': 'useBlogView', '../../lib/track': 'track',
+  '../../CoverImage': 'CoverImage', '../../store': 'useStore', '../../ui': 'Tap', './blog-view': 'defaultBlogView, useBlogView, openBlogArchive', '../../lib/track': 'track',
  }
  for (const [path, names] of Object.entries(mocks)) compiled = compiled.replace(new RegExp(`import[^;\\n]*from ["']${path.replaceAll('.', '\\.')}["'];?`, 'g'), `const { ${names} } = globalThis.__homeNewsHarness;`)
  compiled = compiled.replace(/import ["']\.\/free-first\.css["'];?/g, '')
  for (const name of ['react', 'react/jsx-runtime', 'lucide-react']) compiled = compiled.replaceAll(`from "${name}"`, `from ${JSON.stringify(import.meta.resolve(name))}`)
  for (const name of ['content', 'discovery', 'knowledge', 'news-categories', 'plain-dashes']) compiled = compiled.replaceAll(`from "../../lib/${name}"`, `from ${JSON.stringify(new URL(`../src/lib/${name}.ts`, import.meta.url).href)}`)
- const state = { view: { ...defaults }, posts: null, more: true, legacy: false, busy: false, error: '', read: [], saved: [], requests: [], clicks: [], actions: [], loadCalls: [] }
+ compiled = compiled.replace('useState(defaultBlogView)', 'globalThis.__homeNewsHarness.useCompactView()')
+ const state = { view: { ...defaults }, compactView: { ...defaults }, posts: null, more: true, legacy: false, busy: false, error: '', read: [], saved: [], requests: [], clicks: [], actions: [], loadCalls: [] }
  const store = { me: { id: 1 }, push() {}, setTab(tab) { state.actions.push(tab) } }
  const useStore = selector => selector(store)
  useStore.getState = () => store
  globalThis.__homeNewsHarness = {
-  useBlogView: () => ({ ...state.view, set: value => Object.assign(state.view, value) }), useStore,
+  defaultBlogView: defaults,
+  useBlogView: () => ({ ...state.view, set: value => Object.assign(state.view, value) }),
+  useCompactView: () => [state.compactView, update => {state.compactView = update(state.compactView)}],
+  openBlogArchive: view => { state.view = { ...view }; store.setTab('blog') },
+  useStore,
   useBlogFeed: (enabled, user, revision) => { state.requests.push({ enabled, user, revision }); return { posts: state.posts, more: state.more, legacy: state.legacy, busy: state.busy, error: state.error, load: retry => { state.loadCalls.push(retry); state.actions.push('load') } } },
   useReadPosts: () => state.read, useSavedPosts: () => state.saved, useFollowedTopics: () => [],
   CoverImage: ({src, className}) => createElement('img', {src, className, alt: ''}),
@@ -58,15 +63,19 @@ test('home renders accessible filters, a bounded matching list and an explicit p
  assert.equal((html.match(/<article /g) || []).length, 3)
  assert.match(html, /<details class="reader-filter-disclosure group mb-3"/); assert.doesNotMatch(html, /<details[^>]+open/)
  assert.match(html, /в загруженной подборке/)
- assert.match(html, /Все подходящие публикации/)
+ assert.doesNotMatch(html, /Все подходящие публикации|Все доступные публикации загружены/)
  assert.equal(state.requests.length, 1)
  assert.equal(state.requests[0].enabled, true)
- state.view = { ...defaults, topic: 'automation', filter: 'saved', query: 'n8n' }
+ state.view = { ...defaults, filter: 'saved' }
+ assert.equal((render(posts).match(/<article /g) || []).length, 3)
+ assert.doesNotMatch(render(posts), /Поиск и фильтры · выбраны/)
+ assert.match(render(posts, false), /Поиск и фильтры · выбраны/)
+ state.compactView = { ...defaults, topic: 'automation', filter: 'saved', query: 'n8n' }
  html = render(posts)
  assert.doesNotMatch(html, /<details[^>]+open/); assert.match(html, /Поиск и фильтры · выбраны/)
  assert.match(html, /В загруженной подборке пока пусто/)
  assert.match(html, /Искать дальше в архиве/)
- assert.match(html, /Все новости/)
+ assert.equal(state.clicks.filter(button => button.children === 'Сбросить').length, 1)
  state.clicks.find(button => button['aria-label'] === 'Загрузить следующую страницу публикаций').onClick()
  assert.deepEqual(state.actions, ['load'])
  state.clicks.find(button => button['aria-label'] === 'Все подходящие публикации').onClick()
@@ -76,16 +85,17 @@ test('home renders accessible filters, a bounded matching list and an explicit p
  html = render(posts)
  assert.match(html, /Автоматизация n8n/)
  assert.equal((html.match(/<article /g) || []).length, 1)
- state.clicks.find(button => button['aria-label'] === 'Сбросить фильтры публикаций').onClick()
- assert.deepEqual(state.view, defaults)
+ state.clicks.find(button => button['aria-label'] === 'Сбросить выбранные фильтры').onClick()
+ assert.deepEqual(state.compactView, defaults)
+ assert.equal(state.view.filter, 'saved')
  state.clicks.find(button => button.children === 'Непрочитанные').onClick()
  state.read = [1, 2, 3, 4, 8]
  html = render(posts)
  assert.match(html, /Всё прочитано/)
  assert.ok(state.clicks.some(button => button['aria-pressed'] === true && button.children === 'Непрочитанные'))
- assert.ok(state.clicks.some(button => button['aria-label'] === 'Сбросить фильтры публикаций'))
+ assert.ok(state.clicks.some(button => button['aria-label'] === 'Сбросить выбранные фильтры'))
  // A category remains visible even if the refreshed page no longer contains it.
- state.view = { ...defaults, category: 'Из архива' }
+ state.compactView = { ...defaults, category: 'Из архива' }
  state.error = 'offline'; state.more = true
  html = render(posts)
  assert.ok(state.clicks.some(button => button['aria-pressed'] === true && button.children === 'Из архива'))
@@ -93,11 +103,11 @@ test('home renders accessible filters, a bounded matching list and an explicit p
  state.clicks.find(button => button.children === 'Повторить загрузку').onClick()
  assert.equal(state.actions.at(-1), 'load')
  assert.ok(state.requests.every(request => request.revision === state.requests[0].revision))
- state.legacy = true; state.more = false; state.error = ''; state.view = { ...defaults, filter: 'saved' }
+ state.legacy = true; state.more = false; state.error = ''; state.compactView = { ...defaults, filter: 'saved' }
  html = render(posts)
  assert.match(html, /Показана загруженная подборка/)
  assert.doesNotMatch(html, /Все доступные публикации загружены/)
- state.view.query = 'несуществующая новость'
+ state.compactView.query = 'несуществующая новость'
  html = render(posts)
  assert.match(html, /В загруженной подборке пока пусто/)
 })
@@ -133,7 +143,7 @@ test('home and archive collapse only known duplicate categories and retain legac
  const { state, render } = await feedPresentation()
  const posts = [card(101, { category: 'Видео' }), card(102, { category: 'Видео и монтаж' }), card(103, { category: 'Видео и контент' }), card(104, { category: 'Будущая рубрика' })]
  state.posts = posts; state.more = false
- state.view = { ...defaults, category: 'Видео' }
+ state.compactView = { ...defaults, category: 'Видео' }
  let html = render(posts)
  assert.equal(state.clicks.filter(button => button.children === 'Видео и контент').length, 1)
  assert.ok(state.clicks.some(button => button.children === 'Видео и контент' && button['aria-pressed'] === true))
@@ -146,10 +156,10 @@ test('home and archive collapse only known duplicate categories and retain legac
  assert.match(html, /По запросу пока пусто/)
  state.clicks.find(button => button.children === 'Будущая рубрика').onClick()
  html = render(posts)
- assert.equal(state.view.category, 'Будущая рубрика')
+ assert.equal(state.compactView.category, 'Будущая рубрика')
  assert.equal((html.match(/<article /g) || []).length, 1)
- state.clicks.find(button => button['aria-label'] === 'Сбросить фильтры публикаций').onClick()
- assert.deepEqual(state.view, defaults)
+ state.clicks.find(button => button['aria-label'] === 'Сбросить выбранные фильтры').onClick()
+ assert.deepEqual(state.compactView, defaults)
 })
 
  test('news cards normalize visible dashes without rewriting article data', async () => {
@@ -168,6 +178,8 @@ test('news tab is content first with collapsed controls even for an active saved
  assert.match(html, /<details class="reader-filter-disclosure group mb-3"/)
  assert.doesNotMatch(html, /<details[^>]+open/)
  assert.match(html, /<article /)
+ assert.match(html, /aria-label="Поиск в новостях"/)
+ assert.doesNotMatch(html, /Поиск в блоге/)
  state.view = {...defaults, filter:'saved', query:'Новость'}; state.saved=[1]
  html = render([], false)
  assert.doesNotMatch(html, /<details[^>]+open/)
@@ -178,8 +190,8 @@ test('news tab is content first with collapsed controls even for an active saved
  assert.deepEqual(state.view, defaults)
 })
 
-test('news tab keeps its heading available to assistive technology without repeating tab chrome', async () => {
+test('news tab has a visible page heading', async () => {
  const source = await readFile(new URL('../src/screens/Blog.tsx', import.meta.url), 'utf8')
- assert.match(source, /<h1 className="sr-only">Новости<\/h1>/)
+ assert.match(source, /<h1 className="reader-section-title mb-3">Новости<\/h1>/)
  assert.doesNotMatch(source, /<header/)
 })

@@ -29,7 +29,7 @@ export function AcademyFiles({ lessonCode, onChange, initialFileIds = [] }: { le
       // Same multipart PUT protocol as Supabase uploadToSignedUrl. Do not set Content-Type: the browser supplies its boundary.
       const body = new FormData(); body.append('cacheControl', '3600'); body.append('', new Blob([file], { type: mime }), file.name)
       const response = await fetch(signed.signed_url, { method: 'PUT', headers: { 'x-upsert': 'false' }, body })
-      if (!response.ok) throw new Error('Хранилище не приняло файл. Попробуйте ещё раз.')
+      if (!response.ok) throw new Error('Хранилище не приняло файл. Попробуй ещё раз.')
       await academyRequest('file_finalize', { file_id: signed.file_id })
       const next = [...files, { id: signed.file_id, name: file.name }]; setFiles(next); onChange(next.map(item => item.id))
     } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось загрузить файл.') } finally { setBusy(false) }

@@ -45,3 +45,10 @@ test('an ordinary new heading ends a preceding practical callout without losing 
  assert.match(parts[1].text,/^## Почему это работает/)
  assert.match(parts[1].text,/`inline code`/)
 })
+
+test('a denied lesson links to its course without claiming the denial is always enrollment', async () => {
+ const source = await (await import('node:fs/promises')).readFile(new URL('../src/screens/academy/Learning.tsx', import.meta.url), 'utf8')
+ assert.match(source, /errorCode === 'enrollment_required'.*Сначала запишись на курс/)
+ assert.match(source, /errorCode === 'access_forbidden'.*Материал пока недоступен/)
+ assert.match(source, /go\('\/courses\/' \+ courseCode\)/)
+})

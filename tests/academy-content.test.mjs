@@ -3,13 +3,52 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {PGlite} from '@electric-sql/pglite'
 import {composeLearningCatalog,contentSql,loadAuthoredPacks} from '../scripts/academy-content.mjs'
+import {academyDemoSample} from '../scripts/academy-demo-sample.mjs'
 import {createAcademyEngine} from '../src/lib/academy-domain.ts'
+import {createAcademySampleStorage} from '../src/lib/academy-storage.ts'
 import {academyReleasePlan} from '../scripts/academy-release.mjs'
 const read=async path=>JSON.parse(await readFile(new URL(path,import.meta.url),'utf8'))
 const base=await read('../content/ai-academy/catalog.normalized.json')
 const packs=await loadAuthoredPacks()
 const expectedLessons=packs.length*16
 const catalog=composeLearningCatalog(base,packs)
+test('public Academy sample can be completed without a reviewer or answer keys and preserves local progress', async () => {
+ const seed = academyDemoSample(catalog)
+ assert.deepEqual(seed, await read('../content/ai-academy/demo.sample.json'))
+ assert.ok(seed.entities.every(node => !['assessment', 'rubric'].includes(node.kind)))
+ assert.doesNotMatch(JSON.stringify(seed), /"(?:answer|answer_key|correct|accepted_answers|assessment)"\s*:/)
+
+ const actor = { id: 1, is_admin: false }
+ const codes = seed.entities.filter(node => node.kind === 'lesson').map(node => node.code)
+ assert.equal(codes.length, 4)
+ const original = createAcademyEngine(seed, { load: () => undefined, save() {} })
+ await assert.rejects(original(actor, 'lesson', { code: codes[0] }), /enrollment_required/)
+ const originalLesson = catalog.entities.find(node => node.code === codes[0])
+ const oldSnapshot = {
+  ...seed, sample_revision: undefined,
+  entities: seed.entities.map(node => node.code === codes[0] ? originalLesson : node),
+  enrollments: [{ id: 'existing-enrollment', user_id: actor.id, course_code: 'CORE-000', state: 'active' }],
+  progress: [{ user_id: actor.id, lesson_code: codes[0], state: 'completed' }],
+  submissions: [], attempts: [], placements: [], certificates: [], audit: [],
+ }
+ let stored = JSON.stringify(oldSnapshot)
+ const persistence = { getItem: () => stored, setItem: (key, value) => { stored = value } }
+ const api = createAcademyEngine(seed, createAcademySampleStorage(persistence, 'sample', seed))
+ assert.equal((await api(actor, 'course', { code: 'CORE-000' })).progress.completed, 1)
+ for (const code of codes) {
+  const lesson = await api(actor, 'lesson', { code })
+  assert.equal(lesson.assessment, null)
+  if (code === codes.at(-1)) assert.match(JSON.stringify(lesson.blocks), /независимым подтверждением/)
+  await api(actor, 'complete', { code })
+ }
+ const reopened = createAcademyEngine(seed, createAcademySampleStorage(persistence, 'sample', seed))
+ const [enrollment] = (await reopened(actor, 'my')).enrollments
+ assert.equal(enrollment.id, 'existing-enrollment')
+ assert.equal(enrollment.progress.completed, 4)
+ assert.equal(enrollment.progress.total, 4)
+ assert.equal(enrollment.state, 'completed')
+})
+
 test('authored courses contain substantive lessons, source links and distinct practical work',()=>{
  assert.equal(catalog.entities.filter(n=>n.kind==='lesson'&&n.state==='published').length,expectedLessons)
  assert.equal(catalog.entities.filter(n=>n.kind==='lesson'&&n.state==='outline').length,448-expectedLessons)

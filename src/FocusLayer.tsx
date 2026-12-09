@@ -35,7 +35,27 @@ export function FocusLayer({ active, label, children, onClose, className = 'abso
       return el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[hidden], [inert], [aria-hidden="true"]') &&
         visibility !== 'hidden' && visibility !== 'collapse' && el.getClientRects().length > 0
     })
-    const focus = () => (available()[0] ?? root).focus({ preventScroll: true })
+    const Observer = root.ownerDocument?.defaultView?.MutationObserver
+    const observer = Observer ? new Observer(() => {
+      if (document.activeElement === root) focusContent()
+    }) : undefined
+    const focusContent = () => {
+      const target = available().find(el => !el.closest('[data-main-nav]'))
+      if (!target) return false
+      observer?.disconnect()
+      target.focus({ preventScroll: true })
+      return true
+    }
+    const focus = () => {
+      if (focusContent()) return
+      // Keep focus in the dialog while Suspense replaces its loading state.
+      root.focus({ preventScroll: true })
+      observer?.observe(root, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ['hidden', 'inert', 'aria-hidden', 'disabled', 'tabindex', 'style'],
+      })
+    }
     if (!root.contains(document.activeElement)) focus()
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && onClose) { event.preventDefault(); event.stopPropagation(); onClose(); return }
@@ -46,10 +66,14 @@ export function FocusLayer({ active, label, children, onClose, className = 'abso
         ;(event.shiftKey ? items.at(-1) ?? root : items[0] ?? root).focus({ preventScroll: true })
       }
     }
-    const focusin = (event: FocusEvent) => { if (!root.contains(event.target as Node)) focus() }
+    const focusin = (event: FocusEvent) => {
+      if (!root.contains(event.target as Node)) focus()
+      else if (event.target !== root) observer?.disconnect()
+    }
     document.addEventListener('keydown', keydown, true)
     document.addEventListener('focusin', focusin)
     return () => {
+      observer?.disconnect()
       document.removeEventListener('keydown', keydown, true)
       document.removeEventListener('focusin', focusin)
     }

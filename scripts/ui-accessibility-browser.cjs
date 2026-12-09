@@ -9,22 +9,41 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
  const failures=[],results=[]
  await fs.mkdir(output,{recursive:true})
  try {
-  for (const width of [390,1024]) for (const scenario of ['focus','bonus','bonus-space','bonus-pointer','contrast']) {
+  for (const scenario of ['focus','bonus','bonus-space','bonus-pointer','contrast'])
+   for (const width of scenario==='focus'?[320,390,1024]:[390,1024])
+   for (const theme of scenario==='focus'?['light','dark']:['light']) {
    if(process.env.UI_CASE && scenario!==process.env.UI_CASE)continue
-   const page=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'})
+   const page=await browser.newPage({viewport:{width,height:width===320?640:844},colorScheme:theme,reducedMotion:'reduce'})
    page.setDefaultTimeout(10000)
    try {
     await page.goto(process.env.UI_ORIGIN || 'http://127.0.0.1:5173/?demo')
     await page.waitForLoadState('networkidle')
     await page.waitForFunction(async()=> (await import('/src/store.ts')).useStore.getState().phase==='ok')
     if(scenario==='focus') {
-     await page.evaluate(async()=> (await import('/src/store.ts')).useStore.getState().setTab('blog'))
+     let releaseLesson
+     const lessonPending = new Promise(resolve => { releaseLesson = resolve })
+     await page.route('**/src/screens/Lesson.tsx*', async route => {
+      await lessonPending
+      await route.continue()
+     })
+     const homeOpener=page.getByRole('button',{name:/Читать публикацию:/}).first()
+     await homeOpener.focus();await homeOpener.press('Enter')
+     const articleDialog=page.getByRole('dialog',{name:'Публикация',exact:true})
+     const post=page.getByRole('region',{name:'Новость'})
+     try {
+      await articleDialog.getByRole('status').filter({hasText:'Загружаем'}).waitFor()
+      assert.equal(await articleDialog.evaluate(el=>el===document.activeElement),true,'the dialog owns focus while the lesson chunk loads')
+     } finally { releaseLesson() }
+     await page.waitForFunction(()=>document.activeElement?.closest('[aria-label="Новость"]'))
+     await post.getByRole('button',{name:'Назад',exact:true}).press('Enter')
+     await page.waitForFunction(()=>document.querySelectorAll('[data-focus-layer]').length===0)
+     assert.equal(await homeOpener.evaluate(el=>el===document.activeElement),true,'Back restores the Home card')
+     await page.getByRole('navigation',{name:'Основные разделы',exact:true}).getByRole('button',{name:'Новости',exact:true}).click()
+     await page.getByRole('heading',{name:'Новости',level:1,exact:true}).waitFor()
      const opener=page.getByRole('button',{name:/Читать публикацию:/}).first()
      await opener.focus();await opener.press('Enter')
-     const post=page.getByRole('region',{name:'Публикация блога'})
      await post.waitFor()
      assert.equal(await post.evaluate(el=>el.contains(document.activeElement)),true,'opening must focus the article')
-     const articleDialog=page.getByRole('dialog',{name:'Публикация',exact:true})
      const nav=page.getByRole('navigation',{name:'Основные разделы',exact:true,includeHidden:true})
      assert.equal(await nav.count(),1,'only the active screen mounts its navigation')
      const articleNav=articleDialog.getByRole('navigation',{name:'Основные разделы',exact:true})
@@ -52,6 +71,7 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
      await post.getByRole('button',{name:'Назад',exact:true}).click()
      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')?.startsWith('Читать публикацию:'))
      await page.waitForFunction(()=>document.querySelectorAll('[data-focus-layer]').length===0)
+     assert.equal(await opener.evaluate(el=>el===document.activeElement),true,'Back restores the News card')
     } else if(scenario.startsWith('bonus')) {
      await page.evaluate(async()=>{const {api}=await import('/src/lib/api.ts');const original=api.daily;window.dailyCalls=0;api.daily=async()=>{window.dailyCalls++;await new Promise(r=>setTimeout(r,500));return original()}})
      const bonus=page.getByRole('button',{name:/бонус дня/})
@@ -76,10 +96,10 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
       return stops.flatMap(gradient=>gradient.slice(1).flatMap((end,i)=>Array.from({length:101},(_,j)=>gradient[i].map((v,k)=>v+(end[k]-v)*j/100)))).map(c=>(Math.max(lum(c),lum(color))+.05)/(Math.min(lum(c),lum(color))+.05))
      });assert.ok(ratios.every(r=>r>=4.5),`CTA contrast: ${ratios}`)
     }
-    await page.screenshot({path:path.join(output,`${scenario}-${width}.png`)})
-    console.log(`PASS ${scenario} ${width}`)
-    results.push({scenario,width,passed:true})
-   } catch(e){failures.push(`${scenario} ${width}: ${e.message}`);console.error(e.stack);console.error(await page.evaluate(()=>({active:document.activeElement?.outerHTML.slice(0,250),layers:[...document.querySelectorAll('[data-focus-layer]')].map(e=>({label:e.getAttribute('aria-label'),inert:e.inert}))})));console.error(`FAIL ${failures.at(-1)}`)} finally{await page.close()}
+    await page.screenshot({path:path.join(output,`${scenario}-${width}-${theme}.png`)})
+    console.log(`PASS ${scenario} ${width} ${theme}`)
+    results.push({scenario,width,theme,passed:true})
+   } catch(e){failures.push(`${scenario} ${width} ${theme}: ${e.message}`);console.error(e.stack);console.error(await page.evaluate(()=>({active:document.activeElement?.outerHTML.slice(0,250),layers:[...document.querySelectorAll('[data-focus-layer]')].map(e=>({label:e.getAttribute('aria-label'),inert:e.inert}))})));console.error(`FAIL ${failures.at(-1)}`)} finally{await page.close()}
   }
  }finally{await browser.close()}
  await fs.writeFile(path.join(output,'checks.json'),JSON.stringify({results,failures},null,2))

@@ -50,5 +50,10 @@ test('home next-action UI has one primary CTA, route options remain accessible w
   assert.match(html,/<details/);assert.match(html,/<fieldset/);assert.match(html,/aria-pressed="true"/)
   assert.match(html,/не подтверждают навык и не открывают платный доступ/)
   assert.equal((html.match(/bg-violet px-3/g)||[]).length,1)
+  assert.doesNotMatch(html,/Моя цель/)
+  globalThis.__learningNext.readFreeAttempts = () => beginnerGuides.map(guide => guide.id)
+  // Recompile because the harness binds dependency values when the module loads.
+  const { LearningNext: AfterFree } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}#after-free`)
+  assert.match(renderToStaticMarkup(createElement(AfterFree)), /Моя цель/)
  }finally{delete globalThis.__learningNext}
 })

@@ -116,7 +116,7 @@ test('single compact layout exposes separate real action, pet and settings; anim
   selectedCue='post:8'
   html=renderToStaticMarkup(createElement(Companion,{userId:1}))
   assert.ok(html.includes(`<span class="og-dots-detail">${title}</span>`));assert.match(html,/Прочитать реплику/)
-  assert.equal((html.match(/<button/g)||[]).length,4);assert.match(html,/Читать статью/)
+  assert.equal((html.match(/<button/g)||[]).length,4);assert.match(html,/Читать новость/)
  }finally{delete globalThis.__companionHarness}
  assert.match(source,/current\.autoChanges \+ 1/);assert.match(source,/window\.clearTimeout/);assert.match(source,/moving && !hovered && !focused/)
  assert.match(source,/!covered/);assert.match(source,/data-reacting=\{moving && reaction/);assert.match(source,/pointerType !== 'mouse'/);assert.match(source,/previousClaim.current === false && me\?\.daily_claimed === true/)
@@ -145,6 +145,15 @@ test('public seasonal practice is available without a backend reward campaign',(
  const cue=companionCues([],null,[],Date.parse('2026-11-13T19:00:00Z')).find(c=>c.id==='season:2026-11-14')
  assert.deepEqual(cue.target,{type:'advent-season'})
  assert.equal(companionCues([],null,[],Date.parse('2027-01-05T19:00:00Z')).some(c=>c.id.startsWith('season:')),false)
+})
+
+test('while the real advent runs Dots does not invite to a second calendar',()=>{
+ const now=Date.parse('2026-12-03T19:00:00Z')
+ const advent={start:'2026-11-27',days:53,today:7,today_open:false}
+ const cues=companionCues([],advent,[],now)
+ assert.equal(cues.some(c=>c.id.startsWith('season:')),false)
+ assert.equal(cues.some(c=>c.tone==='advent'&&c.target.type==='advent'),true)
+ assert.equal(companionCues([],null,[],now).some(c=>c.id.startsWith('season:')),true)
 })
 
 test('Open Bot Avatar preferences survive storage and reject unknown values without losing old looks', () => {
