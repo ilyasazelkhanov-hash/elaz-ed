@@ -39,6 +39,14 @@ test('actual reader blocks stale hashes and unmounted results while preserving s
   assert.ok(nodes(practice).some(n=>n.type===Markdown&&n.props.text.includes('Модель отвечает, ученик проверяет')))
   assert.ok(nodes(tree).some(n=>n.type===Journey),'verified training remains available alongside the full source')
   assert.ok(nodes(tree).some(n=>n.type==='details'&&n.props.className==='og-reader-extra'&&!n.props.open),'learner opens training explicitly')
+  const published=body('B')+'\n\n## Дополнительная практика\n\n### Задание из базы'
+  props.lesson={...props.lesson,body:published}
+  tree=render();flush()
+  assert.ok(nodes(tree).some(n=>n.type===Markdown&&n.props.text===published))
+  assert.ok(!nodes(tree).some(n=>n.props?.['data-og-extra-practice']),'server text suppresses the bundled copy')
+  assert.ok(nodes(tree).some(n=>n.type===Journey),'appending practice preserves the verified interaction')
+  assert.ok(nodes(tree).some(n=>n.props?.taskRevision===practiceReaderRevision(body('B'))))
+  assert.equal(pending.length,2,'appending practice preserves the verification input')
   props.lesson={...props.lesson,body:body('C')};assertSource(render(),'C') // before effect cleanup too
   flush();pending[2].resolve(undefined);await settle();assertSource(render(),'C')
   props.lesson={...props.lesson,body:body('D')};render();flush()
