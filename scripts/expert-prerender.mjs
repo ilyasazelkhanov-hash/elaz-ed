@@ -6,6 +6,8 @@ import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {e, origin, page} from './free-start-prerender.mjs'
 
+import {studioModules} from './expert-modules/studio.mjs'
+
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 export const EXPERT_PATH = '/ilyas'
 export const EXPERT_CONTENT = 'content/expert/ilyas.json'
@@ -36,6 +38,10 @@ const button = (value, name) => ({label: text(value?.label, `${name}.label`, 40)
 
 /** Returns a checked copy of the content file or throws: a broken page must stop the build, not reach the site. */
 export function checkExpert(source) {
+ const modules = [...new Set(list(source?.modules ?? [], 'modules', 0, 2))]
+ for (const id of modules) {
+  if (typeof id !== 'string' || !Object.hasOwn(studioModules, id)) throw new Error('Expert page: unknown studio module')
+ }
  const description = text(source?.description, 'description', 200)
  if (description.length < 60) throw new Error('Expert page: description must be at least 60 characters for a link preview')
  const demos = list(source.demos ?? [], 'demos', 0, demoLinks.size).map((item, index) => {
@@ -44,6 +50,7 @@ export function checkExpert(source) {
   return {id: item.id, label: text(item.label, field + '.label', 40), text: text(item.text, field + '.text', 200)}
  })
  return {
+  modules,
   name: text(source.name, 'name', 60),
   tagline: text(source.tagline, 'tagline', 60),
   description,
@@ -80,6 +87,8 @@ const cta = content => `<div class="cta"><a class="btn main" href="${e(content.p
 function expertPage(content) {
  const title = `${content.name}: ${content.tagline}`
  const sameAs = [...new Set([content.primary.href, content.secondary.href, content.channel?.href].filter(link => link?.startsWith('https://t.me/')))]
+ const modules = content.modules.map(id => studioModules[id])
+ const studio = modules.map(module => module.render({contact: 'https://t.me/elazart'})).join('\n')
  const sections = [
   `<h2>${e(content.offersTitle)}</h2>
 <ul class="plain">${content.offers.map(offer => `<li class="card"><a href="${e(offer.href)}"${external(offer.href)}><b>${e(offer.title)}</b><span>${e(offer.text)}</span><small>${e(offer.label)}</small></a></li>`).join('')}</ul>`,
@@ -93,11 +102,13 @@ function expertPage(content) {
 <ul class="plain"><li class="card"><a href="${e(content.channel.href)}"${external(content.channel.href)}><b>${e(content.channel.label)}</b><span>${e(content.channel.text)}</span></a></li></ul>` : '',
  ].filter(Boolean)
  return {
+  headAssets: modules.map(module => module.assets).join('\n'),
   pathname: EXPERT_PATH, title, description: content.description, image: '/og/ilyas.png', type: 'profile', note: content.note, sourceDefault: 'me',
   ld: {'@context': 'https://schema.org', '@type': 'ProfilePage', inLanguage: 'ru', mainEntity: {'@type': 'Person', name: content.name, description: content.description, ...(sameAs.length ? {sameAs} : {})}},
   body: `<p class="crumbs"><a href="/start">OG CRE8R²</a> · Автор</p>
 <h1>${e(title)}</h1>
 <p class="lead">${e(content.lead)}</p>
+${studio}
 ${content.facts.length ? `<ul class="facts">${content.facts.map(fact => `<li>${e(fact)}</li>`).join('')}</ul>\n` : ''}${cta(content)}
 ${sections.join('\n')}
 ${cta(content)}`,

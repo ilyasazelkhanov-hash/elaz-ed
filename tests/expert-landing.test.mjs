@@ -4,6 +4,7 @@ import {access, mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises'
 import {readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
+import {runInNewContext} from 'node:vm'
 import {buildExpertPage, buildRobots, buildSitemap, checkExpert, EXPERT_CONTENT, EXPERT_PATH, prerenderExpert, publicPagePaths} from '../scripts/expert-prerender.mjs'
 import {buildFreeStartPages} from '../scripts/free-start-prerender.mjs'
 import {scanText} from '../scripts/copy-slop.mjs'
@@ -34,13 +35,16 @@ test('the author page carries a complete link preview and one canonical address'
 
 test('the page works without JavaScript, links only to known addresses and follows the copy rules', () => {
  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
- assert.equal(scripts.length, 2)
+ assert.equal(scripts.length, 4)
  assert.match(scripts[0][1], /type="application\/ld\+json"/)
  assert.equal(scripts[1][1], ' defer src="/entry-source.js" data-default="me"'); assert.equal(scripts[1][2], '')
+ assert.deepEqual(scripts.slice(2).map(script => script[1]), [' defer src="/expert/scene.js"', ' defer src="/expert/brief.js"'])
+ assert.match(html, /<form class="card" data-og-brief[^>]+ hidden>/)
+ assert.match(html, /<img src="\/og\/image-brief\.png"/)
  const data = JSON.parse(scripts[0][2])
  assert.equal(data['@type'], 'ProfilePage'); assert.equal(data.mainEntity['@type'], 'Person'); assert.equal(data.mainEntity.name, content.name)
  for (const link of data.mainEntity.sameAs ?? []) assert.match(link, /^https:\/\/t\.me\/(?:OGCRE8R|elazart)$/)
- assert.doesNotMatch(html, /\son[a-z]+=|javascript:|<iframe|<form|<img|https?:\/\/(?!elaz-ed\.vercel\.app|t\.me\/(?:elazart_bot|OGCRE8R|elazart)\b|schema\.org)/)
+ assert.doesNotMatch(html, /\son[a-z]+=|javascript:|<iframe|https?:\/\/(?!elaz-ed\.vercel\.app|t\.me\/(?:elazart_bot|OGCRE8R|elazart)\b|schema\.org)/)
  const publicPages = new Set([EXPERT_PATH, ...buildFreeStartPages().keys()])
  const demos = new Set([
   '/?platform=&amp;demo=&amp;mode=club&amp;industry=coffee',
@@ -62,7 +66,8 @@ test('the page works without JavaScript, links only to known addresses and follo
 })
 
 test('both buttons repeat after the content', () => {
- const buttons = [...html.matchAll(/<a class="btn (main|alt)" href="([^"]+)"/g)].map(match => `${match[1]} ${match[2]}`)
+ const withoutStudio = buildExpertPage({...content, modules: []}, {siteUrl: SITE})
+ const buttons = [...withoutStudio.matchAll(/<a class="btn (main|alt)" href="([^"]+)"/g)].map(match => `${match[1]} ${match[2]}`)
  assert.deepEqual(buttons, [`main ${content.primary.href}`, `alt ${content.secondary.href}`, `main ${content.primary.href}`, `alt ${content.secondary.href}`])
 })
 
@@ -129,4 +134,85 @@ test('hosting serves the page before the app shell catches the route', () => {
  const index = sources.indexOf(EXPERT_PATH)
  assert.ok(index >= 0 && index < shell)
  assert.equal(rewrites[index].destination, `${EXPERT_PATH}/index.html`)
+})
+
+test('the scene and brief can be removed independently from the author page', () => {
+ for (const id of ['scene', 'brief']) {
+  const other = id === 'scene' ? 'brief' : 'scene'
+  const page = buildExpertPage({...content, modules: [id]}, {siteUrl: SITE})
+  assert.ok(page.includes(`/expert/${id}.js`))
+  assert.ok(!page.includes(`/expert/${other}.js`))
+  assert.ok(page.includes(`data-og-${id}`))
+  assert.ok(!page.includes(`data-og-${other}`))
+  assert.ok(page.includes(`href="${content.primary.href}"`))
+ }
+ assert.throws(() => checkExpert({...content, modules: ['constructor']}), /unknown studio module/)
+})
+
+test('the composition question gives feedback for both choices and keeps the free exercise', () => {
+ const modules = buildExpertPage({...content, modules: ['scene']}, {siteUrl: SITE})
+ assert.match(modules, /<legend>Какой кадр выбрать, если зритель на телефоне должен разглядеть экран\?<\/legend>/)
+ assert.match(modules, /value="wide"><label/)
+ assert.match(modules, /value="detail"><label/)
+ assert.match(modules, /data-og-shot-feedback="wide">Общий план знакомит с темой/)
+ assert.match(modules, /data-og-shot-feedback="detail">Для деталей лучше акцент на экране/)
+ assert.match(modules, /data-og-shot-status role="status"/)
+ assert.match(modules, /href="\/start\/image-brief">Сделать самому/)
+})
+
+const setupBrief = clipboard => {
+ const script = readFileSync(new URL('public/expert/brief.js', root), 'utf8')
+ const events = {}, buttonEvents = {}, navigation = []
+ const task = {value: '  Проверь на телефоне.\nОставь пример.  '}, type = {value: 'Клуб'}
+ const status = {textContent: ''}
+ const manualText = {value: '', focused: false, selected: false, focus() { this.focused = true }, select() { this.selected = true }}
+ const manual = {hidden: true, querySelector: () => manualText}
+ const button = {addEventListener: (name, callback) => { buttonEvents[name] = callback }}
+ const elements = {'[data-og-brief-copy]': button, '[data-og-brief-manual]': manual, '[data-og-brief-status]': status}
+ const form = {
+  elements: {task, type}, hidden: true, dataset: {contact: 'https://t.me/elazart'},
+  querySelector: selector => elements[selector],
+  reportValidity: () => Boolean(task.value && type.value),
+  addEventListener: (name, callback) => { events[name] = callback },
+ }
+ runInNewContext(script, {document: {querySelector: () => form}, navigator: {clipboard}, URL, location: {assign: value => navigation.push(value)}})
+ return {form, task, navigation, status, manual, manualText, copy: buttonEvents.click, events}
+}
+
+test('copy and Telegram use the same validated multiline brief without automatic navigation on copy', async () => {
+ const clipboard = {written: [], writeText(text) { this.written.push(text) }}
+ const {form, task, navigation, status, copy, events} = setupBrief(clipboard)
+ assert.equal(form.hidden, false)
+ await copy()
+ assert.equal(navigation.length, 0)
+ assert.equal(status.textContent, 'Бриф скопирован.')
+ const copied = clipboard.written[0]
+ assert.match(copied, /Проект: Клуб\nЗадача: Проверь на телефоне\.\nОставь пример\.$/)
+ events.submit({preventDefault() {}})
+ assert.equal(navigation[0].origin + navigation[0].pathname, 'https://t.me/elazart')
+ assert.equal(navigation[0].searchParams.get('text'), copied)
+ task.value = '   '
+ await copy()
+ assert.equal(clipboard.written.length, 1)
+ assert.equal(navigation.length, 1)
+})
+
+test('clipboard failure offers selected text and an edit clears the stale manual copy', async () => {
+ const modules = buildExpertPage({...content, modules: ['brief']}, {siteUrl: SITE})
+ assert.match(modules, /type="button" data-og-brief-copy>Скопировать бриф/)
+ assert.match(modules, /for="og-brief-text">Текст брифа для ручного копирования/)
+ assert.match(modules, /data-og-brief-status role="status"/)
+ const {manual, manualText, status, task, navigation, copy, events} = setupBrief({async writeText() { throw new Error('denied') }})
+ await copy()
+ assert.equal(manual.hidden, false)
+ assert.equal(manualText.focused, true)
+ assert.equal(manualText.selected, true)
+ assert.match(manualText.value, /Проект: Клуб\nЗадача: Проверь на телефоне\.\nОставь пример\.$/)
+ assert.match(status.textContent, /скопировать не удалось/)
+ task.value = 'Другой бриф'
+ events.input({target: task})
+ assert.equal(manual.hidden, true)
+ assert.equal(manualText.value, '')
+ assert.equal(status.textContent, '')
+ assert.equal(navigation.length, 0)
 })
