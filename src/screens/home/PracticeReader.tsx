@@ -21,6 +21,7 @@ export type PracticeReaderProps = {
 }
 
 const READER_NAV_INSET = 76
+const PUBLISHED_PRACTICE = '\n\n## Дополнительная практика\n\n'
 
 /** Receives an authorized lesson body. This component never imports the paid books. */
 export function PracticeReader(props: PracticeReaderProps) {
@@ -30,18 +31,21 @@ export function PracticeReader(props: PracticeReaderProps) {
 function Reader({course, lesson, index, total, userId, children}: PracticeReaderProps) {
  const [verified,setVerified]=useState<{body:string;key:string;value:OGLessonInteraction}|null>(null)
  const interactionKey=course.key+'/'+lesson.key
- const additionalPractice=extraPracticeByLesson[interactionKey]
- const interaction=verified?.body===lesson.body&&verified.key===interactionKey?verified.value:undefined
+ const practiceStart=lesson.body.indexOf(PUBLISHED_PRACTICE)
+ // The appended section leaves the original exercise and its saved work compatible.
+ const originalBody=practiceStart<0?lesson.body:lesson.body.slice(0,practiceStart)
+ const additionalPractice=practiceStart<0?extraPracticeByLesson[interactionKey]:undefined
+ const interaction=verified?.body===originalBody&&verified.key===interactionKey?verified.value:undefined
  useEffect(()=>{
   let active=true
   setVerified(null)
-  void ogLessonInteraction(course.key,lesson.key,lesson.body).then(value=>{
-   if(active&&value)setVerified({body:lesson.body,key:interactionKey,value})
+  void ogLessonInteraction(course.key,lesson.key,originalBody).then(value=>{
+   if(active&&value)setVerified({body:originalBody,key:interactionKey,value})
   })
   return ()=>{active=false}
- },[course.key,lesson.key,lesson.body,interactionKey])
- const content = useMemo(() => practiceSections(lesson.body), [lesson.body])
- const revision = useMemo(() => practiceReaderRevision(lesson.body), [lesson.body])
+ },[course.key,lesson.key,originalBody,interactionKey])
+ const content = useMemo(() => practiceSections(originalBody), [originalBody])
+ const revision = useMemo(() => practiceReaderRevision(originalBody), [originalBody])
  return <article className="og-reader og-reader-continuous" data-og-lesson>
   <header className="og-reader-heading">
    <div className="og-reader-meta"><span>Урок {index + 1} из {total}</span><span><Clock3 size={14}/>{lesson.minutes} мин</span></div>
