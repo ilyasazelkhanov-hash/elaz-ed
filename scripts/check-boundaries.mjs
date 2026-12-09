@@ -3,7 +3,7 @@
 // Существующие нарушения заморожены в scripts/boundaries.baseline.json и могут только убывать.
 //
 //   node scripts/check-boundaries.mjs                  проверка (код 1 при новых нарушениях)
-//   node scripts/check-boundaries.mjs --prune-baseline убрать из базы исчезнувшие записи
+//   node scripts/check-boundaries.mjs --prune-baseline убрать из базы исчезнувшие записи и записать ослабевшие связи
 //   node scripts/check-boundaries.mjs --update-baseline убрать исчезнувшие и добавить новые с reason "TODO"
 //   node scripts/check-boundaries.mjs --zone <путь>... показать зону файла
 //   --root <папка> --baseline <файл> --json --strict (предупреждения ?demo становятся ошибками)
@@ -128,6 +128,13 @@ export function extractImports(src, file = '') {
   return out
 }
 
+const PATH_LITERAL = /^\.{1,2}\/[\w@.\-/]+$/
+
+/** Относительные пути в обычных строках: тесты читают файлы так, например readFileSync(new URL(path, import.meta.url)). */
+export function extractPathReads(src) {
+  return lex(src).literals.filter(item => !item.template && PATH_LITERAL.test(item.value)).map(item => ({ spec: item.value, line: lineAt(src, item.start) }))
+}
+
 // ---------- Файлы и граф ----------
 
 const rel = (root, file) => path.relative(root, file).replaceAll('\\', '/')
@@ -160,13 +167,17 @@ function resolveSpec(root, fromFile, spec) {
   return hit ? rel(root, hit) : null
 }
 
-/** Рёбра импорта между файлами репозитория (только относительные пути, пакеты не учитываются). */
+/**
+ * Рёбра импорта между файлами репозитория (только относительные пути, пакеты не учитываются).
+ * reads: чтения файлов тестами по строке пути, которые не являются импортом. Они нужны только правилу «тест OG».
+ */
 export function buildGraph(root = SCRIPT_ROOT) {
-  const files = collectFiles(root), edges = []
+  const files = collectFiles(root), edges = [], reads = []
   for (const file of files) {
     const from = rel(root, file)
     let src
     try { src = fs.readFileSync(file, 'utf8') } catch { continue }
+    const own = new Set()
     for (const item of extractImports(src, file)) {
       let to
       if (item.glob) {
@@ -174,10 +185,18 @@ export function buildGraph(root = SCRIPT_ROOT) {
         if (!/^\.{1,2}\//.test(prefix)) continue
         to = rel(root, path.resolve(path.dirname(file), prefix)) + '/'
       } else to = resolveSpec(root, file, item.spec)
-      if (to && to !== from) edges.push({ from, to, kind: item.kind, line: item.line, ...(item.via ? { via: item.via } : {}) })
+      if (to && to !== from) { own.add(to); edges.push({ from, to, kind: item.kind, line: item.line, ...(item.via ? { via: item.via } : {}) }) }
+    }
+    if (!from.startsWith('tests/') || /\.css$/.test(from)) continue
+    for (const item of extractPathReads(src)) {
+      const target = path.resolve(path.dirname(file), item.spec)
+      let stat
+      try { stat = fs.statSync(target) } catch { continue }
+      const to = rel(root, target) + (stat.isDirectory() ? '/' : '')
+      if (to !== from && !own.has(to)) { own.add(to); reads.push({ from, to, kind: 'static', line: item.line, via: 'путь в строке' }) }
     }
   }
-  return { files: files.map(file => rel(root, file)), edges }
+  return { files: files.map(file => rel(root, file)), edges, reads }
 }
 
 // Сводит несколько импортов одной пары в одно ребро с самым сильным видом связи.
@@ -214,7 +233,7 @@ function doorFor(edge, fz) {
 
 function importRules(root, graph) {
   const runners = testRunners(root), out = []
-  for (const edge of mergeEdges(graph.edges)) {
+  for (const edge of mergeEdges([...graph.edges, ...(graph.reads || [])])) {
     const fz = zoneOf(edge.from), tz = zoneOf(edge.to.replace(/\/$/, '/x'))
     if (edge.from.startsWith('Azelkhanov-master/')) {
       // Переносимый мастер самодостаточен: никаких путей за пределы своей папки.
@@ -363,19 +382,23 @@ export function checkBoundaries({ root = SCRIPT_ROOT, baselineFile, strict = fal
   const found = [...importRules(root, graph), ...dataRules(root, graph), ...migrationRules(root), ...demoRules(root, graph)]
   const file = baselineFile || path.join(root, 'scripts/boundaries.baseline.json')
   const baseline = readBaseline(file), known = new Map(baselineEntries(baseline).map(item => [keyOf(item), item]))
-  const fresh = [], frozen = [], problems = []
+  const fresh = [], frozen = [], weaker = [], problems = []
   for (const item of found) {
     const base = known.get(keyOf(item))
     if (!base) fresh.push(item)
     else if (item.kind && base.kind && RANK[item.kind] > RANK[base.kind]) fresh.push({ ...item, stronger: base.kind })
-    else frozen.push(item)
+    else {
+      frozen.push(item)
+      // Связь ослабла (статическая стала ленивой или типовой): база должна запомнить новый уровень, иначе возврат не поймать.
+      if (item.kind && base.kind && RANK[item.kind] < RANK[base.kind]) weaker.push({ ...item, was: base.kind })
+    }
   }
   const foundKeys = new Set(found.map(keyOf))
   const gone = [...known.values()].filter(item => !foundKeys.has(keyOf(item)))
   for (const item of known.values()) if (typeof item.reason !== 'string' || !item.reason.trim() || TODO.test(item.reason)) problems.push(item)
   const errors = fresh.filter(item => item.rule !== 'demo-link' || strict)
   const warnings = fresh.filter(item => item.rule === 'demo-link' && !strict)
-  return { files: graph.files.length, edges: graph.edges.length, found, fresh, frozen, gone, problems, errors, warnings, baselineFile: file, baseline }
+  return { files: graph.files.length, edges: graph.edges.length, found, fresh, frozen, weaker, gone, problems, errors, warnings, baselineFile: file, baseline }
 }
 
 // ---------- Вывод ----------
@@ -392,6 +415,7 @@ const RULE_TEXT = {
 function describe(item) {
   const head = `[${RULE_TEXT[item.rule](item)}]`
   if (item.rule === 'import' || item.rule === 'test-og' || item.rule === 'master-standalone') {
+    if (item.via === 'путь в строке') return `${head} ${item.from}:${item.line} читает ${item.to} (путь в строке)`
     const how = item.stronger ? ` (было ${KIND_TEXT[item.stronger]}, стало ${KIND_TEXT[item.kind]})` : ` (${KIND_TEXT[item.kind]}${item.via ? ', через ' + item.via : ''})`
     return `${head} ${item.from}:${item.line} импортирует ${item.to}${how}`
   }
@@ -436,14 +460,21 @@ function report(result) {
     lines.push(`Исчезло замороженных записей: ${result.gone.length}. Хорошая новость: удали их из базы командой node scripts/check-boundaries.mjs --prune-baseline.`)
     for (const item of result.gone) lines.push('  ушло: ' + keyOf(item).replaceAll('|', ' '))
   }
+  if (result.weaker.length) {
+    lines.push(`Ослабло замороженных связей: ${result.weaker.length}. Запиши новый уровень командой node scripts/check-boundaries.mjs --prune-baseline, чтобы возврат к прежнему уровню снова падал.`)
+    for (const item of result.weaker) lines.push(`  ослабла: ${keyOf(item).replaceAll('|', ' ')} (было ${KIND_TEXT[item.was]}, стало ${KIND_TEXT[item.kind]})`)
+  }
   if (result.frozen.length) lines.push(`Заморожено (известный долг, смотри reason в базе): ${zoneSummary(result.frozen)}.`)
   lines.push(`check-boundaries: ${result.files} файлов, ${result.edges} импортов, ${result.frozen.length} замороженных записей, ${result.errors.length} новых нарушений, ${result.warnings.length} предупреждений, ${result.gone.length} исчезнувших.`)
   return lines.join('\n')
 }
 
 function writeBaseline(result, { add }) {
-  const current = new Set(result.found.map(keyOf))
-  const entries = baselineEntries(result.baseline).filter(item => current.has(keyOf(item)))
+  const current = new Map(result.found.map(item => [keyOf(item), item]))
+  const entries = baselineEntries(result.baseline).filter(item => current.has(keyOf(item))).map(item => {
+    const now = current.get(keyOf(item))
+    return now.kind && item.kind && RANK[now.kind] < RANK[item.kind] ? { ...item, kind: now.kind } : item
+  })
   if (add) for (const item of result.fresh) {
     const index = entries.findIndex(entry => keyOf(entry) === keyOf(item))
     if (index >= 0) entries[index] = { ...entries[index], kind: item.kind, reason: `TODO: связь стала сильнее (было ${KIND_TEXT[item.stronger]}). ${entries[index].reason || ''}`.trim() }
@@ -481,7 +512,7 @@ if (process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === fileURLTo
     console.log(report(after))
     process.exitCode = after.errors.length || after.problems.length ? 1 : 0
   } else if (args.includes('--json')) {
-    console.log(JSON.stringify({ files: result.files, edges: result.edges, errors: result.errors, warnings: result.warnings, frozen: result.frozen.length, gone: result.gone, problems: result.problems }, null, 1))
+    console.log(JSON.stringify({ files: result.files, edges: result.edges, errors: result.errors, warnings: result.warnings, frozen: result.frozen.length, weaker: result.weaker, gone: result.gone, problems: result.problems }, null, 1))
     process.exitCode = result.errors.length || result.problems.length ? 1 : 0
   } else {
     console.log(report(result))

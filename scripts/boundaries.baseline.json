@@ -213,6 +213,13 @@
   },
   {
    "rule": "test-og",
+   "from": "tests/api-deadlines.test.mjs",
+   "to": "src/lib/academy.ts",
+   "kind": "static",
+   "reason": "Группа OG test:review-resilience компилирует движок Academy, чтобы проверить сроки её запросов. Найдено по строке пути в тесте. Цель: перенести проверку Academy в test:academy."
+  },
+  {
+   "rule": "test-og",
    "from": "tests/api/rate-limit-database.test.mjs",
    "to": "supabase/migrations/20261016195015_az_master.sql",
    "kind": "static",
@@ -238,6 +245,13 @@
    "to": "content/ai-academy/course-directory.json",
    "kind": "static",
    "reason": "Связи знаний OG сверяются со справочником курсов Academy. Цель: решить, нужен ли OG этот справочник, или перенести проверку в test:academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/og-academy-bridge-draft.test.mjs",
+   "to": "content/ai-academy/catalog.learning.json",
+   "kind": "static",
+   "reason": "Черновик моста OG и Academy (неактивный) сверяет ссылки на уроки с каталогом Academy в группе OG test:og-lesson-interactions. Цель: перенести сверку в test:academy или убрать вместе с черновиком."
   },
   {
    "rule": "test-og",
@@ -325,6 +339,13 @@
   },
   {
    "rule": "test-og",
+   "from": "tests/platform-upload-story.test.mjs",
+   "to": "src/platform-kit/src/screens/Games.tsx",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:review-resilience и читает экран кита по строке пути. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
    "from": "tests/post-navigation.test.mjs",
    "to": "src/screens/academy/Learning.tsx",
    "kind": "static",
@@ -336,6 +357,13 @@
    "to": "supabase/migrations/20261028091000_academy_version_policy.sql",
    "kind": "static",
    "reason": "Тест завершения урока OG сверяет, что Academy пишет прогресс в aa_progress. Цель: перенести эту сверку в test:academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/story-browser-bindings.test.mjs",
+   "to": "src/platform-kit/src/platform/use-story-playback.ts",
+   "kind": "static",
+   "reason": "Группа OG test:review-resilience проверяет одинаковое поведение историй в OG и в копии кита, читает файл кита по строке пути. Цель: часть про кит перенести в группу зоны platform-kit."
   },
   {
    "rule": "test-og",

@@ -114,9 +114,10 @@ test('запрещённые связи во временной копии да�
     const courses = path.join(dir, 'src/screens/Courses.tsx')
     fs.appendFileSync(courses, "\nimport './courses/Catalog'\n")
     const scripts = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
-    scripts.scripts['test:news'] += ' tests/boundary-probe.test.mjs'
+    scripts.scripts['test:news'] += ' tests/boundary-probe.test.mjs tests/boundary-read-probe.test.mjs'
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(scripts, null, 2))
     write(dir, 'tests/boundary-probe.test.mjs', "import '../src/lib/academy.ts'\n")
+    write(dir, 'tests/boundary-read-probe.test.mjs', "import { readFileSync } from 'node:fs'\nfor (const file of ['../src/lib/news-reader.ts', '../src/screens/academy/Learning.tsx']) readFileSync(new URL(file, import.meta.url), 'utf8')\n")
 
     const result = run(['--root', dir, '--json'])
     assert.equal(result.status, 1)
@@ -134,13 +135,16 @@ test('запрещённые связи во временной копии да�
       'migration supabase/migrations/20261210000001_az_probe.sql og_probe ',
       'import src/screens/Courses.tsx src/screens/courses/Catalog.tsx lazy',
       'test-og tests/boundary-probe.test.mjs src/lib/academy.ts ',
+      'test-og tests/boundary-read-probe.test.mjs src/screens/academy/Learning.tsx ',
     ]) assert.ok(errors.includes(expected), `нет ошибки ${expected}\n${errors.join('\n')}`)
+    assert.ok(!errors.some(item => item.includes('src/lib/news-reader.ts')), 'чтение файла OG тестом OG не нарушение')
 
     const text = run(['--root', dir])
     assert.equal(text.status, 1)
     assert.match(text.stdout, /НОВОЕ НАРУШЕНИЕ \[импорт og -> academy\] src\/screens\/BoundaryProbe\.tsx:1 импортирует src\/screens\/academy\/shared\.tsx \(статически\)/)
     assert.match(text.stdout, /Как исправить: OG открывает Academy только через src\/lib\/academy-entry\.ts/)
     assert.match(text.stdout, /\(было лениво, стало статически\)/)
+    assert.match(text.stdout, /\[тест OG -> academy\] tests\/boundary-read-probe\.test\.mjs:2 читает src\/screens\/academy\/Learning\.tsx \(путь в строке\)/)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -168,11 +172,26 @@ test('разрешённые двери, ветки isDemo и исчезнувш
     // Удалённая связь из базы: проверка подсказывает почистить базу, но не падает.
     const courses = path.join(dir, 'src/screens/Courses.tsx')
     fs.writeFileSync(courses, fs.readFileSync(courses, 'utf8').replace("import '../academy.css'\n", ''))
+    // Ослабленная связь (статическая стала типовой): не падает, но база должна запомнить новый уровень.
+    const scope = path.join(dir, 'src/lib/learning-scope.tsx'), scopeSource = fs.readFileSync(scope, 'utf8')
+    assert.match(scopeSource, /^import \{ academyRequest, academyDemoRequest \} from '\.\/academy'$/m)
+    fs.writeFileSync(scope, scopeSource.replace("import { academyRequest, academyDemoRequest } from './academy'", "import type { academyRequest, academyDemoRequest } from './academy'"))
     const result = run(['--root', dir])
     assert.equal(result.status, 0, result.stdout + result.stderr)
     assert.match(result.stdout, / 0 новых нарушений, 0 предупреждений/)
     assert.match(result.stdout, /ушло: import src\/screens\/Courses\.tsx src\/academy\.css/)
+    assert.match(result.stdout, /ослабла: import src\/lib\/learning-scope\.tsx src\/lib\/academy\.ts \(было статически, стало только типы\)/)
     assert.match(result.stdout, /--prune-baseline/)
+    // Храповик: после --prune-baseline возврат к статическому импорту снова падает.
+    assert.equal(run(['--root', dir, '--prune-baseline']).status, 0)
+    const pruned = readBaseline(path.join(dir, 'scripts/boundaries.baseline.json'))
+    assert.equal(pruned.imports.find(item => item.from === 'src/lib/learning-scope.tsx' && item.to === 'src/lib/academy.ts').kind, 'type')
+    assert.ok(!pruned.imports.some(item => item.from === 'src/screens/Courses.tsx' && item.to === 'src/academy.css'))
+    fs.writeFileSync(scope, scopeSource)
+    const restored = run(['--root', dir, '--json'])
+    assert.equal(restored.status, 1)
+    assert.ok(json(restored).errors.some(item => item.from === 'src/lib/learning-scope.tsx' && item.stronger === 'type'))
+    fs.writeFileSync(scope, scopeSource.replace("import { academyRequest, academyDemoRequest } from './academy'", "import type { academyRequest, academyDemoRequest } from './academy'"))
 
     write(dir, 'src/screens/BoundaryDemo.tsx', "export const Try = () => <a href=\"/?demo#/courses\">Попробовать</a>\n")
     const warned = run(['--root', dir])
