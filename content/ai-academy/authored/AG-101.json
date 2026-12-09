@@ -126,6 +126,11 @@
               "check": "Спроси, какие конкретные данные были прочитаны. Если подтверждения нет, вывод должен оставаться неизвестным.",
               "diagram_src": "/learning/academy/concepts/AG-101-M1.svg"
             }
+          },
+          {
+            "type": "markdown",
+            "learning_role": "lesson_practice",
+            "text": "### Практика · Первый бот для повторяемого дела\n\nРаз в неделю приходит учебный список заявок. A без владельца, B закрыта, C ждёт ответ до пятницы. Координатору нужен черновик, который он проверит перед рассылкой.\n\n1. Задай роль, источник и четыре поля результата: номер, состояние, следующий шаг и необходимость проверки.\n2. Составь сводку вручную или в любом чате. Сохрани одну инструкцию на следующую неделю и реши, что запускать по расписанию, а что по запросу.\n3. Убери срок у C, повтори сценарий и проверь поведение на неполных данных.\n\n### Проверь результат\n\nA ждёт назначения владельца, B не включена в открытый список. Для C указан срок или пометка о его отсутствии. Сводка остаётся черновиком для координатора."
           }
         ]
       },
@@ -727,6 +732,36 @@
         "AG-101-M4-L3",
         "AG-101-M4-L4"
       ]
+    },
+    {
+      "code": "AUTH-SRC-GROK-GETTING-STARTED-WITH-GROK-BOT-IN-5-STEPS",
+      "title": "Getting Started With Grok Bot in 5 Steps",
+      "url": "https://learn.grok.com/courses/getting-started-with-grok-bot-in-5-steps",
+      "checked_at": "2026-12-09",
+      "targets": [
+        "AG-101-M1-L3"
+      ],
+      "note": "Публичная карточка Grok University. Практикум и данные разработаны для AI Academy."
+    },
+    {
+      "code": "AUTH-SRC-GROK-GROK-BOT-BEST-PRACTICES",
+      "title": "Grok Bot Best Practices",
+      "url": "https://learn.grok.com/courses/grok-bot-best-practices",
+      "checked_at": "2026-12-09",
+      "targets": [
+        "AG-101-M1-L3"
+      ],
+      "note": "Публичная карточка Grok University. Практикум и данные разработаны для AI Academy."
+    },
+    {
+      "code": "AUTH-SRC-GROK-INTRODUCTION-TO-GROK-BOT",
+      "title": "Introduction to Grok Bot",
+      "url": "https://learn.grok.com/courses/introduction-to-grok-bot",
+      "checked_at": "2026-12-09",
+      "targets": [
+        "AG-101-M1-L3"
+      ],
+      "note": "Публичная карточка Grok University. Практикум и данные разработаны для AI Academy."
     }
   ],
   "capstone": {

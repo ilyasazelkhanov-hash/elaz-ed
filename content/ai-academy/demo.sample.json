@@ -98,6 +98,11 @@
               "check": "Проверь, можно ли для каждого результата назвать вход и способ сверки; неизвестное число не должно превращаться в выдуманное.",
               "diagram_src": "/learning/academy/concepts/CORE-000-M1.svg"
             }
+          },
+          {
+            "type": "markdown",
+            "learning_role": "lesson_practice",
+            "text": "### Практика · Модель отвечает, ученик проверяет\n\nВ карточке вымышленной мастерской написано «В субботу открыто с 10:00 до 14:00. Адрес появится после регистрации». Ответ А добавил улицу. Ответ Б повторил часы и указал, что адрес неизвестен.\n\n1. Отметь каждое утверждение как подтверждённое, выдуманное или неизвестное. Рядом с подтверждёнными часами сохрани цитату из карточки.\n2. Запиши запрос для второго прогона с тремя полями: факты, пробелы, следующий шаг. Укажи, как проверишь ответ на том же источнике.\n3. Представь, что карточка пришла как фотография. Запиши требование к модели и способ проверить распознанные часы.\n\n### Проверь результат\n\nПодтверждены часы 10:00–14:00 и способ узнать адрес. Название улицы остаётся без источника независимо от уверенности модели."
           }
         ],
         "required": true,
@@ -1022,6 +1027,72 @@
         "rights": "Ссылка на официальный источник. Материал не перепечатывается.",
         "authored_pack": "og-original:CORE-000:1"
       }
+    },
+    {
+      "code": "AUTH-SRC-GROK-AI-FOUNDATIONS",
+      "kind": "source",
+      "parent_code": null,
+      "title": "AI Foundations",
+      "position": 0,
+      "state": "published",
+      "version": 1,
+      "seed_managed": false,
+      "data": {
+        "url": "https://learn.grok.com/courses/ai-foundations",
+        "canonical_url": "https://learn.grok.com/courses/ai-foundations",
+        "type": "documentation",
+        "source_type": "documentation",
+        "language": "EN",
+        "rights_state": "public_link",
+        "link_state": "verified",
+        "checked_at": "2026-12-09",
+        "rights": "Ссылка на официальный источник. Материал не перепечатывается.",
+        "authored_pack": "og-original:CORE-000:1"
+      }
+    },
+    {
+      "code": "AUTH-SRC-GROK-AI-DURABLE-SKILLS-FRAMEWORK",
+      "kind": "source",
+      "parent_code": null,
+      "title": "AI Durable Skills Framework",
+      "position": 0,
+      "state": "published",
+      "version": 1,
+      "seed_managed": false,
+      "data": {
+        "url": "https://learn.grok.com/courses/ai-durable-skills-framework",
+        "canonical_url": "https://learn.grok.com/courses/ai-durable-skills-framework",
+        "type": "documentation",
+        "source_type": "documentation",
+        "language": "EN",
+        "rights_state": "public_link",
+        "link_state": "verified",
+        "checked_at": "2026-12-09",
+        "rights": "Ссылка на официальный источник. Материал не перепечатывается.",
+        "authored_pack": "og-original:CORE-000:1"
+      }
+    },
+    {
+      "code": "AUTH-SRC-GROK-MODEL-SELECTION-TOKEN-EFFICIENCY",
+      "kind": "source",
+      "parent_code": null,
+      "title": "Model Selection and Token Efficiency",
+      "position": 0,
+      "state": "published",
+      "version": 1,
+      "seed_managed": false,
+      "data": {
+        "url": "https://learn.grok.com/courses/model-selection-token-efficiency",
+        "canonical_url": "https://learn.grok.com/courses/model-selection-token-efficiency",
+        "type": "documentation",
+        "source_type": "documentation",
+        "language": "EN",
+        "rights_state": "public_link",
+        "link_state": "verified",
+        "checked_at": "2026-12-09",
+        "rights": "Ссылка на официальный источник. Материал не перепечатывается.",
+        "authored_pack": "og-original:CORE-000:1"
+      }
     }
   ],
   "links": [
@@ -1244,6 +1315,34 @@
     },
     {
       "source_code": "AUTH-SRC-CORE-ICO",
+      "target_code": "CORE-000",
+      "usage": "supplementary",
+      "visibility": "student",
+      "start_seconds": 0
+    },
+    {
+      "source_code": "AUTH-SRC-GROK-AI-FOUNDATIONS",
+      "target_code": "CORE-000",
+      "usage": "supplementary",
+      "visibility": "student",
+      "start_seconds": 0
+    },
+    {
+      "source_code": "AUTH-SRC-GROK-AI-FOUNDATIONS",
+      "target_code": "CORE-000-M1-L1",
+      "usage": "supplementary",
+      "visibility": "student",
+      "start_seconds": 0
+    },
+    {
+      "source_code": "AUTH-SRC-GROK-AI-DURABLE-SKILLS-FRAMEWORK",
+      "target_code": "CORE-000",
+      "usage": "supplementary",
+      "visibility": "student",
+      "start_seconds": 0
+    },
+    {
+      "source_code": "AUTH-SRC-GROK-MODEL-SELECTION-TOKEN-EFFICIENCY",
       "target_code": "CORE-000",
       "usage": "supplementary",
       "visibility": "student",

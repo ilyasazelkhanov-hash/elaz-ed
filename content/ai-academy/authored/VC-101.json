@@ -527,6 +527,11 @@
               "check": "Попроси проверяющего пройти форму без устных подсказок и записать место остановки; сам снимок экрана не доказывает удобство.",
               "diagram_src": "/learning/academy/concepts/VC-101-M2.svg"
             }
+          },
+          {
+            "type": "markdown",
+            "learning_role": "lesson_practice",
+            "text": "### Практика · Студенческая форма без гадания о результате\n\nВ учебной форме консультации ошибка контакта видна только по цвету. После отправки фокус пропадает. Быстрый повтор создаёт два черновика.\n\n1. Опиши задачу для агента. Укажи текст ошибки, управление фокусом, понятный статус отправки и единственный черновик.\n2. Проверь три пути на учебной копии или прототипе: клавиатура и пустое поле, исправление, быстрый повтор. Раздели ожидания и наблюдения.\n3. При работе с кодом просмотри diff и проверь узкое окно. На бумажном прототипе покажи последовательность другому человеку.\n\n### Проверь результат\n\nТекст ошибки понятен без цвета. Фокус помогает исправить поле. Успех видим, повтор оставляет один черновик."
           }
         ],
         "artifact": "docs/accessibility-check.md и исправленная форма",
@@ -1203,6 +1208,26 @@
         "VC-101-M3-L1",
         "VC-101-M4-L1"
       ]
+    },
+    {
+      "code": "AUTH-SRC-GROK-GETTING-STARTED-WITH-GROK-BUILD",
+      "title": "Getting Started With Grok Build",
+      "url": "https://learn.grok.com/courses/getting-started-with-grok-build",
+      "checked_at": "2026-12-09",
+      "targets": [
+        "VC-101-M2-L4"
+      ],
+      "note": "Публичная карточка Grok University. Практикум и данные разработаны для AI Academy."
+    },
+    {
+      "code": "AUTH-SRC-GROK-SPACEXSI-FOR-HIGHER-EDUCATION",
+      "title": "SpaceXSI for Higher Education",
+      "url": "https://learn.grok.com/courses/spacexsi-for-higher-education",
+      "checked_at": "2026-12-09",
+      "targets": [
+        "VC-101-M2-L4"
+      ],
+      "note": "Публичная карточка Grok University. Практикум и данные разработаны для AI Academy."
     }
   ],
   "capstone": {
