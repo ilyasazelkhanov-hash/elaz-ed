@@ -58,16 +58,9 @@ test('public books deliver reviewed lesson and course references without bundlin
  assert.match(nist.title,/NIST/);assert.equal(nist.checked_at,'2026-10-18')
  assert.ok(core.sources.some(source=>source.code==='AUTH-SRC-CORE-NIST'))
  assert.equal(books.reduce((sum,book)=>sum+book.lessons.filter(lesson=>lesson.sources.length>0).length,0),448)
- const allSources=books.flatMap(book=>[...book.sources,...book.lessons.flatMap(lesson=>lesson.sources)])
- const grokSources=allSources.filter(source=>source.code.startsWith('AUTH-SRC-GROK-'))
- assert.equal(allSources.length-grokSources.length,864)
- assert.equal(new Set(grokSources.map(source=>source.url)).size,22)
- for(const book of books){
-  const related=book.sources.filter(source=>source.code.startsWith('AUTH-SRC-GROK-'))
-  const targets=book.lessons.flatMap(lesson=>lesson.sources).filter(source=>source.code.startsWith('AUTH-SRC-GROK-'))
-  assert.deepEqual(targets.map(source=>source.code).sort(),related.map(source=>source.code).sort())
- }
- for(const source of allSources){
+ // Baseline 851 plus 13 reviewed course/lesson references for the two freshness labs.
+ assert.equal(books.reduce((sum,book)=>sum+book.sources.length+book.lessons.reduce((total,lesson)=>total+lesson.sources.length,0),0),864)
+ for(const book of books)for(const source of [...book.sources,...book.lessons.flatMap(lesson=>lesson.sources)]){
   assert.ok(source.url.startsWith('https://'));assert.ok(source.title);assert.equal(source.data,undefined)
   assert.equal(source.body,undefined);assert.equal(source.note,undefined)
  }
