@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { renderAvatarSvg } from 'open-bot-avatar'
 import { mountAvatar, type MountedAvatar } from 'open-bot-avatar/dom'
+import { fluffy } from 'open-bot-avatar/materials/fluffy'
 import { useDocumentVisible, useElementVisible, usePrefersReducedMotion } from '../../../lib/visibility'
 import type { CompanionPreferences } from '../../../lib/home-companion'
 import { avatarColors, companionAvatar } from './open-avatar'
@@ -18,7 +19,7 @@ export function DotsCharacter({ look, mood, active, motion, reaction = 0, lanter
   const definition = companionAvatar(look), color = avatarColors[look.color]
   const happy = mood === 'happy' || mood === 'wink'
   const state = reaction > 0 && ['happy', 'wink', 'surprised'].includes(mood) ? 'done' : mood === 'curious' ? 'thinking' : 'idle'
-  const options = { definition, color, material: look.material ?? 'fluffy' as const, state, mood: happy ? 'happy' as const : 'neutral' as const,
+  const options = { definition, color, material: look.material === 'flat' ? 'flat' : fluffy, state, mood: happy ? 'happy' as const : 'neutral' as const,
     still: !moving, reducedMotion: !moving, followPointer: moving && !gazeTarget, label: '' } as const
   const latest = useRef(options); latest.current = options
   const poster = useMemo(() => renderAvatarSvg(definition, { color, size: 160 }), [definition, color])
