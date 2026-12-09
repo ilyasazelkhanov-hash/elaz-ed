@@ -193,6 +193,11 @@ test('normalizer keeps NEWS v2 fields, rejects broken ones and leaves older meta
  assert.equal(newsFieldsMatch(full, {...full}), true)
  assert.equal(newsFieldsMatch(full, legacy), false, 'an older API dropping the fields is not a successful save')
  assert.equal(newsFieldsMatch(legacy, legacy), true)
+ // jsonb returns object keys in its own order: {cta, course_key, lesson_key}. That is the same saved value.
+ const fromDatabase = {...full, practice: {cta: full.practice.cta, course_key: full.practice.course_key, lesson_key: full.practice.lesson_key}}
+ assert.notEqual(JSON.stringify(fromDatabase.practice), JSON.stringify(full.practice))
+ assert.equal(newsFieldsMatch(full, fromDatabase), true)
+ assert.equal(newsFieldsMatch(full, {...full, practice: {...full.practice, cta: 'Другое'}}), false)
 })
 
 test('NEWS-FORMAT.md carries the examples verbatim, every rule code and no long dash or stock phrase', async () => {
