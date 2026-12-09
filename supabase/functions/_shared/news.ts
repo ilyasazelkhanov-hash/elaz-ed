@@ -66,9 +66,23 @@ export function newsExcerpt(article: NewsArticle, max = 480) {
   return clip(bodyParagraphs(String(article.body ?? '')).join(' ') || plain(article.subtitle ?? ''), max)
 }
 
+/** Older articles copied the start of the body into the subtitle, sometimes cut at 200 characters mid-word. */
+function subtitleCopiesBody(article: NewsArticle): boolean {
+  const lead = plain(article.subtitle ?? '')
+  return lead.length >= 20 && bodyParagraphs(String(article.body ?? '')).join(' ').startsWith(lead)
+}
+
+/** Older subtitles were cut by a 200-character limit and end mid-word («...обещания фиксированн»). */
+const cutSubtitle = (lead: string) => lead.length >= 150 && !/[.!?…][»")]?$/u.test(lead)
+
 /** The lead (subtitle) is the card teaser, the first line of the post and the share text. */
 export function newsLead(article: NewsArticle, max = 220) {
-  return clip(plain(article.subtitle ?? ''), max)
+  const lead = plain(article.subtitle ?? '')
+  if (!cutSubtitle(lead)) return clip(lead, max)
+  // A cut copy of the body: whole sentences of the same text. Otherwise only the complete sentences of the subtitle.
+  if (subtitleCopiesBody(article)) return newsExcerpt(article, max)
+  const whole = sentences(lead).slice(0, -1).join(' ')
+  return whole ? clip(whole, max) : `${clip(lead, max).replace(/…$/, '').replace(/\s+\S*$/, '').replace(/[\s,;:.-]+$/, '')}…`
 }
 
 const KNOWN_PUBLISHERS: [RegExp, string][] = [
@@ -133,7 +147,10 @@ export function newsTelegramPost(article: NewsArticle, bot: {username: string; m
   const header = `${escape((article.emoji ?? '📰').slice(0, 8))} <b>${escape(clip(plainDashes((article.title ?? '').trim()), 120))}</b>`
   const lead = newsLead(article)
   const publisher = newsPublisher(article.editorial)
-  const items = newsFirstList(String(article.body ?? '')).map(plain).filter(Boolean).slice(0, 3)
+  // A list of bare links («- [blocks.so](https://blocks.so/)») would leave only link captions in the post.
+  const items = newsFirstList(String(article.body ?? ''))
+    .filter(item => !LINK_ONLY.test(item) && !SOURCE_LINE.test(item) && !DATE_LINE.test(item))
+    .map(plain).filter(Boolean).slice(0, 3)
   const compose = (blocks: string[]) => [header, ...blocks.filter(Boolean).map(escape), ...(publisher ? [escape(`Источник: ${publisher}`)] : [])].join('\n\n')
   let text = ''
   if (items.length) {
@@ -142,8 +159,10 @@ export function newsTelegramPost(article: NewsArticle, bot: {username: string; m
       if (text.length <= 1024) break
     }
   } else {
-    for (let limit = lead ? 360 : 480; limit >= 80; limit -= 40) {
-      text = compose([lead, newsExcerpt(article, limit)])
+    // A lead copied from the body would repeat the excerpt word for word.
+    const ownLead = subtitleCopiesBody(article) ? '' : lead
+    for (let limit = ownLead ? 360 : 480; limit >= 80; limit -= 40) {
+      text = compose([ownLead, newsExcerpt(article, limit)])
       if (text.length <= 1024) break
     }
   }

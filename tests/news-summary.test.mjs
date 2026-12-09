@@ -75,3 +75,33 @@ test('publisher prefers the explicit field, then a named source, then the host',
   assert.equal(newsPublisher({sources:[{title:'Официальная публикация',url:'https://news.example.org/x'}]}),'news.example.org')
   assert.equal(newsPublisher(null),'')
 })
+
+test('a subtitle cut mid-word by the old 200-character limit never reaches the post or the share text',()=>{
+  // Archive articles copied the start of the body into the subtitle and cut it at 200 characters.
+  const body='Три сервиса из подборки помогают следить за восстановлением лимитов: codex-reset показывает прогноз для Codex, limitreset собирает уведомления по нескольким инструментам, claude-resets сообщает о сбросе Claude по почте. Такие оценки удобно использовать для планирования работы.\n\n## Открыть ресурс\n\n- [codex-reset.com](https://codex-reset.com/)\n- [limitreset.net](https://limitreset.net/)'
+  const copied={id:7,title:'Когда восстановятся лимиты ИИ-сервисов',subtitle:body.slice(0,200),body}
+  assert.match(copied.subtitle,/о сбро$/)
+  const post=newsTelegramPost(copied,bot).text, share=newsShareText(copied)
+  for(const text of [post,share])assert.doesNotMatch(text,/о сбро(?!с)/)
+  assert.equal(post.match(/Три сервиса из подборки/g).length,1,'a lead copied from the body is not repeated by the excerpt')
+  assert.match(share,/по почте\.$/)
+  // A course lesson subtitle cut by the same limit keeps only its complete sentences.
+  const lesson={id:8,title:'Анализ таблицы',subtitle:'Таблица расчётов и короткая записка. Если загрузка или анализ файлов не доступны на твоём тарифе, вставь три строки как текст и посчитай контроль вручную. Покупка подписки не нужна для поним',body:'## Шаги\n\n- Посчитай итог по каналам.\n- Проверь единицы на графике.'}
+  assert.equal(newsShareText(lesson),'Анализ таблицы\n\nТаблица расчётов и короткая записка. Если загрузка или анализ файлов не доступны на твоём тарифе, вставь три строки как текст и посчитай контроль вручную.')
+  const single={id:9,title:'Т',subtitle:'Одно длинное предложение без точки в конце, которое продолжается и продолжается, пока ограничение в двести знаков не обрезает его прямо посреди слова и оставляет читателю непонятный обр',body:''}
+  assert.match(newsShareText(single),/непонятный…$/)
+  // Short fragments without a period are deliberate subtitles and stay as written.
+  assert.equal(newsShareText({title:'Т',subtitle:'Проверяем возможности агента до начала сборки',body:''}),'Т\n\nПроверяем возможности агента до начала сборки')
+})
+
+test('a first list of bare links does not turn into link-caption bullets',()=>{
+  const article={id:10,title:'blocks.so: готовые блоки для сайта',subtitle:'Формы, навигацию, таблицы и целые экраны можно начать с готового кода из blocks.so.',body:'Формы, навигацию, таблицы и целые экраны можно начать с готового кода из blocks.so. Передай агенту выбранный компонент и объясни, какие данные нужны.\n\n## Открыть ресурс\n\n- [blocks.so](https://blocks.so/)\n- <https://blocks.so/docs>'}
+  const {text}=newsTelegramPost(article,bot)
+  assert.doesNotMatch(text,/• |blocks\.so\n|blocks\.so$/)
+  assert.equal(text.match(/Формы, навигацию/g).length,1,'the lead equal to the first sentence is not repeated')
+  assert.match(text,/Передай агенту выбранный компонент/)
+  // Items with real text stay, even next to a bare link.
+  const mixed=newsTelegramPost({...article,body:'## Что нового\n\n- [blocks.so](https://blocks.so/)\n- 40 готовых блоков форм и таблиц.\n- Код копируется в проект целиком.'},bot).text
+  assert.match(mixed,/• 40 готовых блоков форм и таблиц\.\n• Код копируется в проект целиком\./)
+  assert.doesNotMatch(mixed,/• blocks\.so/)
+})
