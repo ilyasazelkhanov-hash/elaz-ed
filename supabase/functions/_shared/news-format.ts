@@ -178,8 +178,8 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
   if (DASH.test(text)) add('format_dash', field, 'Длинное или среднее тире. Замени на двоеточие, запятую или точку; тире в диапазоне чисел допустимо.')
  }
  for (const [field, text] of texts) {
-  const folded = fold(text)
-  for (const phrase of NEWS_BANNED_PHRASES) if (folded.includes(fold(phrase))) add('format_banned_phrase', field, `Фраза «${phrase}» запрещена стандартом: она превращает новость в оправдание. Скажи факт или убери предложение.`)
+  const folded = fold(text), found = NEWS_BANNED_PHRASES.filter(phrase => folded.includes(fold(phrase)))
+  if (found.length) add('format_banned_phrase', field, `Запрещённые фразы: ${found.map(phrase => `«${phrase}»`).join(', ')}. Они превращают новость в оправдание: скажи факт или убери предложение.`)
  }
 
  // One source, shown once under the lead. The body carries no source links or labels.
@@ -200,7 +200,7 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  }
  const raw = prose.replace(imagePattern(), ' ').replace(linkPattern(), ' ').match(rawUrlPattern())
  if (raw) sourceProblems.push(`Сырая ссылка ${quote(raw[0])}.`)
- for (const problem of sourceProblems) add('format_source_in_body', 'body', `${problem} Источник показывается один раз под лидом из editorial.sources, в тексте ссылки на него не нужны.`)
+ if (sourceProblems.length) add('format_source_in_body', 'body', `${sourceProblems.join(' ')} Источник хранится в editorial.sources и показывается отдельно от текста, в тексте ссылки на него не нужны.`)
 
  const words = readingWords(body)
  if (words < limits.minWords || words > limits.maxWords) add('format_length', 'body', `${words} слов, а для ${formatName} нужно ${limits.minWords}-${limits.maxWords}. ${format === 'brief' && words > limits.maxWords ? 'Сократи или выбери формат explainer с картинками.' : format === 'explainer' && words < limits.minWords ? 'Для короткого обновления выбери формат brief.' : 'Не растягивай и не обрезай факты ради счётчика.'}`)
@@ -249,7 +249,7 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  }
 
  const credit = str(editorial.cover_credit)
- if (credit.length < NEWS_FORMAT_LIMITS.coverCredit.min || credit.length > NEWS_FORMAT_LIMITS.coverCredit.max) add('cover_credit_required', 'editorial.cover_credit', `Укажи, чей кадр на обложке (${NEWS_FORMAT_LIMITS.coverCredit.min}-${NEWS_FORMAT_LIMITS.coverCredit.max} знаков), например «Google». Читатель увидит «Кадр: Google».`)
+ if (credit.length < NEWS_FORMAT_LIMITS.coverCredit.min || credit.length > NEWS_FORMAT_LIMITS.coverCredit.max) add('cover_credit_required', 'editorial.cover_credit', `Укажи, чей кадр на обложке (${NEWS_FORMAT_LIMITS.coverCredit.min}-${NEWS_FORMAT_LIMITS.coverCredit.max} знаков), например «Google». Из него собирается подпись «Кадр: Google».`)
  else if (/^кадр(?:[\s:.]|$)/iu.test(credit)) add('cover_credit_required', 'editorial.cover_credit', 'В cover_credit только имя: слово «Кадр:» интерфейс добавит сам.')
  if (!NEWS_COVER_KINDS.includes(editorial.cover_kind as NewsCoverKind)) add('cover_kind', 'editorial.cover_kind', `Обложка должна быть официальным кадром: cover_kind = ${NEWS_COVER_KINDS.join(', ')}. Самодельные слайды с текстом не подходят.`)
 
@@ -257,7 +257,7 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  if (sources.length < NEWS_FORMAT_LIMITS.sources.min || sources.length > NEWS_FORMAT_LIMITS.sources.max) add('source_title_generic', 'editorial.sources', `Источников ${sources.length}, нужно ${NEWS_FORMAT_LIMITS.sources.min}-${NEWS_FORMAT_LIMITS.sources.max}: первоисточник анонса и при необходимости ещё один.`)
  for (const source of sources) {
   const name = str(source.title)
-  if (name.length < 2 || name.length > 40 || isGenericSourceTitle(name)) add('source_title_generic', 'editorial.sources', `Название источника ${quote(name || 'пусто', 40)}: нужно имя издателя (Anthropic, Google, OpenAI), его видно в строке «Источник».`)
+  if (name.length < 2 || name.length > 40 || isGenericSourceTitle(name)) add('source_title_generic', 'editorial.sources', `Название источника ${quote(name || 'пусто', 40)}: нужно имя издателя (Anthropic, Google, OpenAI) для строки «Источник».`)
  }
 
  if (!NEWS_CATEGORIES.includes(category as NewsCategory)) add('category_unknown', 'category', `Рубрика ${quote(category || 'пусто', 40)} вне списка: ${NEWS_CATEGORIES.map(item => `«${item}»`).join(', ')}.`)
