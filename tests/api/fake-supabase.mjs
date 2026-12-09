@@ -408,6 +408,17 @@ export function createClient() {
         if(ok){if(i)i.checkout_query=args.p_query;else table('course_purchase_intents').push({user_id:args.p_user,course_id:cid,checkout_query:args.p_query})}
         return {data:ok,error:null}
       }
+      if(name==='record_course_payment_receipt'||name==='apply_course_purchase'){
+        if(state.failNext?.table===name&&state.failNext?.op==='rpc'){
+          state.failNext=null
+          return {data:null,error:{message:'synthetic failure'}}
+        }
+      }
+      if(name==='record_course_payment_receipt'){
+        const rows=table('course_payment_receipts')
+        if(!rows.some(x=>x.charge_id===args.p_charge&&x.event===args.p_event)) rows.push({charge_id:args.p_charge,event:args.p_event})
+        return {data:null,error:null}
+      }
       if(name==='apply_course_purchase'){
         const legacy=/^course:(\d+):(\d+)$/.exec(args.p_payload??'')
         const i=table('course_purchase_intents').find(i=>i.user_id===args.p_user&&i.payload===args.p_payload)

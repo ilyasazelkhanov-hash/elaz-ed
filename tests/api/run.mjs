@@ -10,6 +10,7 @@ import { learningLocalParts } from '../../supabase/functions/api/learning-remind
 
 const TOKEN = 'test-token'
 let setupSecret
+let paymentMonitorEnabled = false
 const SUPABASE_URL = 'https://test-project.supabase.co'
 const CHANNEL = -1001
 const ADMIN = 1
@@ -18,7 +19,7 @@ const OTHER = 3
 
 // --- Окружение Deno и подмена библиотек ---
 globalThis.Deno = {
-  env: { get: (k) => ({ BOT_TOKEN: TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: 'test', SETUP_SECRET: setupSecret })[k] },
+  env: { get: (k) => ({ BOT_TOKEN: TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: 'test', SETUP_SECRET: setupSecret, COURSE_PAYMENT_MONITOR_ENABLED: paymentMonitorEnabled ? 'true' : undefined })[k] },
   serve: (handler) => {
     globalThis.__handler = handler
   },
@@ -1922,6 +1923,56 @@ for (const table of ['courses', 'course_access', 'access_requests']) test(`admin
   await everyoneBoots()
   state.failNext = { table, op: 'select' }
   assert.deepEqual(await call('admin_courses', {}, ADMIN), { status: 500, body: { error: 'db' } })
+})
+
+test('course monitor sees only authenticated Stars receipts; retries do not duplicate', async () => {
+  paymentMonitorEnabled = true
+  try {
+    await everyoneBoots()
+    const event = paidUpdate(BUYER,1,'monitor-real')
+    assert.equal(await hook(event,'bad-secret'),401)
+    assert.equal((state.tables.course_payment_receipts ?? []).length,0)
+    assert.equal(await hook(event),200)
+    assert.equal(await hook(event),200)
+    assert.deepEqual(state.tables.course_payment_receipts,[{charge_id:'monitor-real',event:'paid'}])
+    assert.equal(access(BUYER,1).length,1)
+    assert.equal(state.tables.payments.length,1)
+    const malformed = paidUpdate(BUYER,1,'non-stars')
+    malformed.message.successful_payment.currency = 'USD'
+    assert.equal(await hook(malformed),500)
+    assert.equal(state.tables.course_payment_receipts.length,1)
+    const refund = event.message.successful_payment
+    assert.equal(await hook({message:{refunded_payment:refund}}),200)
+    assert.equal(state.tables.course_payment_receipts.length,2)
+    assert.equal(state.tables.course_payment_receipts[1].event,'refunded')
+  } finally { paymentMonitorEnabled = false }
+})
+
+test('course monitor preserves observed receipt when payment ledger fails', async () => {
+  paymentMonitorEnabled = true
+  try {
+    await everyoneBoots()
+    state.failNext = {table:'apply_course_purchase',op:'rpc'}
+    assert.equal(await hook(paidUpdate(BUYER,1,'monitor-write-failed')),500)
+    assert.deepEqual(state.tables.course_payment_receipts,[{charge_id:'monitor-write-failed',event:'paid'}])
+    assert.equal(state.tables.payments.length,0)
+    assert.equal(await hook(paidUpdate(BUYER,1,'monitor-write-failed')),200)
+    assert.equal(state.tables.course_payment_receipts.length,1)
+    assert.equal(access(BUYER,1).length,1)
+  } finally { paymentMonitorEnabled = false }
+})
+
+test('course monitor is opt-in and a failed diagnostic write does not stop fulfillment', async () => {
+  await everyoneBoots()
+  assert.equal(await hook(paidUpdate(BUYER,1,'with-observer-off')),200)
+  assert.equal((state.tables.course_payment_receipts ?? []).length,0)
+  paymentMonitorEnabled = true
+  try {
+    state.failNext = {table:'record_course_payment_receipt',op:'rpc'}
+    assert.equal(await hook(paidUpdate(OTHER,1,'observer-failed')),200)
+    assert.equal((state.tables.course_payment_receipts ?? []).length,0)
+    assert.equal(access(OTHER,1).length,1)
+  } finally { paymentMonitorEnabled = false }
 })
 
 let failed = 0
