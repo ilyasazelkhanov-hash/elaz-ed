@@ -24,7 +24,7 @@ export class ScreenBoundary extends Component<ScreenProps, ScreenFailure> {
   }
 
   componentDidCatch(error: unknown) {
-    reportClientError('boundary', error instanceof ScreenImportError ? error.cause : error, 'ScreenBoundary')
+    reportClientError('boundary', error instanceof ScreenImportError ? error.cause : error)
   }
 
   componentDidUpdate(previous: ScreenProps) {
