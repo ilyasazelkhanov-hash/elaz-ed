@@ -11,7 +11,7 @@ import {readWarmup,saveWarmup,warmupSolution,warmupSummary,warmupTasks,WARMUP_TO
 import {useStore} from '../../store'
 import {Tap} from '../../ui'
 import {GuideTaskInput} from './GuideTask'
-import {answerEffect,finishEffect} from './practice-effects'
+import {answerEffect,finishEffect,revealGuideNav} from './practice-effects'
 import './guide-journey.css'
 
 type Props={scope:string;go:(path:string)=>void;openGuide:(id:string)=>void}
@@ -35,6 +35,7 @@ function WarmupSession({scope,go,openGuide}:Props){
    const outcome=evaluateGuideAnswer(question,answer),scored=scoreAnswer(scope,sparkKey(WARMUP_ID,warmupTasks,run.step),outcome.correct)
    setRun({...run,checked:true,marks:[...run.marks,outcome.correct],gained:run.gained+scored.gained,last:scored.gained?{amount:scored.gained,combo:scored.combo}:null})
    answerEffect(outcome.correct,scored.combo)
+   revealGuideNav(heading.current)
   }
   const next=()=>{
    if(!final){setRun({...run,step:run.step+1,checked:false,last:null});focusTop();return}
@@ -60,7 +61,7 @@ function WarmupSession({scope,go,openGuide}:Props){
       {result.correct&&run.last&&<p className="guide-journey-gain"><Sparkles size={15} aria-hidden="true"/>+{run.last.amount} {sparksWord(run.last.amount)}{run.last.combo>=2?` · серия ${run.last.combo}`:''}</p>}
      </div></div>}
     </div>
-    <div className="guide-journey-nav">{run.checked
+    <div className="guide-journey-nav" data-guide-nav>{run.checked
      ?<Tap className="guide-journey-primary" onClick={next}>{final?'К результату':'Дальше'}<ArrowRight size={18} aria-hidden="true"/></Tap>
      :<Tap className="guide-journey-primary" feedback="none" disabled={!guideAnswerPresent(question,answer)} onClick={check}>Проверить ответ<Check size={18} aria-hidden="true"/></Tap>}</div>
    </section>

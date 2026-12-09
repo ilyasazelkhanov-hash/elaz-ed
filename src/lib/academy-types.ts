@@ -1,5 +1,14 @@
 export type AcademyKind = 'direction' | 'course' | 'module' | 'lesson' | 'source' | 'skill' | 'assessment' | 'rubric'
 export type AcademyState = 'outline' | 'draft' | 'in_review' | 'approved' | 'published' | 'archived'
+export class AcademyRequestError extends Error {
+  readonly code: string
+
+  constructor(code: string, message: string) {
+    super(message)
+    this.name = 'AcademyRequestError'
+    this.code = code
+  }
+}
 export interface AcademyEntity {
   code: string
   kind: AcademyKind

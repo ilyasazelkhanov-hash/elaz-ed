@@ -27,3 +27,13 @@ export function guideDoneEffect() {
   sfx.win()
   celebrate()
 }
+
+/** After an answer is checked the next action must be on screen, above the bottom navigation. */
+export function revealGuideNav(origin?: Element | null) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    let scope: Element | null | undefined = origin
+    while (scope && !scope.querySelector('[data-guide-nav]')) scope = scope.parentElement
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    scope?.querySelector('[data-guide-nav]')?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'instant' : 'smooth' })
+  }))
+}

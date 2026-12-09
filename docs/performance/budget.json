@@ -1,16 +1,18 @@
 {
   "schemaVersion": 1,
-  "selectors": ["App"],
+  "selectors": [
+    "App"
+  ],
   "tolerance": 0.05,
   "metrics": {
     "htmlInitial.js.gzipBytes": 71134,
     "htmlInitial.css.gzipBytes": 20900,
-    "selectedScenario.js.gzipBytes": 297763
+    "selectedScenario.js.gzipBytes": 275000
   },
   "measured": {
-    "date": "2026-12-02",
-    "source": "fd11113",
-    "environment": "Linux, Node 24.22.3, isolated build of npm run test:all",
-    "command": "node scripts/perf-assets.mjs --dist <build>/dist --include App"
+    "date": "2026-12-07",
+    "source": "b4ec5a8",
+    "environment": "Windows, Node 24.19.0, same-worktree toolchain for before and after",
+    "command": "node scripts/perf-assets.mjs --dist dist --include App"
   }
 }

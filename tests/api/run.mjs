@@ -4,12 +4,14 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { registerHooks } from 'node:module'
 import { resolve } from 'node:path'
+import { test as nodeTest } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { reset, state } from './fake-supabase.mjs'
 import { learningLocalParts } from '../../supabase/functions/api/learning-reminders.ts'
 
 const TOKEN = 'test-token'
 let setupSecret
+let paymentMonitorEnabled = false
 const SUPABASE_URL = 'https://test-project.supabase.co'
 const CHANNEL = -1001
 const ADMIN = 1
@@ -18,7 +20,7 @@ const OTHER = 3
 
 // --- Окружение Deno и подмена библиотек ---
 globalThis.Deno = {
-  env: { get: (k) => ({ BOT_TOKEN: TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: 'test', SETUP_SECRET: setupSecret })[k] },
+  env: { get: (k) => ({ BOT_TOKEN: TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: 'test', SETUP_SECRET: setupSecret, COURSE_PAYMENT_MONITOR_ENABLED: paymentMonitorEnabled ? 'true' : undefined })[k] },
   serve: (handler) => {
     globalThis.__handler = handler
   },
@@ -1827,6 +1829,8 @@ test('health advertises a catalog revision only after database verification', as
   assert.equal(mismatch.content_revision, null)
   state.tables.test_catalog_verification[0].verified = true
   assert.equal((await health()).release.content_revision, 'og-catalog-desktop-motion-2026-12-01')
+  state.failNext = { rpc: 'og_catalog_release_verified' }
+  assert.equal((await health()).release.content_revision, null)
 })
 test('ambiguous OG import receipts cannot assign one course to two programs',async()=>{
  state.tables.settings.push({key:'content_revision:ai-practice-paths-2026-11-01-v5',value:{courses:{foundations:1,text:1},lessons:{'block-1':11}}})
@@ -1891,6 +1895,90 @@ test('published standalone news cannot copy a course body while archived referen
 })
 
 // Admin financial/access summaries must distinguish an outage from an empty dataset.
+test('top reports a failed ranking read and keeps a valid empty leaderboard', async () => {
+  await everyoneBoots()
+  state.failNext = { table: 'users', op: 'select', skip: 1 }
+  assert.deepEqual(await call('top', {}, BUYER), { status: 500, body: { error: 'db' } })
+  const retry = await call('top', {}, BUYER)
+  assert.equal(retry.status, 200)
+  assert.deepEqual(retry.body.top, [])
+})
+
+test('cashier distinguishes a failed point lookup from an invalid shift key', async () => {
+  const credentials = { key: 'a'.repeat(32), pin: '482913' }
+  state.failNext = { table: 'advent_points', op: 'select' }
+  assert.deepEqual(await call('redeem_login', credentials), { status: 500, body: { error: 'db' } })
+  assert.deepEqual(await call('redeem_login', credentials), { status: 403, body: { error: 'cashier_invalid' } })
+})
+
+test('boot logs a failed Advent summary and stays available while Advent recovers', async () => {
+  adventOn()
+  state.tables.advent_opens.push({ user_id: BUYER, day: 5, late: false })
+  state.failNext = { table: 'advent_opens', op: 'select' }
+  const originalError = console.error
+  const errors = []
+  console.error = (...args) => errors.push(args)
+  let boot
+  try {
+    boot = await call('boot', {}, BUYER)
+  } finally {
+    console.error = originalError
+  }
+  assert.equal(boot.status, 200)
+  assert.equal(boot.body.status, 'ok')
+  assert.equal(boot.body.me.id, BUYER)
+  assert.equal(boot.body.advent, null)
+  assert.deepEqual(errors, [['advent summary unavailable', 'XX000']])
+  const retry = await call('boot', {}, BUYER)
+  assert.equal(retry.status, 200)
+  assert.equal(retry.body.advent.opened, 1)
+})
+
+test('advent reports a failed ticket read instead of showing a zero balance', async () => {
+  await everyoneBoots()
+  adventOn()
+  state.tables.advent_tickets.push({ user_id: BUYER, source: 'admin', ref: 'advent-db-test' })
+  state.failNext = { table: 'advent_tickets', op: 'select' }
+  assert.deepEqual(await call('advent', {}, BUYER), { status: 500, body: { error: 'db' } })
+  const retry = await call('advent', {}, BUYER)
+  assert.equal(retry.status, 200)
+  assert.equal(retry.body.catchup.tickets, 1)
+})
+
+test('advent pulse distinguishes an aggregate error from a valid empty season', async () => {
+  await everyoneBoots()
+  adventOn()
+  state.failNext = { rpc: 'og_admin_advent_activity' }
+  assert.deepEqual(await call('admin_advent_pulse', {}, ADMIN), { status: 500, body: { error: 'db' } })
+  const retry = await call('admin_advent_pulse', {}, ADMIN)
+  assert.equal(retry.status, 200)
+  assert.deepEqual(retry.body.catchup, { sheet_users: 0, sources: {}, tries: {} })
+})
+
+test('admin point statistics report failed point and redemption reads', async () => {
+  await everyoneBoots()
+  for (const table of ['advent_points', 'reward_codes']) {
+    state.failNext = { table, op: 'select' }
+    assert.deepEqual(await call('admin_advent_points', {}, ADMIN), { status: 500, body: { error: 'db' } }, table)
+  }
+  assert.deepEqual(await call('admin_advent_points', {}, ADMIN), { status: 200, body: { points: [] } })
+})
+
+test('manual access grant reports a failed user lookup without granting access', async () => {
+  await everyoneBoots()
+  state.failNext = { table: 'users', op: 'select', skip: 1 }
+  assert.deepEqual(await call('admin_grant', { course_id: 1, username: '@ivan_p' }, ADMIN), { status: 500, body: { error: 'db' } })
+  assert.deepEqual(access(BUYER, 1), [])
+  assert.deepEqual(sent('sendMessage'), [])
+})
+
+test('manual announcement reports a failed lesson lookup without sending to Telegram', async () => {
+  await everyoneBoots()
+  state.failNext = { table: 'lessons', op: 'select' }
+  assert.deepEqual(await call('admin_announce', { id: 10 }, ADMIN), { status: 500, body: { error: 'db' } })
+  assert.deepEqual(sent('sendMessage'), [])
+})
+
 test('admin financial summary fails instead of reporting zero revenue on database failure', async () => {
   await everyoneBoots()
   state.failNext = { table: 'payments', op: 'select' }
@@ -1918,22 +2006,98 @@ test('admin payment totals cross PostgREST page limits and exclude refunded paym
   assert.deepEqual(await call('admin_analytics', {}, ADMIN), { status: 500, body: { error: 'db' } })
 })
 
-for (const table of ['courses', 'course_access', 'access_requests']) test(`admin courses does not invent empty access data when ${table} fails`, async () => {
+for (const table of ['courses', 'access_requests']) test(`admin courses does not invent empty access data when ${table} fails`, async () => {
   await everyoneBoots()
   state.failNext = { table, op: 'select' }
   assert.deepEqual(await call('admin_courses', {}, ADMIN), { status: 500, body: { error: 'db' } })
 })
 
-let failed = 0
-for (const { name, fn } of tests) {
-  seed()
+test('course monitor sees only authenticated Stars receipts; retries do not duplicate', async () => {
+  paymentMonitorEnabled = true
   try {
+    await everyoneBoots()
+    const event = paidUpdate(BUYER,1,'monitor-real')
+    assert.equal(await hook(event,'bad-secret'),401)
+    assert.equal((state.tables.course_payment_receipts ?? []).length,0)
+    assert.equal(await hook(event),200)
+    assert.equal(await hook(event),200)
+    assert.deepEqual(state.tables.course_payment_receipts,[{charge_id:'monitor-real',event:'paid'}])
+    assert.equal(access(BUYER,1).length,1)
+    assert.equal(state.tables.payments.length,1)
+    const malformed = paidUpdate(BUYER,1,'non-stars')
+    malformed.message.successful_payment.currency = 'USD'
+    assert.equal(await hook(malformed),500)
+    assert.equal(state.tables.course_payment_receipts.length,1)
+    const refund = event.message.successful_payment
+    assert.equal(await hook({message:{refunded_payment:refund}}),200)
+    assert.equal(state.tables.course_payment_receipts.length,2)
+    assert.equal(state.tables.course_payment_receipts[1].event,'refunded')
+  } finally { paymentMonitorEnabled = false }
+})
+
+test('course monitor preserves observed receipt when payment ledger fails', async () => {
+  paymentMonitorEnabled = true
+  try {
+    await everyoneBoots()
+    state.failNext = {table:'apply_course_purchase',op:'rpc'}
+    assert.equal(await hook(paidUpdate(BUYER,1,'monitor-write-failed')),500)
+    assert.deepEqual(state.tables.course_payment_receipts,[{charge_id:'monitor-write-failed',event:'paid'}])
+    assert.equal(state.tables.payments.length,0)
+    assert.equal(await hook(paidUpdate(BUYER,1,'monitor-write-failed')),200)
+    assert.equal(state.tables.course_payment_receipts.length,1)
+    assert.equal(access(BUYER,1).length,1)
+  } finally { paymentMonitorEnabled = false }
+})
+
+test('course monitor is opt-in and a failed diagnostic write does not stop fulfillment', async () => {
+  await everyoneBoots()
+  assert.equal(await hook(paidUpdate(BUYER,1,'with-observer-off')),200)
+  assert.equal((state.tables.course_payment_receipts ?? []).length,0)
+  paymentMonitorEnabled = true
+  try {
+    state.failNext = {table:'record_course_payment_receipt',op:'rpc'}
+    assert.equal(await hook(paidUpdate(OTHER,1,'observer-failed')),200)
+    assert.equal((state.tables.course_payment_receipts ?? []).length,0)
+    assert.equal(access(OTHER,1).length,1)
+  } finally { paymentMonitorEnabled = false }
+})
+
+test('admin aggregates report database failures and include complete counts', async () => {
+  await everyoneBoots()
+  state.readCaps.course_access = 1000
+  state.tables.course_access.push(...Array.from({ length: 1050 }, (_, i) => ({ user_id: 100 + i, course_id: 1 })))
+  const courses = await call('admin_courses', {}, ADMIN)
+  assert.equal(courses.status, 200)
+  assert.equal(courses.body.courses.find(row => row.id === 1).students, 1050)
+  state.failNext = { rpc: 'og_admin_course_students' }
+  assert.deepEqual(await call('admin_courses', {}, ADMIN), { status: 500, body: { error: 'db' } })
+  state.failNext = { rpc: 'og_admin_advent_activity' }
+  assert.deepEqual(await call('admin_advent_pulse', {}, ADMIN), { status: 500, body: { error: 'db' } })
+})
+
+test('track stores only error categories, including for an older frontend', async () => {
+  await everyoneBoots()
+  const result = await call('track', { events: [
+    { name: 'client_error', lesson_id: 42, props: { kind: 'error', code: 'type', route: 'courses', message: 'synthetic text' } },
+    { name: 'client_error', props: { kind: 'rejection', route: '#/blog/42', message: 'legacy details' } },
+    { name: 'client_error', props: { kind: 'invented' } },
+  ] }, BUYER)
+  assert.equal(result.status, 200)
+  const events = state.tables.events.filter(row => row.name === 'client_error')
+  assert.deepEqual(events.map(row => [row.lesson_id, row.props]), [
+    [null, { kind: 'error', code: 'type', route: 'courses' }],
+    [null, { kind: 'rejection', code: 'unknown', route: 'other' }],
+  ])
+  const analytics = await call('admin_analytics', {}, ADMIN)
+  assert.equal(analytics.status, 200)
+  assert.deepEqual(analytics.body.client_errors, { last24h: 2, last7d: 2 })
+  state.failNext = { table: 'events', op: 'select' }
+  assert.equal((await call('admin_analytics', {}, ADMIN)).body.client_errors, null)
+})
+
+for (const { name, fn } of tests) {
+  await nodeTest(name, async () => {
+    seed()
     await fn()
-    console.log(`  ok  ${name}`)
-  } catch (e) {
-    failed++
-    console.log(`FAIL  ${name}\n      ${String(e.message).split('\n').slice(0, 6).join('\n      ')}`)
-  }
+  })
 }
-console.log(`\n${tests.length - failed} из ${tests.length} проверок прошли`)
-process.exit(failed ? 1 : 0)

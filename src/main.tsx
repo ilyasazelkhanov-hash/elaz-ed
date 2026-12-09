@@ -2,6 +2,7 @@ import '@fontsource-variable/onest'
 import '@fontsource-variable/unbounded'
 import { Component, Suspense, lazy, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ScreenLoading } from './ScreenLoading'
 const App = lazy(() => import('./App'))
 const AcademyPublic = lazy(() => import('./AcademyPublic'))
 import './index.css'
@@ -23,13 +24,12 @@ window.addEventListener('vite:preloadError', (e) => {
   location.reload()
 })
 
-const reportError = (kind: 'boundary' | 'error' | 'rejection', error: unknown, source?: string) => {
-  void import('./lib/track').then(m => m.reportClientError(kind, error, source)).catch(() => {})
+const reportError = (kind: 'boundary' | 'error' | 'rejection', error: unknown) => {
+  void import('./lib/track').then(m => m.reportClientError(kind, error)).catch(() => {})
 }
 
 window.addEventListener('error', (e) => {
-  const source = e.filename ? `${e.filename.split('/').pop()}:${e.lineno}` : undefined
-  reportError('error', e.error ?? e.message, source)
+  reportError('error', e.error)
 })
 
 window.addEventListener('unhandledrejection', (e) => {
@@ -65,6 +65,6 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 createRoot(document.getElementById('root')!).render(
   <Boundary>
-    {academyPublic ? <Suspense fallback={<div style={{padding:32}}>AI Academy…</div>}><AcademyPublic/></Suspense> : platform ? <Suspense fallback={<div style={{padding:32}}>Открываем пространство OG CRE8R²…</div>}><PlatformSpace /></Suspense> : <Suspense fallback={<div style={{padding:32}}>OG CRE8R²…</div>}><App /></Suspense>}
+    {academyPublic ? <Suspense fallback={<ScreenLoading/>}><AcademyPublic/></Suspense> : platform ? <Suspense fallback={<ScreenLoading/>}><PlatformSpace /></Suspense> : <Suspense fallback={<ScreenLoading/>}><App /></Suspense>}
   </Boundary>,
 )

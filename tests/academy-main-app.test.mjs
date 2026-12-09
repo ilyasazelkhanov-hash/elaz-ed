@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { academyEntry } from '../src/lib/academy-entry.ts'
-import { academyProgramPreview } from '../src/lib/academy-programs.ts'
+import { academyProgramPreview, academyPreviewTitles } from '../src/lib/academy-programs.ts'
+import { createAcademyEngine } from '../src/lib/academy-domain.ts'
 import { requestAcademyApi } from '../src/lib/academy-transport.ts'
 import { publicAcademyCatalog } from '../scripts/academy-public.mjs'
 import { managementQuery, academyReleasePlan } from '../scripts/academy-release.mjs'
@@ -28,6 +29,43 @@ test('program directory is generated from the same public schema as the deployed
   const directory = JSON.parse(await readFile(new URL('../content/ai-academy/course-directory.json', import.meta.url)))
   assert.deepEqual(publicCatalog, publicAcademyCatalog(base))
   assert.deepEqual(directory, publicCatalog.entities.filter(n => n.kind === 'course'))
+})
+
+test('the browser catalog, course program and public reader use the same titles', async () => {
+  const read = async file => JSON.parse(await readFile(new URL(`../content/ai-academy/${file}`, import.meta.url)))
+  const [normalized, publicCatalog, reader] = await Promise.all(['catalog.normalized.json', 'catalog.public.json', 'materials-manifest.json'].map(read))
+  const projected = academyPreviewTitles(normalized)
+  const canonical = new Map(publicCatalog.entities.map(node => [node.code, node.title]))
+  for (const { course, modules, lessons } of reader.courses) {
+    for (const item of [course, ...modules, ...lessons]) assert.equal(item.title, canonical.get(item.code), item.code)
+  }
+  assert.deepEqual(projected.entities.map(node => node.title), normalized.entities.map(node => canonical.get(node.code) ?? node.title))
+  assert.deepEqual(projected, {
+    ...normalized,
+    entities: normalized.entities.map(node => ({ ...node, title: canonical.get(node.code) ?? node.title })),
+  })
+
+  const actor = { id: 101, is_admin: false }
+  let state = {
+    ...structuredClone(normalized),
+    enrollments: [{ id: 'existing-enrollment', user_id: actor.id, course_code: 'CORE-000', state: 'active' }],
+    progress: [{ user_id: actor.id, lesson_code: 'CORE-000-M1-L1', state: 'completed' }],
+    submissions: [], attempts: [], placements: [], certificates: [], audit: [],
+  }
+  const editedLesson = state.entities.find(node => node.code === 'CORE-000-M1-L2')
+  editedLesson.title = 'Локальная редактура'
+  editedLesson.version = 2
+  const engine = createAcademyEngine(projected, { load: () => academyPreviewTitles(state), save: snapshot => { state = snapshot } })
+  const catalog = await engine(actor, 'catalog', { limit: 100 })
+  const program = await engine(actor, 'course', { code: 'CORE-000' })
+  const learning = await engine(actor, 'my')
+  assert.equal(catalog.courses.find(node => node.code === 'CORE-000').title, program.course.title)
+  assert.equal(program.lessons[0].title, canonical.get('CORE-000-M1-L1'))
+  assert.equal(program.lessons[1].title, 'Локальная редактура')
+  assert.equal(learning.enrollments[0].id, 'existing-enrollment')
+  assert.equal(learning.enrollments[0].course.title, program.course.title)
+  assert.equal(learning.enrollments[0].progress.completed, 1)
+  await assert.rejects(engine(actor, 'lesson', { code: 'CORE-000-M1-L1' }), /not_published/)
 })
 
 test('program previews support course navigation, direction filtering, search and pagination without enrollment', () => {

@@ -217,6 +217,7 @@ class Query {
           if (pk && t.some((x) => pk.every((k) => x[k] === row[k]))) return { data: null, error: { code: '23505' } }
           if (AUTO_ID.includes(this.name) && row.id == null) row.id = t.reduce((n, x) => Math.max(n, x.id ?? 0), 0) + 1
           if (this.name === 'payments') row.refunded_at ??= null
+          if (this.name === 'events') row.created_at ??= new Date().toISOString()
           t.push(row)
         }
         return this.shape(rows)
@@ -280,6 +281,31 @@ export function createClient() {
     // Функции базы здесь не проверяются: их логика живёт в миграциях.
     _rpc: async (name, args) => {
       if (state.failNext?.rpc === name) { state.failNext = null; return { data: null, error: { message: 'injected' } } }
+      if (name === 'og_admin_course_students') {
+        const data = {}
+        for (const row of table('course_access')) data[row.course_id] = (data[row.course_id] ?? 0) + 1
+        return { data, error: null }
+      }
+      if (name === 'og_admin_advent_activity') {
+        const sources = {}, tries = {}, opened = new Set()
+        for (const row of table('advent_tickets').filter(row => row.season === args.p_season)) {
+          const record = sources[row.source] ??= { earned: 0, used: 0, revoked: 0 }
+          if (row.revoked_at) record.revoked++
+          else {
+            record.earned++
+            if (row.used_at) record.used++
+          }
+        }
+        for (const { user_id, props } of table('events').filter(row => row.name === 'catchup')) {
+          if (props?.step === 'open') opened.add(user_id)
+          if (props?.step === 'try' && typeof props.method === 'string') tries[props.method] = (tries[props.method] ?? 0) + 1
+        }
+        const rewards = table('advent_rewards').filter(row => row.season === args.p_season).map(row => {
+          const codes = table('reward_codes').filter(code => code.reward_id === row.id)
+          return { ...row, issued: codes.length, redeemed: codes.filter(code => code.status === 'redeemed').length }
+        })
+        return { data: { catchup: { sheet_users: opened.size, tries, sources }, rewards }, error: null }
+      }
       if (name === 'toggle_like') {
         const likes = table('likes')
         const index = likes.findIndex(like => like.user_id === args.p_user && like.lesson_id === args.p_lesson)
@@ -407,6 +433,17 @@ export function createClient() {
         const ok=!!c?.published&&c.price_stars>0&&c.price_stars===args.p_stars&&!held&&!table('course_access').some(a=>a.user_id===args.p_user&&a.course_id===cid)
         if(ok){if(i)i.checkout_query=args.p_query;else table('course_purchase_intents').push({user_id:args.p_user,course_id:cid,checkout_query:args.p_query})}
         return {data:ok,error:null}
+      }
+      if(name==='record_course_payment_receipt'||name==='apply_course_purchase'){
+        if(state.failNext?.table===name&&state.failNext?.op==='rpc'){
+          state.failNext=null
+          return {data:null,error:{message:'synthetic failure'}}
+        }
+      }
+      if(name==='record_course_payment_receipt'){
+        const rows=table('course_payment_receipts')
+        if(!rows.some(x=>x.charge_id===args.p_charge&&x.event===args.p_event)) rows.push({charge_id:args.p_charge,event:args.p_event})
+        return {data:null,error:null}
       }
       if(name==='apply_course_purchase'){
         const legacy=/^course:(\d+):(\d+)$/.exec(args.p_payload??'')

@@ -8,8 +8,10 @@ import { rewardNotifications } from '../_shared/rewardNotifications.ts'
 import { handleCertifications, CertificationError } from './certifications.ts'
 import { processRefundJobs } from './payments.ts'
 import { OG_CATALOG_REVISION } from './release-revision.ts'
+import { observeCoursePayments } from './course-payment-monitor.ts'
 import { telegramRequest, withDeadline, CHECKOUT_TIMEOUT_MS } from './telegram.ts'
 import { cleanDiscoveryEvent, isDiscoveryEvent } from './discovery-events.ts'
+import { cleanClientError } from './client-error-event.ts'
 import { levelOf } from '../_shared/game.ts'
 import { normalizeEditorial } from '../_shared/editorial.ts'
 import { assertNoCourseOverlap } from '../_shared/news-policy.ts'
@@ -770,6 +772,10 @@ async function track(body: Row) {
         const clean = cleanDiscoveryEvent(e)
         return clean ? {user_id:row.id,...clean} : null
       }
+      if (e.name === 'client_error') {
+        const props = cleanClientError(e.props)
+        return props ? { user_id: row.id, name: e.name, lesson_id: null, props } : null
+      }
       const lessonId = Number(e.lesson_id)
       const props = e.props && typeof e.props === 'object' && JSON.stringify(e.props).length <= 300 ? e.props : {}
       return { user_id: row.id, name: e.name, lesson_id: Number.isInteger(lessonId) && lessonId > 0 ? lessonId : null, props }
@@ -940,7 +946,7 @@ async function top(body: Row) {
     return result.data
   }
   // В рейтинге только подписчики: экран так и подписан, и отписавшиеся не занимают места.
-  const { data } = await db
+  const { data, error } = await db
     .from('users')
     .select('id,first_name,photo_url,xp,streak,last_claim,freezes,tz')
     .eq('subscribed', true)
@@ -948,6 +954,7 @@ async function top(body: Row) {
     .order('xp', { ascending: false })
     .order('id')
     .limit(50)
+  if (error) throw new HttpError(500, 'db')
   const me = await buildMe(row)
   return {
     top: (data ?? []).map((u) => ({ id: u.id, name: u.first_name || 'Друг', photo: u.photo_url, xp: u.xp, streak: aliveStreak(u) })),
@@ -1036,14 +1043,12 @@ async function adminCourses(body: Row) {
   await member(body, true)
   const [courses, access, requests] = await Promise.all([
     db.from('courses').select('*').order('position').order('id'),
-    db.from('course_access').select('course_id'),
+    db.rpc('og_admin_course_students'),
     db.from('access_requests').select('user_id,course_id,created_at,users(first_name,username)').eq('status', 'pending').order('created_at'),
   ])
-  if ([courses, access, requests].some((result) => result.error)) throw new HttpError(500, 'db')
-  const students = new Map<number, number>()
-  for (const a of access.data ?? []) students.set(a.course_id, (students.get(a.course_id) ?? 0) + 1)
+  if ([courses, access, requests].some((result) => result.error || !result.data)) throw new HttpError(500, 'db')
   return {
-    courses: (courses.data ?? []).map((c) => ({ ...c, students: students.get(c.id) ?? 0 })),
+    courses: (courses.data ?? []).map((c) => ({ ...c, students: access.data[c.id] ?? 0 })),
     // deno-lint-ignore no-explicit-any
     requests: (requests.data ?? []).map((r: any) => ({
       user_id: r.user_id,
@@ -1088,7 +1093,8 @@ async function adminGrant(body: Row) {
   const courseId = Number(body.course_id)
   if (!username) throw new HttpError(400, 'user_not_found')
   // В шаблоне ilike знаки _ и % — подстановочные; экранируем, чтобы ivan_p не совпал с ivanxp.
-  const { data: user } = await db.from('users').select('id,first_name').ilike('username', username.replace(/[\\%_]/g, '\\$&')).maybeSingle()
+  const { data: user, error } = await db.from('users').select('id,first_name').ilike('username', username.replace(/[\\%_]/g, '\\$&')).maybeSingle()
+  if (error) throw new HttpError(500, 'db')
   if (!user) throw new HttpError(404, 'user_not_found')
   const title = await decideRequest(courseId, user.id, true)
   if (!title) throw new HttpError(404, 'not_found')
@@ -1191,10 +1197,15 @@ async function adminAnalytics(body: Row) {
   await member(body, true)
   const { data, error } = await db.rpc('analytics_summary', { p_days: 14, p_tz: clampTz(body.tz) })
   if (error) throw new HttpError(500, 'db')
-  const stars = await paymentStarsSummary()
-  const discovery=await db.rpc('discovery_summary')
+  const countErrors = (days: number) => db.from('events').select('id', { count: 'exact', head: true })
+    .eq('name', 'client_error').gte('created_at', new Date(Date.now() - days * 86_400_000).toISOString())
+  const [stars, discovery, last24h, last7d] = await Promise.all([
+    paymentStarsSummary(), db.rpc('discovery_summary'), countErrors(1), countErrors(7),
+  ])
   if(discovery.error) console.error('discovery_summary unavailable',discovery.error.code ?? 'db')
-  return { ...data, stars, discovery:discovery.error || !discovery.data ? {available:false} : discovery.data }
+  const client_errors = last24h.error || last7d.error || last24h.count === null || last7d.count === null
+    ? null : { last24h: last24h.count, last7d: last7d.count }
+  return { ...data, stars, client_errors, discovery:discovery.error || !discovery.data ? {available:false} : discovery.data }
 }
 
 async function adminSave(body: Row) {
@@ -1239,7 +1250,8 @@ async function adminDelete(body: Row) {
 async function adminAnnounce(body: Row) {
   await member(body, true)
   const s = await getSettings()
-  const { data: les } = await db.from('lessons').select('*').eq('id', Number(body.id)).maybeSingle()
+  const { data: les, error } = await db.from('lessons').select('*').eq('id', Number(body.id)).maybeSingle()
+  if (error) throw new HttpError(500, 'db')
   if (!les || !les.published) throw new HttpError(400, 'not_published')
   if (les.course_id || les.kind !== 'lesson' || les.news_eligible===false) throw new HttpError(400, 'news_only')
   if (les.telegram_publish === false) throw new HttpError(400, 'miniapp_only')
@@ -1394,6 +1406,11 @@ async function webhook(req: Request) {
       console.error('pre_checkout', error)
       return json({ ok: false }, 500)
     }
+  }
+  if (Deno.env.get('COURSE_PAYMENT_MONITOR_ENABLED') === 'true') {
+    await observeCoursePayments(update.message, (receipt, signal) =>
+      db.rpc('record_course_payment_receipt', receipt).abortSignal(signal),
+    () => console.error('course_payment_monitor_receipt_unavailable'))
   }
   // Оплату нельзя потерять: если базу не удалось обновить, отвечаем ошибкой — Telegram пришлёт уведомление ещё раз.
   let retry = false
@@ -1564,7 +1581,7 @@ async function health() {
   const schemaReady=!!s['release_schema:og-roadmap-v1']
   const receipt = catalog?.error ? null : catalog?.data
   return json({ ok: !error, token: !!BOT_TOKEN, db: !error, channel: s.channel?.title ?? null, app_url: s.app_url ?? null,
-    release:{api:'og-roadmap-v1',content_revision:receipt?.verified === true ? OG_CATALOG_REVISION : null,receipt_present:receipt?.receipt_present === true,schema_ready:schemaReady,
+    release:{api:'og-roadmap-v1',content_revision:receipt?.receipt_present === true && receipt?.verified === true ? OG_CATALOG_REVISION : null,receipt_present:receipt?.receipt_present === true,schema_ready:schemaReady,
       capabilities:['blog_newest','practice_outline','discovery_events',...(schemaReady?['editorial_metadata','discovery_analytics']:[]),...(s['schema:og-birthday-campaign-v1']===true?['course_birthday_offer_v1']:[])]} })
 }
 
@@ -1663,7 +1680,11 @@ async function adventSummary(row: Row, s: Settings) {
   if (!cfg) return null
   const today = adventToday(cfg)
   if (adventClosed(cfg, today)) return null
-  const { data } = await db.from('advent_opens').select('day,late').eq('user_id', row.id).eq('season', cfg.season)
+  const { data, error } = await db.from('advent_opens').select('day,late').eq('user_id', row.id).eq('season', cfg.season)
+  if (error) {
+    console.error('advent summary unavailable', error.code ?? 'db')
+    return null
+  }
   const opens = data ?? []
   return {
     season: cfg.season,
@@ -1698,7 +1719,8 @@ async function syncTickets(row: Row, cfg: AdventCfg) {
 }
 
 async function ticketStats(userId: number, season: string) {
-  const { data } = await db.from('advent_tickets').select('source,used_at,revoked_at').eq('user_id', userId).eq('season', season)
+  const { data, error } = await db.from('advent_tickets').select('source,used_at,revoked_at').eq('user_id', userId).eq('season', season)
+  if (error) throw new HttpError(500, 'db')
   const live = (data ?? []).filter((t) => !t.revoked_at)
   const earned: Record<string, number> = { quiz: 0, invite: 0, story: 0, stars: 0, admin: 0 }
   for (const t of live) earned[t.source] = (earned[t.source] ?? 0) + 1
@@ -2333,40 +2355,14 @@ async function adminAdventPulse(body: Row) {
   const days = int(a.days, 1, 60, 24)
   const today = cfg ? adventToday(cfg) : 0
   const season = seasonOf(a)
-  const [tickets, events, rewards, codes] = await Promise.all([
-    db.from('advent_tickets').select('source,used_at,revoked_at').eq('season', season),
-    db.from('events').select('user_id,props').eq('name', 'catchup').limit(5000),
-    db.from('advent_rewards').select('id,title,emoji,mode,stock,day_from,day_to,drawn_at').eq('season', season).order('id'),
-    db.from('reward_codes').select('reward_id,status'),
-  ])
-  const bySource: Record<string, { earned: number; used: number; revoked: number }> = {}
-  for (const t of tickets.data ?? []) {
-    const b = (bySource[t.source] ??= { earned: 0, used: 0, revoked: 0 })
-    if (t.revoked_at) b.revoked++
-    else {
-      b.earned++
-      if (t.used_at) b.used++
-    }
-  }
-  const opened = new Set<number>()
-  const tries: Record<string, number> = {}
-  for (const e of events.data ?? []) {
-    if (e.props?.step === 'open') opened.add(e.user_id)
-    if (e.props?.step === 'try' && typeof e.props?.method === 'string') tries[e.props.method] = (tries[e.props.method] ?? 0) + 1
-  }
-  const issued = new Map<number, { issued: number; redeemed: number }>()
-  for (const c of codes.data ?? []) {
-    const x = issued.get(c.reward_id) ?? { issued: 0, redeemed: 0 }
-    x.issued++
-    if (c.status === 'redeemed') x.redeemed++
-    issued.set(c.reward_id, x)
-  }
+  const { data, error } = await db.rpc('og_admin_advent_activity', { p_season: season })
+  if (error || !data?.catchup || !Array.isArray(data.rewards)) throw new HttpError(500, 'db')
   return {
     today,
     days,
-    catchup: { sheet_users: opened.size, tries, sources: bySource },
-    // Ожидание: лимит, равномерно разложенный по дням окна. Сильно впереди — призы кончатся рано, сильно позади — останутся.
-    pacing: (rewards.data ?? []).map((r) => {
+    catchup: data.catchup,
+    // Ожидание: лимит, равномерно разложенный по дням окна.
+    pacing: data.rewards.map((r: Row) => {
       const from = r.day_from ?? 1
       const to = r.day_to ?? days
       const span = Math.max(1, to - from + 1)
@@ -2380,8 +2376,8 @@ async function adminAdventPulse(body: Row) {
         day_from: r.day_from,
         day_to: r.day_to,
         drawn: !!r.drawn_at,
-        issued: issued.get(r.id)?.issued ?? 0,
-        redeemed: issued.get(r.id)?.redeemed ?? 0,
+        issued: r.issued,
+        redeemed: r.redeemed,
         expected: r.mode === 'instant' && r.stock != null ? Math.round((r.stock * elapsed) / span) : null,
       }
     }),
@@ -2457,6 +2453,7 @@ async function adminAdventTicketGrant(body: Row) {
 async function adminAdventPoints(body: Row) {
   await member(body, true)
   const [points, used] = await Promise.all([db.from('advent_points').select('id,name,locked_until').order('id'), db.from('reward_codes').select('point_id').not('point_id', 'is', null)])
+  if (points.error || used.error) throw new HttpError(500, 'db')
   const counts = new Map<number, number>()
   for (const u of used.data ?? []) counts.set(u.point_id, (counts.get(u.point_id) ?? 0) + 1)
   return {
@@ -2490,8 +2487,10 @@ async function adminAdventPointSave(body: Row) {
 async function adminAdventPointDelete(body: Row) {
   await member(body, true)
   const id = Number(body.id)
-  const { count } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('point_id', id)
-  if ((count ?? 0) > 0) throw new HttpError(409, 'point_used')
+  const { count, error: countError } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('point_id', id)
+  // Сбой подсчёта не означает «кодов нет»: без ответа базы удалять нельзя, вместе со строкой уйдут выданные коды.
+  if (countError || count == null) throw new HttpError(500, 'db')
+  if (count > 0) throw new HttpError(409, 'point_used')
   const { error } = await db.from('advent_points').delete().eq('id', id)
   if (error) throw new HttpError(500, 'db')
   return { ok: true }
@@ -2501,8 +2500,10 @@ async function adminAdventPointDelete(body: Row) {
 async function adminAdventRewardDelete(body: Row) {
   await member(body, true)
   const id = Number(body.id)
-  const { count } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('reward_id', id)
-  if ((count ?? 0) > 0) throw new HttpError(409, 'reward_issued')
+  const { count, error: countError } = await db.from('reward_codes').select('code', { count: 'exact', head: true }).eq('reward_id', id)
+  // Сбой подсчёта не означает «кодов нет»: без ответа базы удалять нельзя, вместе со строкой уйдут выданные коды.
+  if (countError || count == null) throw new HttpError(500, 'db')
+  if (count > 0) throw new HttpError(409, 'reward_issued')
   const { error } = await db.from('advent_rewards').delete().eq('id', id)
   if (error) throw new HttpError(500, 'db')
   return { ok: true }

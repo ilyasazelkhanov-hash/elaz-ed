@@ -5,6 +5,7 @@ import {PGlite} from '@electric-sql/pglite'
 
 const CHAIN=['001_init.sql','006_courses_stars_freezes.sql','007_refunds_webhook_url.sql','009_advent.sql','010_advent_catchup_rewards.sql','011_advent_prize_modes.sql','20261018080000_ai_academy.sql','20261018150000_ai_academy_completion.sql','20261018170000_ai_academy_files.sql','20261028090000_core_atomic_operations.sql']
 const SEASONS='20261115120000_advent_seasons.sql'
+const ADMIN_AGGREGATES='20261205172856_og_admin_aggregates.sql'
 const sql=async name=>(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')).replace('create extension if not exists pgcrypto with schema extensions;','')
 const NEW='ai-winter-2026'
 
@@ -25,6 +26,9 @@ test('advent seasons are additive on real PostgreSQL functions',async t=>{
  const oldCode=(await one(`select advent_grant(1,1) code`)).code
  const before=(await db.query(`select user_id,day,xp,late,opened_at from advent_opens order by user_id,day`)).rows
  await db.exec(await sql(SEASONS))
+ await db.exec('create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit integer, allowed_mime_types text[])')
+ await db.exec(await sql('004_analytics_shares_admins.sql'))
+ await db.exec(await sql(ADMIN_AGGREGATES))
 
  await t.test('legacy rows keep their identity, XP and codes',async()=>{
   assert.deepEqual((await db.query(`select user_id,day,xp,late,opened_at from advent_opens order by user_id,day`)).rows,before)
@@ -37,6 +41,32 @@ test('advent seasons are additive on real PostgreSQL functions',async t=>{
 
  await db.exec(`insert into advent_seasons(id) values('${NEW}');
   insert into advent_doors(season,day,title,kind,xp) select '${NEW}',i,'New '||i,'story',15 from generate_series(1,53)i;`)
+
+ await t.test('admin aggregates exceed an API page and restrict execution to service role',async()=>{
+  await db.exec(`insert into users(id) select i from generate_series(100,1199) i;
+    insert into courses(id,title) overriding system value values(500,'Aggregate fixture');
+    insert into course_access(user_id,course_id,source) select i,500,'admin' from generate_series(100,1199) i;
+    insert into advent_rewards(id,season,doors,title) overriding system value values(500,'${NEW}',1,'New prize');
+    insert into advent_tickets(user_id,season,source,ref,used_at,revoked_at)
+      select i,'${NEW}','admin','fixture:'||i,case when i<650 then now() end,case when i=100 then now() end
+      from generate_series(100,1199) i;
+    insert into reward_codes(code,user_id,reward_id,status)
+      select 'fixture:'||i,i,500,case when i<=200 then 'redeemed' else 'issued' end from generate_series(100,1199) i;
+    insert into events(user_id,name,props)
+      select i,'catchup','{"step":"open"}' from generate_series(100,1199) i;
+    insert into events(user_id,name,props)
+      select i,'catchup','{"step":"try","method":"stars"}' from generate_series(100,1199) i;`)
+  assert.equal((await one('select og_admin_course_students() as result')).result['500'],1100)
+  const {result}=await one('select og_admin_advent_activity($1) as result',[NEW])
+  assert.deepEqual(result.catchup,{sheet_users:1100,tries:{stars:1100},sources:{admin:{earned:1099,used:549,revoked:1}}})
+  assert.deepEqual(result.rewards.map(({id,issued,redeemed})=>({id,issued,redeemed})),[{id:500,issued:1100,redeemed:101}])
+  const privileges=await one(`select
+    has_function_privilege('anon','public.og_admin_course_students()','execute') as anon,
+    has_function_privilege('authenticated','public.og_admin_advent_activity(text)','execute') as member,
+    has_function_privilege('service_role','public.og_admin_advent_activity(text)','execute') as server`)
+  assert.deepEqual(privileges,{anon:false,member:false,server:true})
+  await db.exec(`delete from advent_rewards where id=500;delete from courses where id=500;delete from users where id>=100;`)
+ })
 
  await t.test('the same day number is a different door in a new season',async()=>{
   assert.equal(await n(`advent_doors where day=1`),2)

@@ -20,7 +20,7 @@ test('unavailable and malformed storage fail without false saved claims',()=>{
  assert.equal(api.readLearningDraft('x'),null);assert.equal(api.writeLearningDraft('x',{}),false);assert.doesNotThrow(()=>api.clearLearningDraft('x'))
 })
 test('review uses committed feedback and drafts never persist question payloads',()=>{
- const main=readFileSync(new URL('../../src/screens/Lesson.tsx',import.meta.url),'utf8'),academy=readFileSync(new URL('../../src/screens/academy/Quiz.tsx',import.meta.url),'utf8')
+ const main=readFileSync(new URL('../../src/screens/LessonQuiz.tsx',import.meta.url),'utf8'),academy=readFileSync(new URL('../../src/screens/academy/Quiz.tsx',import.meta.url),'utf8')
  assert.match(main,/attempt\.done && <section/);assert.match(main,/attempt\.feedback\.filter\(item => !item\.correct\)/)
  assert.match(academy,/restoreLearningAnswers\(saved,a\.attempt_id\|\|a\.id,a\.questions\)/)
  assert.match(academy,/onChange=\{e=>saveAnswers/)

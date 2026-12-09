@@ -45,6 +45,7 @@ function setup() {
  const ui={...inert,Tap:'Tap',Cta:'Cta',Emoji:'Emoji',Pattern:'Pattern',Bar:'Bar',celebrate(){calls.celebrate++}}
  const practiceOutlines=[{...ogPracticeCourses[0],key:'foundations',title:course.title,lessons:[{...ogPracticeCourses[0].lessons[0],key:'one',title:card.title,minutes:5}]}]
  const modules={
+  LessonQuiz:{Quiz:'quiz'},
   react,'react/jsx-runtime':{jsx,jsxs:jsx},'lucide-react':inert,'motion/react':{motion:inert,AnimatePresence:'AnimatePresence',useMotionValue:()=>({set(){}})},
   store:{useStore,insetOf:()=>({})},ui,
   api:{api,ApiError:class ApiError extends Error {},errorText:error=>error.message,get isDemo(){return behavior.demo}},

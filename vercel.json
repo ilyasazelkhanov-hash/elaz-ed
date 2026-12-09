@@ -34,7 +34,27 @@
       "destination": "/ilyas/index.html"
     },
     {
-      "source": "/((?!assets/).*)",
+      "source": "/space",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/space/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/academy/:kind(verify|portfolio)/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/blog/:id(\\d+)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:tab(blog|profile|top|advent|ai-practice-season)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/courses/:area(catalog|courses|start|og-practice|read|lessons|assessments|my-learning|projects|admin|library|videos)/:path*",
       "destination": "/index.html"
     }
   ],

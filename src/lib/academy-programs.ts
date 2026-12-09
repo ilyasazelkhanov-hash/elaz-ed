@@ -1,4 +1,20 @@
 import catalog from '../../content/ai-academy/catalog.public.json' with { type: 'json' }
+import type { AcademySeed } from './academy-types.ts'
+
+const programTitles = new Map(catalog.entities.map(node => [node.code, node.title]))
+
+/** Use the public reader's titles for unchanged outline nodes, including old local snapshots. */
+export function academyPreviewTitles<T extends AcademySeed>(seed: T): T {
+  return {
+    ...seed,
+    entities: seed.entities.map(node => {
+      const title = programTitles.get(node.code)
+      return title && node.seed_managed && node.state === 'outline' && node.version === 1 && node.title !== title
+        ? { ...node, title }
+        : node
+    }),
+  }
+}
 
 /** Programs only. This adapter cannot enroll, read lesson bodies or change progress. */
 export function academyProgramPreview(action: string, payload: Record<string, unknown>) {

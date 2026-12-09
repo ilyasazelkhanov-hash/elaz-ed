@@ -1,14 +1,20 @@
 export type NavigationScroll = { top: number; direction: number; distance: number; hidden: boolean }
 export const initialNavigationScroll = (top = 0): NavigationScroll => ({ top, direction: 0, distance: 0, hidden: false })
 
-/** Hysteresis ignores small direction changes and never hides near a short page's end. */
+const revealAtEnd = 96
+// Showing the dock shrinks the scroll viewport by about 80px. Leave enough
+// room after that resize before another downward gesture can hide it.
+const hideAwayFromEnd = 192
+
+/** Hysteresis ignores small direction changes and keeps the last controls reachable. */
 export function nextNavigationScroll(state: NavigationScroll, top: number, maximum: number, pinned = false): NavigationScroll {
   top = Math.max(0, Math.min(top, Math.max(0, maximum)))
-  if (pinned || top < 24 || maximum < 96) return initialNavigationScroll(top)
+  const remaining = maximum - top
+  if (pinned || top < 24 || remaining <= revealAtEnd) return initialNavigationScroll(top)
   const delta = top - state.top, direction = Math.sign(delta)
   if (!direction) return { ...state, top }
   const distance = (direction === state.direction ? state.distance : 0) + Math.abs(delta)
-  const hidden = direction < 0 && distance >= 8 ? false : direction > 0 && distance >= 32 && top > 64 && maximum - top > 96 ? true : state.hidden
+  const hidden = direction < 0 && distance >= 8 ? false : direction > 0 && distance >= 32 && top > 64 && remaining > hideAwayFromEnd ? true : state.hidden
   return { top, direction, distance, hidden }
 }
 

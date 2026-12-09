@@ -175,7 +175,7 @@ export function Stories({ startId }: { startId: number }) {
           </Tap>
           <p className="flex-1 text-center text-[12px] font-semibold opacity-70">
             {pi + 1} из {slides.length}
-            {stories.length > 1 ? ` · новость ${si + 1} из ${stories.length}` : ''}
+            {stories.length > 1 ? ` · история ${si + 1} из ${stories.length}` : ''}
           </p>
           <Tap onClick={next} aria-label="Дальше" className="pointer-events-auto grid h-12 w-12 shrink-0 place-items-center rounded-full bg-black/25">
             <ChevronRight size={22} />

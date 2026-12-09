@@ -1,5 +1,4 @@
 .home-assembly { position:absolute; inset:0; pointer-events:none; z-index:20; overflow:clip; }
 .home-assembly__frame { position:absolute; color:var(--assembly-color); overflow:visible; animation:assembly-pass 2.7s var(--assembly-delay) both; }
-.home-assembly__cursor text { fill:#171320; font:650 10px system-ui,sans-serif; }
 @keyframes assembly-pass { 0%,100% { opacity:0; } 8%,84% { opacity:1; } }
 @media (prefers-reduced-motion: reduce) { .home-assembly { display:none; } }

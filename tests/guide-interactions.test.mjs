@@ -112,7 +112,7 @@ test('actual player explains errors, permits retry, preserves answer and support
  const scroller={scrollTop:1800,getBoundingClientRect:()=>({top:76}),scrollTo:options=>scrollCalls.push(options)}
  const heading={focus:options=>focusCalls.push(options),closest:selector=>{assert.equal(selector,'.scroll');return scroller},getBoundingClientRect:()=>({top:460}),scrollIntoView(){assert.fail('step navigation must not scroll outer app/body ancestors')}}
  const effects=[]
- globalThis.__guide={...model,...sparks,Tap(){},useSparks:scope=>sparks.readSparks(scope),answerEffect:(correct,combo)=>effects.push(['answer',correct,combo]),finishEffect:origin=>effects.push(['finish',origin]),useRef:()=>({current:heading}),useId:()=>':guide:',useState(init){const i=index++;if(!(i in states))states[i]=typeof init==='function'?init():init;return[states[i],next=>{states[i]=typeof next==='function'?next(states[i]):next}]}}
+ globalThis.__guide={...model,...sparks,Tap(){},useSparks:scope=>sparks.readSparks(scope),answerEffect:(correct,combo)=>effects.push(['answer',correct,combo]),revealGuideNav(){},finishEffect:origin=>effects.push(['finish',origin]),useRef:()=>({current:heading}),useId:()=>':guide:',useState(init){const i=index++;if(!(i in states))states[i]=typeof init==='function'?init():init;return[states[i],next=>{states[i]=typeof next==='function'?next(states[i]):next}]}}
  const label=n=>[n.props?.children].flat(Infinity).filter(x=>typeof x==='string').join('')
  try{
   // The task input is a pure component: expand it, so the assertions below see the real controls.

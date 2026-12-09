@@ -70,6 +70,12 @@ export function AnalyticsScreen() {
         ) : (
           <div className="px-5">
             <DiscoveryAnalytics report={data.discovery} />
+            <Section title="Ошибки приложения" hint="События, полученные на сервере">
+              {data.client_errors ? <div className="grid grid-cols-2 gap-2">
+                <Tile value={data.client_errors.last24h} label="За 24 часа" />
+                <Tile value={data.client_errors.last7d} label="За 7 дней" />
+              </div> : <p className="text-sm text-mute">Данные недоступны.</p>}
+            </Section>
             <div className="mt-9 border-t border-line pt-6">
               <h2 className="font-display text-[17px] font-semibold">Активность и архивная XP-воронка</h2>
               <p className="mt-1 text-[12.5px] leading-relaxed text-mute">Прежние показатели приложения, уроков и стриков. Бесплатная польза измеряется отдельно выше.</p>

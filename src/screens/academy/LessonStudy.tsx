@@ -36,12 +36,13 @@ export function StudyExample({data,showConcept=true}:{data:StudyCase;showConcept
   <p className="academy-example-note">Это вымышленный пример для разбора. Свою практику выполни отдельно и сохрани проверку результата.</p>
  </article>
 }
-export function LessonTask({artifact,criteria,children}:{artifact:string;criteria:string[];children?:ReactNode}){
- return <section className={`${panel} academy-lesson-task`} aria-label="Задание и результат"><p className="academy-kicker">Теперь попробуй сам</p><h3>Что нужно сделать</h3><p className="academy-task-deliverable">{artifact||'Выполни задание из материала и сохрани результат с объяснением.'}</p>{criteria.length>0&&<><h4>Как понять, что работа готова</h4><ul>{criteria.map((criterion,index)=><li key={index}><ArrowRight size={16} aria-hidden="true"/>{criterion}</li>)}</ul></>}{children}</section>
+export function LessonTask({artifact,children}:{artifact:string;children?:ReactNode}){
+ if (!artifact && !children) return null
+ return <section className={`${panel} academy-lesson-task`} aria-label="Задание и результат"><h3>Что нужно сделать</h3>{artifact&&<p className="academy-task-deliverable">{artifact}</p>}{children}</section>
 }
-export function LessonChecks({criteria}:{criteria:string[]}){
+export function LessonChecks({criteria,gradingNote}:{criteria:string[];gradingNote?:string}){
  const id=useId()
- return criteria.length?<fieldset className="academy-study-checks"><legend>Проверь перед завершением</legend>{criteria.map((criterion,index)=><label key={index} htmlFor={`${id}-${index}`}><input id={`${id}-${index}`} type="checkbox"/><span>{criterion}</span></label>)}<p>Отметки помогают проверить себя. Зачёт зависит от квиза или проверки работы.</p></fieldset>:null
+ return criteria.length?<fieldset className="academy-study-checks"><legend>Проверь перед завершением</legend>{criteria.map((criterion,index)=><label key={index} htmlFor={`${id}-${index}`}><input id={`${id}-${index}`} type="checkbox"/><span>{criterion}</span></label>)}{gradingNote&&<p>{gradingNote}</p>}</fieldset>:null
 }
 export function LessonResources({blocks}:{blocks:any[]}){
  const links=new Map<string,string>()

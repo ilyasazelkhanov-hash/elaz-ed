@@ -264,10 +264,10 @@ export function Toasts() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.94 }}
             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-            className="flex max-w-full items-center gap-2 rounded-full border border-line bg-float/95 py-2.5 pl-3 pr-4 text-[14px] font-medium shadow-[var(--shadow-float)] backdrop-blur-md"
+            className="flex max-w-full items-start gap-2 rounded-[22px] border border-line bg-float/95 py-2.5 pl-3 pr-4 text-[14px] font-medium leading-snug shadow-[var(--shadow-float)] backdrop-blur-md"
           >
             {t.emoji && <Emoji char={t.emoji} size={20} />}
-            <span className="truncate">{t.text}</span>
+            <span className="min-w-0 break-words">{t.text}</span>
           </motion.div>
         ))}
       </AnimatePresence>

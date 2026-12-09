@@ -41,9 +41,9 @@ test('season shell has no reward/API write, exposes local limits and retains old
  assert.match(source,/<AdventScreen\/>/);assert.match(source,/Отметки только на этом устройстве/);assert.match(source,/без синхронизации и начисления XP/)
  assert.match(source,/!missionAvailable\(selected, today\)/);assert.match(source,/m.date === selected && missionAvailable/)
  const home=await readFile(new URL('../src/screens/Home.tsx',import.meta.url),'utf8')
- assert.ok(home.indexOf('<Companion')<home.indexOf('<AdventBanner'));assert.ok(home.indexOf('<AdventBanner')<home.indexOf('<LearningNext'))
- const banner=await readFile(new URL('../src/screens/advent/SeasonBanner.tsx',import.meta.url),'utf8')
- assert.doesNotMatch(banner,/if \(!advent\) return null/);assert.match(banner,/type: 'advent-season'/)
+ assert.ok(home.indexOf('<LearningNext')<home.indexOf('<Companion'))
+ assert.ok(home.indexOf('<Companion')<home.indexOf('id="daily-check-in"'))
+ assert.ok(home.indexOf('id="daily-check-in"')<home.indexOf('<AdventBanner'))
 })
 
 test('actual seasonal components render without a backend calendar and hide future task bodies',async()=>{
@@ -68,8 +68,6 @@ test('actual seasonal components render without a backend calendar and hide futu
  }
  try{
   Object.assign(globalThis.__seasonHarness, await load('themes'))
-  const {SeasonBanner}=await load('SeasonBanner')
-  const banner=renderToStaticMarkup(createElement(SeasonBanner));assert.match(banner,/День 1 из 53/);assert.match(banner,/AI-адвент/)
   const {AdventSeasonScreen}=await load('Season')
   const html=renderToStaticMarkup(createElement(AdventSeasonScreen))
   assert.ok(!html.includes(missions[0].body[0]));assert.equal((html.match(/data-door=/g)||[]).length,53);assert.match(html,/Новогодний AI-адвент/);assert.match(html,/advent-newyear/)

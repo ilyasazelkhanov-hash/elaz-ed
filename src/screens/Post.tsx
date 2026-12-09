@@ -1,6 +1,6 @@
 import { plainDashes } from '../lib/plain-dashes'
 import { CoverImage } from '../CoverImage'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, Heart, Lightbulb, Send } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Bookmark, Heart, Send } from 'lucide-react'
 import { useEffect } from 'react'
 import type { Card, Lesson } from '../lib/types'
 import { markPostRead } from '../lib/blog-read'
@@ -28,7 +28,8 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
   const courses = useStore(s => s.courses)
   const recommendations = post ? newsCourseRecommendations(post, courses) : []
   const date = postDate(view?.published_at)
-  const minutes = post ? readingMinutes(newsArticleBody(post.body)) : view?.minutes ?? 0
+  // Карточка в ленте показывает card.minutes: то же число должно стоять в читалке, расчёт по тексту только как запасной вариант.
+  const minutes = view?.minutes || (post ? readingMinutes(newsArticleBody(post.body)) : 0)
   const save = () => {
     if (!me || !id) return
     const selected = toggleSavedPost(me.id, id, (selected) => track('blog_save',{source:'post',saved:selected},id))
@@ -36,10 +37,10 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
   }
   useEffect(() => { if (post && me) markPostRead(me.id, post.id) }, [post?.id, me?.id])
 
-  return <section className="absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Публикация блога">
+  return <section className="absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Новость">
     <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 pb-3" style={{ paddingTop: 'calc(var(--top) + 12px)' }}>
       <Tap onClick={pop} aria-label="Назад" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft size={21}/></Tap>
-      <span className="min-w-0 flex-1 font-display text-sm font-semibold">OG · Разборы</span>
+      <span className="min-w-0 flex-1 font-display text-sm font-semibold">OG · Новости</span>
       <Tap onClick={save} disabled={!view} aria-label={isSaved ? 'Убрать из сохранённых' : 'Сохранить публикацию'} aria-pressed={isSaved} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card text-violet"><Bookmark size={19} fill={isSaved ? 'currentColor' : 'none'}/></Tap>
       <Tap onClick={share} disabled={!view} aria-label="Поделиться публикацией" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><Send size={19}/></Tap>
     </header>
@@ -62,12 +63,11 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
           <Tap onClick={save} aria-pressed={isSaved} className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-card px-4 text-sm"><Bookmark size={17} fill={isSaved ? 'currentColor' : 'none'}/>{isSaved ? 'Сохранено' : 'Сохранить'}</Tap>
           <Tap onClick={share} aria-label="Поделиться" className="grid h-11 w-11 place-items-center rounded-full border border-line bg-card"><Send size={17}/></Tap>
         </footer>
-        <Tap onClick={pop} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 text-base font-semibold">Вернуться к публикациям<ArrowRight size={18}/></Tap>
-        <section aria-label="Курсы по теме новости" className="reader-course mt-6 rounded-2xl border border-line p-5">
-          <p className="reader-eyebrow flex items-center gap-2 text-violet"><Lightbulb size={16}/>От новости к практике</p>
-          <h2 className="mt-3 text-lg font-semibold">Курсы по теме</h2>
-          {recommendations.length ? recommendations.map(({ outline, course, reason }) => <Tap key={course.id} onClick={() => push({ type: 'learning', path: practicePath(outline.key) })} className="mt-3 flex min-h-16 w-full items-start gap-3 rounded-xl border border-line bg-card p-4 text-left"><span className="min-w-0 flex-1"><b className="block text-base">{course.title}</b><span className="mt-2 block text-sm leading-relaxed text-mute">{reason}</span><span className="mt-2 block text-sm leading-relaxed text-mute">{outline.project}</span><span className="mt-2 block text-sm text-mute">{practiceOffer(course).label}</span><span className="mt-3 block text-sm font-semibold text-violet">Программа и условия доступа</span></span><ArrowUpRight size={19} className="mt-1 shrink-0 text-violet"/></Tap>) : <p className="mt-2 text-base leading-relaxed text-mute">Для этой новости пока нет подходящего курса в доступном каталоге.</p>}
-        </section>
+        <Tap onClick={pop} className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-line bg-card px-4 text-base font-semibold"><ArrowLeft size={18} aria-hidden="true"/>К новостям</Tap>
+        {recommendations.length > 0 && <section aria-label="Курсы по теме новости" className="reader-course mt-6 rounded-2xl border border-line p-5">
+          <h2 className="text-lg font-semibold">Курсы по теме</h2>
+          {recommendations.map(({ outline, course, reason }) => <Tap key={course.id} onClick={() => push({ type: 'learning', path: practicePath(outline.key) })} className="mt-3 flex min-h-16 w-full items-start gap-3 rounded-xl border border-line bg-card p-4 text-left"><span className="min-w-0 flex-1"><b className="block text-base">{course.title}</b><span className="mt-2 block text-sm leading-relaxed text-mute">{reason}</span><span className="mt-2 block text-sm leading-relaxed text-mute">{outline.project}</span><span className="mt-2 block text-sm text-mute">{practiceOffer(course).label}</span><span className="mt-3 block text-sm font-semibold text-violet">Программа и условия доступа</span></span><ArrowUpRight size={19} className="mt-1 shrink-0 text-violet"/></Tap>)}
+        </section>}
       </>}
     </article>
   </section>

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {scanText, SLOP_MARKERS} from '../scripts/copy-slop.mjs'
 
 const root = new URL('../', import.meta.url)
@@ -50,4 +52,11 @@ test('learner-facing copy and the documents for people carry no stock phrases an
  for (const file of learnerCode) for (const hit of scanText(read(file), {code: /\.tsx?$/.test(file)}).hits) found.push(`${file}:${hit.line} [${hit.kind}] ${hit.context}`)
  for (const file of documents) for (const hit of scanText(read(file)).hits) found.push(`${file}:${hit.line} [${hit.kind}] ${hit.context}`)
  assert.deepEqual(found, [])
+})
+
+test('CLI path is valid on Windows and in directories with spaces', () => {
+ const script=fileURLToPath(new URL('../scripts/copy-slop.mjs',import.meta.url))
+ const result=spawnSync(process.execPath,[script],{encoding:'utf8'})
+ assert.equal(result.status,2)
+ assert.match(result.stderr,/Usage: node scripts\/copy-slop.mjs/)
 })

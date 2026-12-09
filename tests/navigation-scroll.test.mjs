@@ -18,6 +18,24 @@ test('direction threshold hides down and reveals up without small jitter or over
  state = nextNavigationScroll(initialNavigationScroll(), 200, 1000, true); assert.equal(state.hidden, false)
 })
 
+test('dock reveals within 96 px of the end and stays visible as its space is reserved', () => {
+ let state = nextNavigationScroll(initialNavigationScroll(), 750, 1000)
+ assert.equal(state.hidden, true)
+ state = nextNavigationScroll(state, 903, 1000)
+ assert.equal(state.hidden, true)
+ state = nextNavigationScroll(state, 904, 1000)
+ assert.equal(state.hidden, false)
+ // Showing the dock shortens the viewport by 80 px, increasing the maximum.
+ state = nextNavigationScroll(state, 904, 1080)
+ for (const top of [936, 1000, 1080, 1068, 1080]) {
+  state = nextNavigationScroll(state, top, 1080)
+  assert.equal(state.hidden, false, `scrollTop=${top}`)
+ }
+ state = nextNavigationScroll(state, 800, 1080)
+ assert.equal(state.hidden, false)
+ assert.equal(nextNavigationScroll(state, 840, 1080).hidden, true)
+})
+
 function harness(initialTop = 0) {
  const previous = globalThis.HTMLElement
  class Element {
@@ -91,8 +109,9 @@ test('all app overlays have a primary section and editors require safe exit', ()
  assert.equal(navigationTab('home', { type: 'lesson', id: 5 }), 'courses')
  assert.equal(navigationTab('home', { type: 'lesson', id: 5, post: true }), 'blog')
  assert.equal(navigationTab('home', { type: 'lesson', id: 5 }, [{ id: 5, kind: 'lesson', course_id: null }]), 'blog')
- assert.equal(navigationTab('home', { type: 'stories' }), 'blog')
- for (const type of ['lab', 'journey', 'club', 'services', 'admin', 'admin-content', 'analytics', 'courses-admin', 'course-editor', 'editor', 'advent', 'door', 'advent-admin', 'companion-settings']) assert.equal(navigationTab('home', { type }), 'profile')
+ // Screens opened from several tabs keep the tab the person came from.
+ for (const type of ['stories', 'advent', 'advent-season', 'door', 'companion-settings']) for (const tab of ['home', 'blog', 'courses', 'profile']) assert.equal(navigationTab(tab, { type }), tab, `${type} from ${tab}`)
+ for (const type of ['lab', 'journey', 'club', 'services', 'admin', 'admin-content', 'analytics', 'courses-admin', 'course-editor', 'editor', 'advent-admin']) assert.equal(navigationTab('home', { type }), 'profile')
  for (const stack of [[{type:'editor'}], [{type:'advent-admin'}], [{type:'course-editor'},{type:'lesson'}], [{type:'learning',path:'/courses/admin'}], [{type:'academy',path:'/admin/reviews'}]]) assert.equal(mayDiscardEditor(stack), true)
  for (const stack of [[], [{type:'admin'}], [{type:'learning',path:'/courses/og-practice/coding'}]]) assert.equal(mayDiscardEditor(stack), false)
 })
@@ -121,7 +140,7 @@ test('one active dock lives inside each focus scope, with safe area, animation a
 
 test('custom story and Dots scrolling and all mutable screen surfaces expose navigation guards', async () => {
  const source = name => readFile(new URL(`../src/${name}`, import.meta.url), 'utf8')
- const [stories,dots,dotsCss,program,lesson,door,files,quiz,shared,ui,assignment] = await Promise.all(['screens/Stories.tsx','screens/home/Companion.tsx','screens/home/companion.css','screens/courses/Program.tsx','screens/Lesson.tsx','screens/advent/Door.tsx','screens/academy/Files.tsx','screens/academy/Quiz.tsx','screens/academy/shared.tsx','ui.tsx','screens/academy/Learning.tsx'].map(source))
+ const [stories,dots,dotsCss,program,lesson,door,files,quiz,shared,ui,assignment] = await Promise.all(['screens/Stories.tsx','screens/home/Companion.tsx','screens/home/companion.css','screens/courses/Program.tsx','screens/LessonQuiz.tsx','screens/advent/Door.tsx','screens/academy/Files.tsx','screens/academy/Quiz.tsx','screens/academy/shared.tsx','ui.tsx','screens/academy/Learning.tsx'].map(source))
  assert.match(stories,/ref=\{contentRef\} data-navigation-scroll/)
  assert.match(dots,/<form data-navigation-scroll/)
  assert.match(dots,/data-navigation-dirty=\{JSON.stringify\(draft\) !== initialDraft.current/)

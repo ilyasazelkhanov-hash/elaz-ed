@@ -3,13 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { buildClientErrorProps, createErrorReporter } from '../src/lib/error-report.ts'
 
-test('buildClientErrorProps redacts secrets and fits server 300-byte limit', () => {
-  const longMsg = 'Boom tgWebAppData=secret123&initData=abc ' + 'x'.repeat(300)
-  const props = buildClientErrorProps('error', new Error(longMsg), 'assets/App-12345.js:42', '#/courses/1')
-  assert.equal(props.kind, 'error')
-  assert.ok(!props.message.includes('secret123'))
-  assert.ok(props.message.includes('tgWebAppData=[redacted]'))
-  assert.ok(JSON.stringify(props).length <= 280)
+test('buildClientErrorProps keeps only coarse categories and routes', () => {
+  const props = buildClientErrorProps('error', new TypeError('synthetic draft'), '#/courses/1?key=synthetic')
+  assert.deepEqual(props, { kind: 'error', code: 'type', route: 'courses' })
+  assert.deepEqual(buildClientErrorProps('rejection', 'synthetic text', '/unknown/42'), { kind: 'rejection', code: 'unknown', route: 'other' })
 })
 
 test('createErrorReporter deduplicates within window and caps per session', () => {

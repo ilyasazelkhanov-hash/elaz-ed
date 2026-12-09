@@ -27,7 +27,7 @@ test('home places one server XP target beside avatar and daily state replaces it
   activeStories,useStore:selector=>selector(state),useSavedPosts:()=>saved,useFollowedTopics:()=>[],knowledgeTopics:[],
   Avatar:()=>createElement('span',{'data-avatar':true}),Odometer:({value})=>value,Tap:button,
   Companion:()=>createElement('span',{'data-companion':true}),DailyCard:()=>createElement('span',null,'REWARD_AVAILABLE'),StreakCard:()=>createElement('span',null,'REWARD_CLAIMED'),
-  HomeAssembly:()=>null,LearningNext:()=>null,AdventBanner:()=>null,MainCourses:()=>null,Feed:()=>null,StoryBubble:({card})=>createElement('span',{'data-story-id':card.id}),openBlogLibrary(){},
+  HomeAssembly:()=>null,isDemo:true,LearningNext:()=>createElement('span',{'data-learning-next':true}),AdventBanner:()=>null,MainCourses:()=>null,Feed:()=>null,StoryBubble:({card})=>createElement('span',{'data-story-id':card.id}),openBlogLibrary(){},
  })
  let html=renderToStaticMarkup(createElement(Home))
  assert.equal((html.match(/id="xp-pill"/g)||[]).length,1)
@@ -38,6 +38,8 @@ test('home places one server XP target beside avatar and daily state replaces it
  assert.match(html,/<details[^>]+aria-label="Темы публикаций"/)
  assert.doesNotMatch(html,/<details[^>]+open/)
  assert.match(html,/id="daily-check-in" tabindex="-1"/)
+ assert.match(html,/Демо · прогресс на этом устройстве/)
+ assert.ok(html.indexOf('data-learning-next') < html.indexOf('data-companion'))
  assert.match(html,/data-story-id="1"/);assert.doesNotMatch(html,/data-story-id="[23]"/)
  state.me.daily_claimed=true;state.me.xp=1244;saved=[3]
  html=renderToStaticMarkup(createElement(Home))
@@ -53,7 +55,7 @@ test('confirmed daily card shows inline weekly progress, never grants a second r
   api:{daily(){throw Error('render cannot claim')}},errorText:String,sfx:{},streakCard(){},haptic:{},Emoji:()=>null,burst(){},flyPoints(){},Pattern:()=>null,GRADIENTS:{},
  })
  const html=renderToStaticMarkup(createElement(StreakCard))
- assert.match(html,/Отметка за сегодня получена/);assert.match(html,/Стрик 7 дней · завтра \+80 XP/)
+ assert.match(html,/Отметка за сегодня получена/);assert.match(html,/Серия 7 дней · завтра \+80 XP/)
  assert.doesNotMatch(html,/<details|Серия и заморозки|Забрать бонус дня/)
  assert.match(html,/role="meter"/);assert.match(html,/aria-valuenow="7"/);assert.match(html,/aria-valuetext="7 из 7 дней"/)
  assert.match(html,/Запас заморозок полон/);assert.match(html,/Поделиться стриком/)
@@ -89,4 +91,25 @@ test('home courses combine the offer without hiding paid status',async()=>{
  const html=renderToStaticMarkup(createElement(MainCourses))
  assert.match(html,/2 платные программы · 3 урока/)
  assert.match(html,/Посмотреть программы/);assert.doesNotMatch(html,/Направления курсов|Хочешь освоить/)
+})
+
+test('home omits the retired focus and weekly goal blocks while Profile keeps its learning goal', async () => {
+ const home = await readFile(new URL('../src/screens/Home.tsx', import.meta.url), 'utf8')
+ const profile = await readFile(new URL('../src/screens/Profile.tsx', import.meta.url), 'utf8')
+ const parts = await readFile(new URL('../src/screens/home/parts.tsx', import.meta.url), 'utf8')
+ assert.doesNotMatch(home, /HeroCarousel|WeeklyGoal|KnowledgeHub|SeasonBanner/)
+ assert.doesNotMatch(parts, /export function (SectionTitle|CourseCard)/)
+ assert.match(profile, /<LearningGoalCard\b/)
+})
+
+test('the stories row wraps full captions and the demo news introduction describes available actions', async () => {
+ const parts = await readFile(new URL('../src/screens/home/parts.tsx', import.meta.url), 'utf8')
+ assert.match(parts, /break-words[^"]+text-center/)
+ assert.doesNotMatch(parts, /line-clamp/)
+ const seed = JSON.parse(await readFile(new URL('../src/lib/seed.json', import.meta.url), 'utf8'))
+ const intro = seed.find(card => card.title === 'Как тут всё устроено')
+ assert.equal(intro.pinned, true)
+ assert.deepEqual(intro.quiz, [])
+ assert.doesNotMatch(intro.body + intro.subtitle, /квиз|XP/i)
+ assert.match(intro.body, /Сохранённые|бесплатного разбора/)
 })

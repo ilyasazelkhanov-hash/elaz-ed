@@ -8,11 +8,14 @@ import { panel, text, type Entity } from './shared'
 export function CourseGuidance({ course, modules, lessons, preview = false }: { course: Entity; modules: Entity[]; lessons: Entity[]; preview?: boolean }) {
   const guide = courseGuide(course.code)
   if (!guide) return null
+  const published = lessons.filter(lesson => lesson.state === 'published').length
+  const moduleResults = modules.map(module => ({ module, outcome: text(module.data.outcome || module.data.outcomes).trim() }))
   return <section className={`${panel} academy-guidance`} aria-label="Курс простыми словами">
     <p className="academy-kicker">Понятный старт</p>
     <h2 className="mt-3 font-display text-[21px] font-semibold">Что ты научишься делать</h2>
     <p className="mt-3 text-sm leading-relaxed">{guide.summary}</p>
-    <p className="mt-3 text-xs leading-relaxed text-mute">{preview ? `Показана программа из ${lessons.length} занятий. Актуальный доступ к обучению можно проверить обновлением страницы курса.` : `Опубликовано занятий: ${lessons.filter(lesson => lesson.state === 'published').length} из ${lessons.length}. Подсказки к планам помогают подготовиться; обучение открывается после публикации материалов.`}</p>
+    {preview && lessons.length > 0 && <p className="mt-3 text-xs leading-relaxed text-mute">На странице курса можно проверить текущий доступ к занятиям.</p>}
+    {!preview && published < lessons.length && <p className="mt-3 text-xs leading-relaxed text-mute">Опубликовано занятий {published} из {lessons.length}.</p>}
     <figure className="academy-learning-map">
       <img src={`/learning/academy/${course.code.split('-')[0].toLowerCase()}.svg`} alt="" width="720" height="360" loading="lazy"/>
       <figcaption>
@@ -26,7 +29,7 @@ export function CourseGuidance({ course, modules, lessons, preview = false }: { 
     <details className="academy-help"><summary>Покажи на примере <span aria-hidden="true">+</span></summary><p>{guide.example}</p></details>
     <details className="academy-help"><summary>Как понять, что получилось <span aria-hidden="true">+</span></summary><ul>{guide.checks.map(check => <li key={check}>{check}</li>)}</ul></details>
     <details className="academy-help"><summary>Если застрял <span aria-hidden="true">+</span></summary><p>{guide.pitfall}</p><p>Уменьши задачу до одного примера. Сохрани вход, результат и место, где они разошлись. С этим наблюдением возвращайся к материалу или задай вопрос преподавателю.</p></details>
-    {modules.length > 0 && <div className="mt-6"><h3 className="text-sm font-semibold">Что получится после каждого модуля</h3><ol className="academy-module-results">{modules.map((module, index) => <li key={module.code}><span>{String(index + 1).padStart(2, '0')}</span><div><b>{module.title}</b><p>{text(module.data.outcome || module.data.outcomes)}</p></div></li>)}</ol></div>}
+    {moduleResults.some(result => result.outcome) && <div className="mt-6"><h3 className="text-sm font-semibold">Результаты модулей</h3><ol className="academy-module-results">{moduleResults.map(({ module, outcome }, index) => outcome && <li key={module.code}><span>{String(index + 1).padStart(2, '0')}</span><div><b>{module.title}</b><p>{outcome}</p></div></li>)}</ol></div>}
     <Glossary title={course.title} code={course.code}/>
   </section>
 }
