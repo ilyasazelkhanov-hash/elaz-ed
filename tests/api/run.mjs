@@ -1807,7 +1807,7 @@ test('OG course import receipts expose published outlines, while paid bodies rem
  assert.equal((await call('lesson',{id:10},BUYER)).status,403)
  assert.equal((await call('lesson',{id:11},BUYER)).status,200)
 })
-test('v4 receipt resolves the existing course without declaring the v5 content release ready',async()=>{
+test('v4 receipt resolves the existing course without declaring the current catalog verified',async()=>{
  state.tables.settings.push({key:'content_revision:ai-practice-paths-2026-10-26-v4',value:{courses:{foundations:1},lessons:{'block-1':11,'foundations-context':10}}})
  await handler(new Request(SUPABASE_URL+'/functions/v1/api/advent_push',{method:'POST'}))
  const result=await call('boot',{},BUYER)
@@ -1818,6 +1818,15 @@ test('v4 receipt resolves the existing course without declaring the v5 content r
  assert.equal((await call('lesson',{id:10},BUYER)).status,403)
  const health=await handler(new Request(SUPABASE_URL+'/functions/v1/api/health'))
  assert.equal((await health.json()).release.content_revision,null)
+})
+test('health advertises a catalog revision only after database verification', async () => {
+  const health = () => handler(new Request(SUPABASE_URL + '/functions/v1/api/health')).then(response => response.json())
+  state.tables.test_catalog_verification = [{ receipt_present: true, verified: false }]
+  const mismatch = (await health()).release
+  assert.equal(mismatch.receipt_present, true)
+  assert.equal(mismatch.content_revision, null)
+  state.tables.test_catalog_verification[0].verified = true
+  assert.equal((await health()).release.content_revision, 'og-catalog-desktop-motion-2026-12-01')
 })
 test('ambiguous OG import receipts cannot assign one course to two programs',async()=>{
  state.tables.settings.push({key:'content_revision:ai-practice-paths-2026-11-01-v5',value:{courses:{foundations:1,text:1},lessons:{'block-1':11}}})
