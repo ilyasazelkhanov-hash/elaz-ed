@@ -90,18 +90,18 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.0",
+    "@electric-sql/pglite": "0.6.1",
     "@types/qrcode": "1.5.6",
     "@types/three": "0.186.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/canvas-confetti": "^1.9.0",
-    "@types/react": "^19.3.1",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "playwright": "1.65.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "1.65.2",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.1"
   },
   "engines": {
     "node": "24.x"
