@@ -4,15 +4,14 @@
  * APIs, so the module runs in Edge Functions, Node and the browser bundle.
  * The standard itself is described in docs/editorial/NEWS-FORMAT.md.
  */
-import { EDITORIAL_COVER_KINDS, EDITORIAL_NEWS_FORMATS } from './editorial.ts'
+import { NEWS_COVER_KINDS, NEWS_FORMATS, fold, headingLabel, isGenericSourceTitle, newsFirstList, newsHeadings, proseLines } from './news-text.ts'
 import { readingWords } from './reading-time.ts'
 
-export const NEWS_FORMATS = EDITORIAL_NEWS_FORMATS
+export { NEWS_COVER_KINDS, NEWS_FORMATS, isGenericSourceTitle, newsFirstList, newsHeadings }
 export type NewsFormat = typeof NEWS_FORMATS[number]
 /** Closed list of news categories (rubrics). Guides and tutorials are not news. */
 export const NEWS_CATEGORIES = ['Модели', 'Контент и визуалы', 'Код и агенты', 'Работа и команды', 'Исследования'] as const
 export type NewsCategory = typeof NEWS_CATEGORIES[number]
-export const NEWS_COVER_KINDS = EDITORIAL_COVER_KINDS
 export type NewsCoverKind = typeof NEWS_COVER_KINDS[number]
 
 export const NEWS_FORMAT_LIMITS = {
@@ -54,43 +53,19 @@ const HEDGE_MARKERS = [
  /редакционный вывод/g, /не путай/g, /проверять отдельно/g, /проводить отдельно/g, /самостоятельно/g, /осторожно/g,
  /на ваш(?:их|ей) (?:задачах|выборке)/g,
 ]
-const GENERIC_SOURCE_TITLE = /^(?:официальн\S*|первоисточник\S*|источник\S*|анонс\S*|публикаци\S*|материал\S*|объявлени\S*|пост|стать[яи]|блог\S*|пресс-релиз\S*|документаци\S*|новост\S*|official|announcement|source|blog|press release|docs?|documentation)(?:\s|$)/iu
 const GENERIC_LINK_LABEL = /^(?:перво)?источник|^официальн\S*\s+(?:анонс|публикаци|материал|объявлени|пост|блог|страниц)|^(?:анонс\S*|стать[яиеу]|публикаци\S*|пост|блог\S*|пресс-релиз\S*)(?:\s|$)/iu
 const MONTHS = 'январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр'
 const LEAD_STARTS_WITH_DATE = new RegExp(`^(?:\\d{4}-\\d{2}-\\d{2}|(?:[а-яё]+\\s+){0,3}от\\s+\\d{1,2}\\s+(?:${MONTHS})|\\d{1,2}\\s+(?:${MONTHS}))`, 'iu')
 const DASH = /\u2014|(?<!\d)\u2013|\u2013(?!\d)/u
 const ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/
-const ITEM = /^\s{0,3}(?:[-*+\u2022]|\d{1,2}[.)])\s+(.+)$/
-const HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/
 const imagePattern = () => /!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)/g
 const linkPattern = () => /(?<!!)\[([^\]]+)\]\(\s*<?([^\s)>]+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g
 const rawUrlPattern = () => /<?\bhttps?:\/\/[^\s<>()\]]+>?/g
 
 const str = (value: unknown) => typeof value === 'string' ? value.trim() : ''
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-const fold = (value: string) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е')
 const quote = (value: string, max = 60) => `«${value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value}»`
 
-/** Markdown lines with fenced code and inline code blanked: code is data, not prose. */
-function proseLines(body: string): string[] {
- const out: string[] = []
- let fence: string | null = null
- for (const line of body.split(/\r?\n/)) {
-  const delimiter = line.trim().match(/^(`{3,}|~{3,})/)
-  if (delimiter) {
-   if (!fence) fence = delimiter[1]
-   else if (delimiter[1][0] === fence[0] && delimiter[1].length >= fence.length) fence = null
-   out.push('')
-   continue
-  }
-  out.push(fence ? '' : line.replace(/`[^`\n]*`/g, ' '))
- }
- return out
-}
-const headingLabel = (line: string) => {
- const match = line.match(HEADING)
- return match ? match[2].replace(/\*\*|__/g, '').replace(/[:.]\s*$/, '').trim() : null
-}
 /** What a reader sees: link labels, image alt and caption; no URLs and no code. */
 function visible(text: string): string {
  return text.replace(imagePattern(), (_all, alt: string, _url: string, a?: string, b?: string) => ` ${alt} ${a ?? b ?? ''} `)
@@ -106,36 +81,6 @@ function canonicalUrl(value: string): string | null {
  } catch { return null }
 }
 
-/** Headings of the body, outside code, as written. */
-export function newsHeadings(body: string): string[] {
- return proseLines(body).map(headingLabel).filter((label): label is string => !!label)
-}
-
-/**
- * Items of the first Markdown list: the list under «Что нового» when that heading exists,
- * otherwise the first list of the body. The channel post uses the same items.
- */
-export function newsFirstList(body: string): string[] {
- const lines = proseLines(body)
- const section = lines.findIndex(line => { const label = headingLabel(line); return label !== null && fold(label) === 'что нового' })
- const items: string[] = []
- for (let i = section >= 0 ? section + 1 : 0; i < lines.length; i++) {
-  const line = lines[i]
-  if (headingLabel(line) !== null) { if (items.length || section >= 0) break; continue }
-  const item = line.match(ITEM)
-  if (item) { items.push(item[1].trim()); continue }
-  if (!items.length) continue
-  if (!line.trim()) {
-   const next = lines.slice(i + 1).find(candidate => candidate.trim())
-   if (next && ITEM.test(next)) continue
-   break
-  }
-  if (/^\s{2,}\S/.test(line)) { items[items.length - 1] += ` ${line.trim()}`; continue }
-  break
- }
- return items
-}
-
 export interface NewsBodyImage { alt: string; url: string; caption: string }
 export function newsBodyImages(body: string): NewsBodyImage[] {
  return [...proseLines(body).join('\n').matchAll(imagePattern())].map(match => ({ alt: match[1].trim(), url: match[2], caption: (match[3] ?? match[4] ?? '').trim() }))
@@ -147,11 +92,6 @@ export function isSelfHostedNewsMedia(value: string): boolean {
   const url = new URL(value)
   return NEWS_MEDIA_PREFIXES.some(prefix => `${url.origin}${url.pathname}`.startsWith(prefix))
  } catch { return false }
-}
-
-/** «Официальный анонс» is a label, not a publisher; the reader needs the name of who announced it. */
-export function isGenericSourceTitle(title: string): boolean {
- return GENERIC_SOURCE_TITLE.test(fold(title.trim()))
 }
 
 export function newsFormatOf(editorial: unknown): NewsFormat {

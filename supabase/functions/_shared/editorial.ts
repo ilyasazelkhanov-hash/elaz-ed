@@ -1,8 +1,8 @@
+import { NEWS_COVER_KINDS, NEWS_FORMATS } from './news-text.ts'
+
 export interface EditorialSource { title: string; url: string }
 /** NEWS v2: one concrete lesson after the news, chosen by the author instead of a title regex. */
 export interface EditorialPractice { course_key: string; lesson_key: string; cta?: string }
-export const EDITORIAL_NEWS_FORMATS = ['brief', 'explainer'] as const
-export const EDITORIAL_COVER_KINDS = ['official_hero', 'official_screenshot', 'demo_frame', 'product_photo'] as const
 export interface EditorialMetadata {
  kind: 'evergreen' | 'update'
  checked_on?: string
@@ -21,10 +21,10 @@ export interface EditorialMetadata {
  /** Event date saved by the publish CLI; kept so an editor save does not drop it. */
  event_on?: string
  /** NEWS v2 fields. All optional: older articles without them render as before. */
- format?: typeof EDITORIAL_NEWS_FORMATS[number]
+ format?: typeof NEWS_FORMATS[number]
  publisher?: string
  cover_credit?: string
- cover_kind?: typeof EDITORIAL_COVER_KINDS[number]
+ cover_kind?: typeof NEWS_COVER_KINDS[number]
  cover_source_url?: string
  practice?: EditorialPractice
  /** Free limits and promotions: they need a recheck before review_due. */
@@ -88,12 +88,12 @@ export function normalizeEditorial(value: unknown, options: { requireUpdateRevie
  if(eventOn)result.event_on=eventOn
  const format=text(input.format,20,'Формат новости')
  if(format){
-  if(!(EDITORIAL_NEWS_FORMATS as readonly string[]).includes(format))throw new Error('Формат новости: brief (короткая) или explainer (разбор)')
+  if(!(NEWS_FORMATS as readonly string[]).includes(format))throw new Error('Формат новости: brief (короткая) или explainer (разбор)')
   result.format=format as EditorialMetadata['format']
  }
  const coverKind=text(input.cover_kind,40,'Тип обложки')
  if(coverKind){
-  if(!(EDITORIAL_COVER_KINDS as readonly string[]).includes(coverKind))throw new Error('Тип обложки: официальный кадр, скриншот, кадр демо или фото продукта')
+  if(!(NEWS_COVER_KINDS as readonly string[]).includes(coverKind))throw new Error('Тип обложки: официальный кадр, скриншот, кадр демо или фото продукта')
   result.cover_kind=coverKind as EditorialMetadata['cover_kind']
  }
  const coverSource=text(input.cover_source_url,2048,'Источник обложки')

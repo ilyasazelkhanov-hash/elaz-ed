@@ -1,4 +1,4 @@
-import { isGenericSourceTitle, newsFirstList } from './news-format.ts'
+import { isGenericSourceTitle, newsFirstList } from './news-text.ts'
 
 export interface NewsArticle { id?: number; title?: string; subtitle?: string; body?: string; emoji?: string; editorial?: unknown }
 
