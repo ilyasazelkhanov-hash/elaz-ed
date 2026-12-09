@@ -38,6 +38,17 @@
 - `node scripts/ci-changes.mjs --base origin/main` на ветке PR показывает, какие задачи CI пойдут.
 - `npm run test:og`, `npm run test:platform-kit`, `node scripts/test-group.mjs academy`, `npm run test:all`.
 
+## Результаты проверок (Linux, Node 24.22.3, Python 3.13, FFmpeg 6.1)
+
+- `npm run test:boundaries`: 9 из 9.
+- `npm run boundaries`: 617 файлов, 1748 импортов, 64 замороженные записи, 0 новых.
+- `npx tsc --noEmit`: без ошибок.
+- `npm run test:og`: 48 групп прошли, около 110 секунд, отслеживаемые файлы не изменились.
+- `npm run test:platform-kit`: 2 группы прошли.
+- `node scripts/test-group.mjs academy`: 3 группы прошли, около 20 секунд.
+- `npm run test:all`: 61 из 61 (было 60, добавился `test:boundaries`; агрегаторы не запускались).
+- `TEST_SKIP_ZONES=academy,platform-kit npm run test:all`: 56 из 56, 5 групп пропущены и записаны в `skipped`.
+
 ## Что требует production и владельца
 
 - Edge, миграции и Storage не менялись. Выпуск не нужен.

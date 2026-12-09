@@ -34,7 +34,7 @@ console.log('Isolated validation directory: '+out)
 for(const [name,command] of Object.entries(pkg.scripts)){
  if(!name.startsWith('test:')||name==='test:all'||name==='test:ui-audit'||isAggregateCommand(command))continue
  const zone=skipZones.find(z=>TEST_GROUPS[z].includes(name))
- if(zone){skipped.push({name,zone});console.log(`Skipped ${name}: zone ${zone} runs in its own job`);continue}
+ if(zone){skipped.push({name,zone});console.log(`Skipped ${name}: zone ${zone} is excluded by TEST_SKIP_ZONES`);continue}
  if(!command.startsWith('node '))throw Error(`Unsupported test command ${name}`)
  const args=command.slice(5).split(/\s+/)
  if(args.includes('--test'))args.splice(args.indexOf('--test')+1,0,'--test-concurrency=1')
