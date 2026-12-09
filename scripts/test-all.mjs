@@ -5,6 +5,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawn} from 'node:child_process'
 import {checkEnvironment} from './test-environment.mjs'
+import {TEST_GROUPS,isAggregateCommand} from './zones.mjs'
 const root=fileURLToPath(new URL('../',import.meta.url)),check=checkEnvironment()
 if(check.problems.length){console.error(check.problems.join('\n'));process.exit(1)}
 const out=await mkdtemp(path.join(tmpdir(),'og-audit-tests-'))
@@ -13,7 +14,10 @@ await symlink(path.join(root,'node_modules'),path.join(out,'node_modules'),proce
 const pkg=JSON.parse(await readFile(path.join(out,'package.json'),'utf8'))
 const env={...process.env}
 delete env.API_FILE;delete env.NODE_TEST_CONTEXT
-const results=[]
+const results=[],skipped=[]
+// PR в CI может отдать группы зоны её собственной задаче: TEST_SKIP_ZONES=academy или --skip-zone academy. По умолчанию запускается всё.
+const argv=process.argv.slice(2),skipZones=[...(process.env.TEST_SKIP_ZONES||'').split(','),...argv.flatMap((a,i)=>a==='--skip-zone'?[argv[i+1]]:a.startsWith('--skip-zone=')?[a.slice(12)]:[])].map(z=>z?.trim()).filter(Boolean)
+for(const zone of skipZones)if(!TEST_GROUPS[zone])throw Error(`Unknown test zone ${zone}`)
 const run=async(name,command)=>{
  const start=Date.now(),log=[]
  const status=await new Promise(resolve=>{
@@ -28,7 +32,9 @@ const run=async(name,command)=>{
 await mkdir(path.join(root,'test-results'),{recursive:true})
 console.log('Isolated validation directory: '+out)
 for(const [name,command] of Object.entries(pkg.scripts)){
- if(!name.startsWith('test:')||name==='test:all'||name==='test:ui-audit')continue
+ if(!name.startsWith('test:')||name==='test:all'||name==='test:ui-audit'||isAggregateCommand(command))continue
+ const zone=skipZones.find(z=>TEST_GROUPS[z].includes(name))
+ if(zone){skipped.push({name,zone});console.log(`Skipped ${name}: zone ${zone} runs in its own job`);continue}
  if(!command.startsWith('node '))throw Error(`Unsupported test command ${name}`)
  const args=command.slice(5).split(/\s+/)
  if(args.includes('--test'))args.splice(args.indexOf('--test')+1,0,'--test-concurrency=1')
@@ -43,5 +49,5 @@ await run('build-free-start',['--experimental-strip-types','scripts/free-start-p
 await run('build-prerender',['scripts/academy-prerender.mjs'])
 await run('build-expert',['--experimental-strip-types','scripts/expert-prerender.mjs'])
 await run('build-release-identity',['scripts/frontend-release.mjs'])
-await writeFile(path.join(root,'test-results','audit-validation.json'),JSON.stringify({out,versions:check.versions,results},null,2))
+await writeFile(path.join(root,'test-results','audit-validation.json'),JSON.stringify({out,versions:check.versions,results,...(skipped.length?{skipped}:{})},null,2))
 process.exitCode=results.some(r=>r.status!==0)?1:0

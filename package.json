@@ -72,7 +72,11 @@
     "test:perf-budget": "node --test tests/perf-budget.test.mjs",
     "test:game-formulas": "node --experimental-strip-types --test tests/game-formulas.test.mjs",
     "lint": "node scripts/lint.mjs",
-    "test:lint": "node --test tests/lint.test.mjs"
+    "test:lint": "node --test tests/lint.test.mjs",
+    "test:boundaries": "node --test tests/boundaries.test.mjs",
+    "boundaries": "node scripts/check-boundaries.mjs",
+    "test:og": "node scripts/test-group.mjs og",
+    "test:platform-kit": "node scripts/test-group.mjs platform-kit"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.1",
