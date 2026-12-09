@@ -16,7 +16,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  # Событие в имени группы: ночной прогон того же коммита не отменяет идущую проверку push в main.
+  group: verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 jobs:
   # Зоны изменений PR (scripts/ci-changes.mjs, таблица scripts/zones.mjs). На push, по расписанию,
@@ -63,6 +64,10 @@ jobs:
           node-version: 24.19.0
           cache: npm
           cache-dependency-path: Azelkhanov-master/package-lock.json
+      # PR только в Azelkhanov-master не запускает verify, поэтому правило «мастер самодостаточен» проверяется здесь.
+      - name: Zone boundaries (master stays standalone)
+        working-directory: .
+        run: node scripts/check-boundaries.mjs
       - name: Install standalone master dependencies
         run: npm ci --ignore-scripts
       - name: Test generator, templates, API and local database
