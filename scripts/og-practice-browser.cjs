@@ -71,8 +71,11 @@ async function run() {
       await footer.getByRole('button', {name:'К программе', exact:true}).click()
       await expect(page.getByRole('button',{name:/Бесплатный пробный урок/})).toBeVisible()
       await openLesson(page, fixture.last.key)
-      await expect(page.locator('[data-paid-lesson-locked]:not([inert] *)')).toBeVisible()
+      const locked = page.locator('[data-paid-lesson-locked]:not([inert] *)')
+      await expect(locked).toBeVisible()
       await expect(page.locator('[data-og-extra-practice]:not([inert] *)')).toHaveCount(0)
+      await locked.getByRole('button',{name:'К программе',exact:true}).click()
+      await expect(page.getByRole('button',{name:/Бесплатный пробный урок/})).toBeVisible()
 
       await page.evaluate(async ({courseId, third}) => {
         const {mockApi} = await import('/src/lib/mock.ts')
