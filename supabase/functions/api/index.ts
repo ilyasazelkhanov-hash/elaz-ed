@@ -946,7 +946,7 @@ async function top(body: Row) {
     return result.data
   }
   // В рейтинге только подписчики: экран так и подписан, и отписавшиеся не занимают места.
-  const { data } = await db
+  const { data, error } = await db
     .from('users')
     .select('id,first_name,photo_url,xp,streak,last_claim,freezes,tz')
     .eq('subscribed', true)
@@ -954,6 +954,7 @@ async function top(body: Row) {
     .order('xp', { ascending: false })
     .order('id')
     .limit(50)
+  if (error) throw new HttpError(500, 'db')
   const me = await buildMe(row)
   return {
     top: (data ?? []).map((u) => ({ id: u.id, name: u.first_name || 'Друг', photo: u.photo_url, xp: u.xp, streak: aliveStreak(u) })),
@@ -1092,7 +1093,8 @@ async function adminGrant(body: Row) {
   const courseId = Number(body.course_id)
   if (!username) throw new HttpError(400, 'user_not_found')
   // В шаблоне ilike знаки _ и % — подстановочные; экранируем, чтобы ivan_p не совпал с ivanxp.
-  const { data: user } = await db.from('users').select('id,first_name').ilike('username', username.replace(/[\\%_]/g, '\\$&')).maybeSingle()
+  const { data: user, error } = await db.from('users').select('id,first_name').ilike('username', username.replace(/[\\%_]/g, '\\$&')).maybeSingle()
+  if (error) throw new HttpError(500, 'db')
   if (!user) throw new HttpError(404, 'user_not_found')
   const title = await decideRequest(courseId, user.id, true)
   if (!title) throw new HttpError(404, 'not_found')
@@ -1248,7 +1250,8 @@ async function adminDelete(body: Row) {
 async function adminAnnounce(body: Row) {
   await member(body, true)
   const s = await getSettings()
-  const { data: les } = await db.from('lessons').select('*').eq('id', Number(body.id)).maybeSingle()
+  const { data: les, error } = await db.from('lessons').select('*').eq('id', Number(body.id)).maybeSingle()
+  if (error) throw new HttpError(500, 'db')
   if (!les || !les.published) throw new HttpError(400, 'not_published')
   if (les.course_id || les.kind !== 'lesson' || les.news_eligible===false) throw new HttpError(400, 'news_only')
   if (les.telegram_publish === false) throw new HttpError(400, 'miniapp_only')
@@ -1677,7 +1680,11 @@ async function adventSummary(row: Row, s: Settings) {
   if (!cfg) return null
   const today = adventToday(cfg)
   if (adventClosed(cfg, today)) return null
-  const { data } = await db.from('advent_opens').select('day,late').eq('user_id', row.id).eq('season', cfg.season)
+  const { data, error } = await db.from('advent_opens').select('day,late').eq('user_id', row.id).eq('season', cfg.season)
+  if (error) {
+    console.error('advent summary unavailable', error.code ?? 'db')
+    return null
+  }
   const opens = data ?? []
   return {
     season: cfg.season,
@@ -1712,7 +1719,8 @@ async function syncTickets(row: Row, cfg: AdventCfg) {
 }
 
 async function ticketStats(userId: number, season: string) {
-  const { data } = await db.from('advent_tickets').select('source,used_at,revoked_at').eq('user_id', userId).eq('season', season)
+  const { data, error } = await db.from('advent_tickets').select('source,used_at,revoked_at').eq('user_id', userId).eq('season', season)
+  if (error) throw new HttpError(500, 'db')
   const live = (data ?? []).filter((t) => !t.revoked_at)
   const earned: Record<string, number> = { quiz: 0, invite: 0, story: 0, stars: 0, admin: 0 }
   for (const t of live) earned[t.source] = (earned[t.source] ?? 0) + 1
@@ -2445,6 +2453,7 @@ async function adminAdventTicketGrant(body: Row) {
 async function adminAdventPoints(body: Row) {
   await member(body, true)
   const [points, used] = await Promise.all([db.from('advent_points').select('id,name,locked_until').order('id'), db.from('reward_codes').select('point_id').not('point_id', 'is', null)])
+  if (points.error || used.error) throw new HttpError(500, 'db')
   const counts = new Map<number, number>()
   for (const u of used.data ?? []) counts.set(u.point_id, (counts.get(u.point_id) ?? 0) + 1)
   return {

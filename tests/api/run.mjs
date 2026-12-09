@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { registerHooks } from 'node:module'
 import { resolve } from 'node:path'
+import { test as nodeTest } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { reset, state } from './fake-supabase.mjs'
 import { learningLocalParts } from '../../supabase/functions/api/learning-reminders.ts'
@@ -1892,6 +1893,88 @@ test('published standalone news cannot copy a course body while archived referen
 })
 
 // Admin financial/access summaries must distinguish an outage from an empty dataset.
+test('top reports a failed ranking read and keeps a valid empty leaderboard', async () => {
+  await everyoneBoots()
+  state.failNext = { table: 'users', op: 'select', skip: 1 }
+  assert.deepEqual(await call('top', {}, BUYER), { status: 500, body: { error: 'db' } })
+  const retry = await call('top', {}, BUYER)
+  assert.equal(retry.status, 200)
+  assert.deepEqual(retry.body.top, [])
+})
+
+test('cashier reports a failed point lookup and keeps a valid empty list', async () => {
+  state.failNext = { table: 'advent_points', op: 'select' }
+  assert.deepEqual(await call('redeem_points'), { status: 500, body: { error: 'db' } })
+  assert.deepEqual(await call('redeem_points'), { status: 200, body: { points: [] } })
+})
+
+test('boot logs a failed Advent summary and stays available while Advent recovers', async () => {
+  adventOn()
+  state.tables.advent_opens.push({ user_id: BUYER, day: 5, late: false })
+  state.failNext = { table: 'advent_opens', op: 'select' }
+  const originalError = console.error
+  const errors = []
+  console.error = (...args) => errors.push(args)
+  let boot
+  try {
+    boot = await call('boot', {}, BUYER)
+  } finally {
+    console.error = originalError
+  }
+  assert.equal(boot.status, 200)
+  assert.equal(boot.body.status, 'ok')
+  assert.equal(boot.body.me.id, BUYER)
+  assert.equal(boot.body.advent, null)
+  assert.deepEqual(errors, [['advent summary unavailable', 'XX000']])
+  const retry = await call('boot', {}, BUYER)
+  assert.equal(retry.status, 200)
+  assert.equal(retry.body.advent.opened, 1)
+})
+
+test('advent reports a failed ticket read instead of showing a zero balance', async () => {
+  await everyoneBoots()
+  adventOn()
+  state.tables.advent_tickets.push({ user_id: BUYER, source: 'admin', ref: 'advent-db-test' })
+  state.failNext = { table: 'advent_tickets', op: 'select' }
+  assert.deepEqual(await call('advent', {}, BUYER), { status: 500, body: { error: 'db' } })
+  const retry = await call('advent', {}, BUYER)
+  assert.equal(retry.status, 200)
+  assert.equal(retry.body.catchup.tickets, 1)
+})
+
+test('advent pulse reports a failed read for every part of its aggregate', async () => {
+  await everyoneBoots()
+  adventOn()
+  for (const table of ['advent_tickets', 'events', 'advent_rewards', 'reward_codes']) {
+    state.failNext = { table, op: 'select' }
+    assert.deepEqual(await call('admin_advent_pulse', {}, ADMIN), { status: 500, body: { error: 'db' } }, table)
+  }
+})
+
+test('admin point statistics report failed point and redemption reads', async () => {
+  await everyoneBoots()
+  for (const table of ['advent_points', 'reward_codes']) {
+    state.failNext = { table, op: 'select' }
+    assert.deepEqual(await call('admin_advent_points', {}, ADMIN), { status: 500, body: { error: 'db' } }, table)
+  }
+  assert.deepEqual(await call('admin_advent_points', {}, ADMIN), { status: 200, body: { points: [] } })
+})
+
+test('manual access grant reports a failed user lookup without granting access', async () => {
+  await everyoneBoots()
+  state.failNext = { table: 'users', op: 'select', skip: 1 }
+  assert.deepEqual(await call('admin_grant', { course_id: 1, username: '@ivan_p' }, ADMIN), { status: 500, body: { error: 'db' } })
+  assert.deepEqual(access(BUYER, 1), [])
+  assert.deepEqual(sent('sendMessage'), [])
+})
+
+test('manual announcement reports a failed lesson lookup without sending to Telegram', async () => {
+  await everyoneBoots()
+  state.failNext = { table: 'lessons', op: 'select' }
+  assert.deepEqual(await call('admin_announce', { id: 10 }, ADMIN), { status: 500, body: { error: 'db' } })
+  assert.deepEqual(sent('sendMessage'), [])
+})
+
 test('admin financial summary fails instead of reporting zero revenue on database failure', async () => {
   await everyoneBoots()
   state.failNext = { table: 'payments', op: 'select' }
@@ -2019,16 +2102,9 @@ test('health announces the current catalog only after the database verifies its 
   assert.equal((await health()).content_revision, null)
 })
 
-let failed = 0
 for (const { name, fn } of tests) {
-  seed()
-  try {
+  await nodeTest(name, async () => {
+    seed()
     await fn()
-    console.log(`  ok  ${name}`)
-  } catch (e) {
-    failed++
-    console.log(`FAIL  ${name}\n      ${String(e.message).split('\n').slice(0, 6).join('\n      ')}`)
-  }
+  })
 }
-console.log(`\n${tests.length - failed} из ${tests.length} проверок прошли`)
-process.exit(failed ? 1 : 0)
