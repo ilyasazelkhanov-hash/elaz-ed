@@ -27,7 +27,12 @@ test('standalone course practice checks transfer, boundary cases and only the fi
 test('the lightweight OG course directory matches generated programs without lesson bodies',async()=>{
  const p=JSON.parse(await readFile(new URL('paths.json',root),'utf8'))
  const directory=JSON.parse(await readFile(new URL('course-directory.json',root),'utf8'))
- assert.deepEqual(directory.map(({search_terms,...course})=>course),p.courses.map(({key,title,goal,project,emoji,lessons})=>({key,title,goal,project,emoji,lessons:lessons.map(({key,title,minutes})=>({key,title,minutes}))})))
+ // Titles, goals and minutes follow the December 2026 server pack; the structure still follows the generated programs.
+ assert.deepEqual(directory.map(({key,emoji,lessons})=>({key,emoji,lessons:lessons.map(({key})=>key)})),p.courses.map(({key,emoji,lessons})=>({key,emoji,lessons:lessons.map(({key})=>key)})))
+ for(const course of directory){
+  assert.ok(course.title&&course.goal&&course.project,course.key)
+  for(const lesson of course.lessons)assert.ok(lesson.title&&Number.isInteger(lesson.minutes)&&lesson.minutes>0,lesson.key)
+ }
  for(const course of directory){
   assert.equal(new Set(course.search_terms).size,course.search_terms.length)
   assert.ok(course.search_terms.length>0)

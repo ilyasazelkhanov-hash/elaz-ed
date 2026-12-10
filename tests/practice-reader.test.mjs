@@ -68,8 +68,8 @@ test('stale hashes and unmounted results never show an interaction; every part o
   assert.ok(nodes(tree).some(n => n.type === h.Journey), 'verified training is shown')
   const interaction = nodes(tree).find(n => n.props?.['data-og-interaction'])
   assert.ok(interaction && interaction.type === 'div', 'the interaction is an open block, not a collapsed one')
-  const practice = nodes(tree).find(n => n.props?.['data-og-extra-practice'])
-  assert.ok(markdownTexts(practice, h.Markdown).some(text => text.includes('Модель отвечает, ученик проверяет')))
+  // December 2026 lessons carry their own practice, so no bundled copy is appended.
+  assert.ok(!nodes(tree).some(n => n.props?.['data-og-extra-practice']), 'no bundled practice for rebuilt lessons')
   const published = body('B') + '\n\n## Дополнительная практика\n\n### Задание из базы'
   props.lesson = {...props.lesson, body: published}
   tree = render(); h.flush()
