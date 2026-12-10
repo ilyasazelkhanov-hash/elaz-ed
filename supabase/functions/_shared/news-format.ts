@@ -4,13 +4,11 @@
  * APIs, so the module runs in Edge Functions, Node and the browser bundle.
  * The standard itself is described in docs/editorial/NEWS-FORMAT.md.
  */
-import { NEWS_COVER_KINDS, NEWS_FORMATS, fold, headingLabel, isGenericSourceTitle, newsFirstList, newsHeadings, proseLines } from './news-text.ts'
+import { NEWS_CATEGORIES, NEWS_COVER_KINDS, NEWS_FORMATS, fold, headingLabel, isGenericSourceTitle, newsFirstList, newsHeadings, proseLines } from './news-text.ts'
 import { readingWords } from './reading-time.ts'
 
-export { NEWS_COVER_KINDS, NEWS_FORMATS, isGenericSourceTitle, newsFirstList, newsHeadings }
+export { NEWS_CATEGORIES, NEWS_COVER_KINDS, NEWS_FORMATS, isGenericSourceTitle, newsFirstList, newsHeadings }
 export type NewsFormat = typeof NEWS_FORMATS[number]
-/** Closed list of news categories (rubrics). Guides and tutorials are not news. */
-export const NEWS_CATEGORIES = ['Модели', 'Контент и визуалы', 'Код и агенты', 'Работа и команды', 'Исследования'] as const
 export type NewsCategory = typeof NEWS_CATEGORIES[number]
 export type NewsCoverKind = typeof NEWS_COVER_KINDS[number]
 

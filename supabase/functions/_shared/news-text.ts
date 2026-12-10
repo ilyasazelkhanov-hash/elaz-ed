@@ -5,6 +5,8 @@
  */
 export const NEWS_FORMATS = ['brief', 'explainer'] as const
 export const NEWS_COVER_KINDS = ['official_hero', 'official_screenshot', 'demo_frame', 'product_photo'] as const
+/** Closed list of news categories (rubrics). Guides and tutorials are not news. The feed shows them first. */
+export const NEWS_CATEGORIES = ['Модели', 'Контент и визуалы', 'Код и агенты', 'Работа и команды', 'Исследования'] as const
 
 export const fold = (value: string) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е')
 const ITEM = /^\s{0,3}(?:[-*+\u2022]|\d{1,2}[.)])\s+(.+)$/

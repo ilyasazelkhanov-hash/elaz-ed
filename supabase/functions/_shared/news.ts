@@ -115,17 +115,39 @@ export function newsPublisher(editorial: unknown): string {
   if (explicit) return explicit.slice(0, 40)
   const names: string[] = []
   for (const source of (Array.isArray(meta.sources) ? meta.sources : []).slice(0, 2)) {
-    const title = str(record(source).title)
-    let name = title.length >= 2 && title.length <= 40 && !isGenericSourceTitle(title) ? title : ''
-    if (!name) {
-      try {
-        const host = new URL(str(record(source).url)).hostname.replace(/^www\./, '').toLowerCase()
-        name = KNOWN_PUBLISHERS.find(([pattern]) => pattern.test(host))?.[1] ?? host
-      } catch { name = '' }
-    }
+    const name = sourcePublisher(source)
     if (name && !names.includes(name)) names.push(name)
   }
   return names.join(', ')
+}
+
+function sourcePublisher(source: unknown): string {
+  const title = str(record(source).title)
+  if (title.length >= 2 && title.length <= 40 && !isGenericSourceTitle(title)) return title
+  try {
+    const host = new URL(str(record(source).url)).hostname.replace(/^www\./, '').toLowerCase()
+    return KNOWN_PUBLISHERS.find(([pattern]) => pattern.test(host))?.[1] ?? host
+  } catch { return '' }
+}
+
+export interface NewsSourceLink { name: string; url: string }
+const httpUrl = (value: string) => { try { const url = new URL(value); return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password } catch { return false } }
+/**
+ * The reader's single «Источник: X ↗» line: up to two sources, each named by its publisher.
+ * editorial.publisher names the first source. A name without a safe link stays plain text (url is empty).
+ */
+export function newsSourceLinks(editorial: unknown): NewsSourceLink[] {
+  const meta = record(editorial)
+  const explicit = str(meta.publisher).slice(0, 40)
+  const links: NewsSourceLink[] = []
+  const sources = (Array.isArray(meta.sources) ? meta.sources : []).slice(0, 2)
+  sources.forEach((source, index) => {
+    const url = str(record(source).url)
+    const name = index === 0 && explicit ? explicit : sourcePublisher(source)
+    if (name && !links.some(link => link.name === name)) links.push({ name, url: httpUrl(url) ? url : '' })
+  })
+  if (explicit && !links.length) links.push({ name: explicit, url: '' })
+  return links
 }
 
 /** Title and lead. The link travels separately (Telegram share URL or inline button), so the text has no tail. */

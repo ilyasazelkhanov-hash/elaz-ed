@@ -1886,6 +1886,20 @@ test('news eligibility excludes archived course references without removing thei
  assert.equal((await call('lesson',{id:250},BUYER)).status,200)
  assert.equal((await call('admin_announce',{id:250},ADMIN)).status,400)
 })
+test('blog_feed section separates dated news from guides and stays the mixed feed without the parameter',async()=>{
+ await everyoneBoots()
+ const at=index=>new Date(Date.UTC(2026,10,10,0,0,index)).toISOString()
+ for(let index=0;index<40;index++)state.tables.lessons.push({id:700+index,kind:'lesson',course_id:null,published:true,news_eligible:true,pinned:false,title:'Item '+index,quiz:[],published_at:at(index),
+  editorial:index%4===0?{kind:'update',event_on:'2026-11-09'}:index%4===1?{kind:'evergreen'}:index%4===2?null:{audience:'без типа'}})
+ const read=async section=>{let cursor=null;const ids=[];do{const response=await call('blog_feed',{order:'newest',cursor,...(section?{section}:{})},BUYER);assert.equal(response.status,200);ids.push(...response.body.posts.map(post=>post.id));cursor=response.body.next}while(cursor);return ids}
+ const news=await read('news'),library=await read('library'),mixed=await read(),ignored=await read('everything')
+ const ours=ids=>ids.filter(id=>id>=700&&id<740)
+ assert.deepEqual(ours(news),Array.from({length:10},(_,index)=>736-index*4))
+ assert.equal(ours(library).length,30)
+ assert.ok(ours(library).every(id=>(id-700)%4!==0))
+ assert.equal(ours(mixed).length,40);assert.deepEqual(ours(ignored),ours(mixed))
+ assert.deepEqual([...ours(news),...ours(library)].sort(),ours(mixed).sort())
+})
 test('published standalone news cannot copy a course body while archived references remain editable',async()=>{
  await everyoneBoots()
  const body='Distinct authored paid practice with a specific project and checks.'

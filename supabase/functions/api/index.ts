@@ -596,8 +596,12 @@ async function blogFeed(body: Row) {
   if (cursor != null && (typeof cursor !== 'object' || typeof cursor.pinned !== 'boolean' || !Number.isSafeInteger(cursor.id) || cursor.id < 0 ||
     (cursor.date !== null && (typeof cursor.date !== 'string' || !/^\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?$/.test(cursor.date) || !Number.isFinite(Date.parse(cursor.date)))))) throw new HttpError(400, 'bad_cursor')
   const promoted = cursor?.pinned ?? true
+  // Optional and additive: without it the response is the former mixed feed. News are editorial.kind = update.
+  const section = body.section === 'news' || body.section === 'library' ? body.section : null
   let query = db.from('feed_cards').select('*').eq('published', true).eq('kind', 'lesson').is('course_id', null).neq('news_eligible',false)
     .order('published_at', {ascending:false,nullsFirst:false}).order('id', {ascending:false}).limit(31)
+  if (section === 'news') query = query.eq('editorial->>kind', 'update')
+  else if (section === 'library') query = query.or('editorial->>kind.is.null,editorial->>kind.neq.update')
   if (!chronological) query = query.eq('pinned', promoted)
   // id=0 denotes the beginning of the unpromoted group; real IDs are positive.
   if (cursor?.id) {

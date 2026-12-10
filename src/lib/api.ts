@@ -56,9 +56,9 @@ function isLegacyNewsCard(value: unknown): value is Card {
     (card.published_at === null || (typeof card.published_at === 'string' && Number.isFinite(Date.parse(card.published_at))))
 }
 
-async function blogPage(cursor?: Parameters<Api['blogPage']>[0]): Promise<BlogPage> {
+async function blogPage(cursor?: Parameters<Api['blogPage']>[0], section?: Parameters<Api['blogPage']>[1]): Promise<BlogPage> {
   try {
-    return await call<BlogPage>('blog_feed', { cursor, order: 'newest' })
+    return await call<BlogPage>('blog_feed', { cursor, order: 'newest', ...(section ? { section } : {}) })
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 404 || error.code !== 'not_found') throw error
   }
