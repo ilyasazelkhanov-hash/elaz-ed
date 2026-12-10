@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../lib/api'
 import { editorialReviewLabel, editorialReviewStatus } from '../lib/editorial'
 import { ogPracticeCourses } from '../lib/og-practice'
-import { lessonsWord } from '../lib/game'
+import { lessonsWord, plural } from '../lib/game'
 import { inTelegram } from '../lib/tg'
 import type { AdminContentScope, AdminStats, Lesson } from '../lib/types'
 import { useStore } from '../store'
@@ -50,7 +50,7 @@ const sections={
 /** Курсы OG только для чтения: тексты уроков живут в репозитории, а не в админке. */
 function OgCourses(){
  const push=useStore(s=>s.push)
- return <details className="group mx-5 mt-3 rounded-2xl border border-line bg-card" data-og-courses><summary tabIndex={0} className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-violet/15 text-violet"><BookOpen size={22} aria-hidden="true"/></span><span className="min-w-0 flex-1"><span className="block text-base font-semibold">Курсы OG</span><span className="mt-1 block text-[13px] leading-relaxed text-mute">{ogPracticeCourses.length} курсов с практикой. Только просмотр</span></span><ChevronRight size={18} className="shrink-0 text-faint group-open:rotate-90" aria-hidden="true"/></summary>
+ return <details className="group mx-5 mt-3 rounded-2xl border border-line bg-card" data-og-courses><summary tabIndex={0} className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-violet/15 text-violet"><BookOpen size={22} aria-hidden="true"/></span><span className="min-w-0 flex-1"><span className="block text-base font-semibold">Курсы OG</span><span className="mt-1 block text-[13px] leading-relaxed text-mute">{ogPracticeCourses.length} {plural(ogPracticeCourses.length,['курс','курса','курсов'])} с практикой, только просмотр</span></span><ChevronRight size={18} className="shrink-0 text-faint group-open:rotate-90" aria-hidden="true"/></summary>
   <section aria-label="Курсы OG: список" className="border-t border-line p-3">
    <div className="space-y-2 px-1 text-[13px] leading-relaxed text-mute"><p>Уроки курсов OG правятся в репозитории, а не в админке.</p><p>Тексты уроков:<code className="block break-words text-ink">content/ai-practice-2026-10-25</code></p><p>Как править урок:<code className="block break-words text-ink">docs/playbooks/edit-og-lesson.md</code></p></div>
    <ul className="mt-3 divide-y divide-line">{ogPracticeCourses.map(course=><li key={course.key}><Tap onClick={()=>push({type:'learning',path:`/courses/og-practice/${course.key}`})} className="flex min-h-14 w-full items-center gap-3 py-2 text-left"><span aria-hidden="true" className="text-xl">{course.emoji}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{course.title}</span><span className="mt-0.5 block text-xs text-mute">{course.lessons.length} {lessonsWord(course.lessons.length)} · {course.key}</span></span><ChevronRight size={16} className="shrink-0 text-faint" aria-hidden="true"/></Tap></li>)}</ul>

@@ -154,6 +154,7 @@ test('Academy studio is signed as a separate product and OG courses are read-onl
   assert.ok(html.indexOf('Курсы OG')<html.indexOf('Другие продукты'))
   const og=html.slice(html.indexOf('data-og-courses'),html.indexOf('</details>',html.indexOf('data-og-courses')))
   assert.equal((og.match(/<li>/g)||[]).length,ogPracticeCourses.length)
+  assert.match(og,new RegExp(`${ogPracticeCourses.length} ${plural(ogPracticeCourses.length,['курс','курса','курсов'])} с практикой`))
   assert.match(og,/docs\/playbooks\/edit-og-lesson\.md/);assert.match(og,/content\/ai-practice-2026-10-25/)
   assert.doesNotMatch(og,/<input|<textarea|Сохранить|Удалить/)
   const source=await readFile(new URL('../src/screens/Admin.tsx',import.meta.url),'utf8')
