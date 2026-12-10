@@ -145,7 +145,7 @@ function PracticeProgram({course, go, source}: {course: PracticeCourse; go: Rout
  const preview = previews[0], next = outline.find(item => item.remote && !item.remote.completed), count = outline.filter(item => item.remote?.completed).length
  const duration = practiceDuration(course), projectLesson = practiceProjectLesson(course)
  const demo = ogProjectDemos[course.key]
- const projectIndex = projectLesson ? course.lessons.indexOf(projectLesson) : -1
+ const projectIndex = projectLesson ? course.lessons.findIndex(lesson => lesson.key === projectLesson.key) : -1
  const lengths = course.lessons.map(lesson => lesson.minutes)
  const refund = legalLink('refund')
  const open = live?.access || free
@@ -230,7 +230,7 @@ function ContinuousCourse({course, first, go, source}: {course: PracticeCourse; 
  const blocked = accessible.indexOf(false, start + 1)
  const visible = selectedAllowed ? course.lessons.slice(left, blocked < 0 ? undefined : blocked) : [first]
  const projectLesson = practiceProjectLesson(course)
- const projectOpen = projectLesson && accessible[course.lessons.indexOf(projectLesson)]
+ const projectOpen = projectLesson && accessible[course.lessons.findIndex(lesson => lesson.key === projectLesson.key)]
  const goToProject = () => {
   if (!projectLesson) return
   if (projectLesson.key !== first.key) {go(practicePath(course.key, projectLesson.key)); return}

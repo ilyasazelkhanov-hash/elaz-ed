@@ -292,13 +292,19 @@
     "minutes": 35
    },
    {
+    "key": "automation-harness",
+    "title": "6. Убери костыли из инструкций агента",
+    "minutes": 30,
+    "server_only": true
+   },
+   {
     "key": "automation-project",
-    "title": "6. Итог: свой рабочий агент на две недели",
+    "title": "7. Итог: свой рабочий агент на две недели",
     "minutes": 50
    },
    {
     "key": "deal-radar",
-    "title": "7. Deal Radar: личный радар полезных предложений",
+    "title": "8. Deal Radar: личный радар полезных предложений",
     "minutes": 35
    }
   ]

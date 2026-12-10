@@ -28,7 +28,8 @@ test('the lightweight OG course directory matches generated programs without les
  const p=JSON.parse(await readFile(new URL('paths.json',root),'utf8'))
  const directory=JSON.parse(await readFile(new URL('course-directory.json',root),'utf8'))
  // Titles, goals and minutes follow the December 2026 server pack; the structure still follows the generated programs.
- assert.deepEqual(directory.map(({key,emoji,lessons})=>({key,emoji,lessons:lessons.map(({key})=>key)})),p.courses.map(({key,emoji,lessons})=>({key,emoji,lessons:lessons.map(({key})=>key)})))
+ // server_only lessons live in the database only (paid text stays out of the public repo).
+ assert.deepEqual(directory.map(({key,emoji,lessons})=>({key,emoji,lessons:lessons.filter(l=>!l.server_only).map(({key})=>key)})),p.courses.map(({key,emoji,lessons})=>({key,emoji,lessons:lessons.map(({key})=>key)})))
  for(const course of directory){
   assert.ok(course.title&&course.goal&&course.project,course.key)
   for(const lesson of course.lessons)assert.ok(lesson.title&&Number.isInteger(lesson.minutes)&&lesson.minutes>0,lesson.key)
@@ -41,6 +42,7 @@ test('the lightweight OG course directory matches generated programs without les
  assert.ok(directory.find(c=>c.key==='media').search_terms.includes('Suno'))
  assert.ok(directory.find(c=>c.key==='text').search_terms.includes('Perplexity'))
  assert.ok(directory.find(c=>c.key==='foundations').search_terms.includes('Perplexity'))
+ assert.deepEqual(directory.flatMap(c=>c.lessons.filter(l=>l.server_only).map(l=>c.key+'/'+l.key)),['automation/automation-harness'])
  assert.ok(JSON.stringify(directory).length<20000)
  assert.doesNotMatch(JSON.stringify(directory),/"body"|"prompt"|"quiz"/)
 })
