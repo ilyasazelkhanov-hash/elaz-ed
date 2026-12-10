@@ -9,12 +9,22 @@
 | Зона | Что это | Папки и файлы | Когда трогать |
 | --- | --- | --- | --- |
 | OG | Основной продукт. Зона по умолчанию | всё в `src`, `supabase/functions/api`, `supabase/functions/news-publisher`, `content`, `public`, `scripts`, `tests`, `docs`, что не перечислено ниже | По умолчанию. «Курсы», «курсы OG», «практика» означают курсы OG: `content/ai-practice-2026-10-25`, `src/screens/home/OGPractice.tsx` |
-| Academy | AI Academy: каталог 28 программ, уроки, проверки, студия | `src/screens/academy/**`, `src/screens/Academy.tsx`, `src/AcademyPublic.tsx`, `src/lib/academy*.ts`, `src/academy.css`, `src/screens/courses/{Catalog,CourseCard,Program,Material}.tsx`, `src/lib/course-materials.ts`, `content/ai-academy/**`, `public/learning/{academy,courses}/**`, `supabase/functions/api/academy*.ts`, миграции с `academy` в имени, `scripts/academy-*`, `scripts/check-multiple-assessments.mjs`, `scripts/course-materials.mjs`, `tests/academy-*`, `tests/api/academy-*`, `docs/ai-academy/**` | Только если владелец прямо написал «Academy» или «Академия» |
+| Academy | AI Academy: каталог 28 программ, уроки, проверки, студия | `src/screens/academy/**` (каталог, программа и книга в `src/screens/academy/catalog`), `src/screens/Academy.tsx`, `src/AcademyPublic.tsx`, `src/lib/academy*.ts` и `src/lib/academy*.tsx` (`academy-entry`, `academy-routes`, `academy-scope`, `academy-materials`), `src/academy.css`, `content/ai-academy/**`, `public/learning/{academy,courses}/**`, `supabase/functions/api/academy*.ts`, миграции с `academy` в имени, `scripts/academy-*`, `scripts/check-multiple-assessments.mjs`, `scripts/course-materials.mjs`, `tests/academy-*`, `tests/api/academy-*`, `docs/ai-academy/**` | Только если владелец прямо написал «Academy» или «Академия» |
 | Мастер | Переносимый мастер и его копия в OG (клуб, витрины «Для бизнеса») | `Azelkhanov-master/**`, `src/platform-kit/**`, `src/PlatformSpace.tsx` (адаптер), `server/platform-kit/**`, `supabase/functions/az-master-api/**`, `supabase/functions/_shared/{handler,gateway,crypto,validation,errors,env}.ts`, миграции `*_az_*`, `.platform-kit-og.json`, `public/{platform-assets,showcases}/**`, `tests/platform-*`, `docs/platform-kit/**`, `docs/PLATFORM-KIT.md` | Правки делаются в `Azelkhanov-master` и приходят в копию через `sync-og` |
 | Демо | Локальные данные режима `?demo` | `src/lib/mock*.ts` (`mock`, `mockAdvent`, `mockOgPractice`), `src/lib/seed.json`, `src/lib/adventSeed.json`, `src/lib/adventSeasonSeed.json`, `content/ai-academy/demo.sample.json` | Не улучшаем. Не ломаем сборку. Не ссылаемся из production-экранов |
 | shared | Чистый код без стора, экранов и сети, общий для интерфейса и Edge | `src/lib/{request-deadline,errors,game,visibility,plain-dashes,emoji}.ts`, `supabase/functions/_shared/{game,reading-time,news,editorial,cover-media,news-policy}.ts`, `supabase/functions/api/client-error-event.ts` | Любая зона, но shared импортирует только shared |
 
 Узнать зону файла: `node scripts/check-boundaries.mjs --zone src/screens/Courses.tsx`.
+
+Маршруты Mini App по зонам (P1-13):
+
+| Адрес | Зона | Экран |
+| --- | --- | --- |
+| `#/courses`, `#/courses/start/...`, `#/courses/og-practice/...`, `startapp=courses` | OG | вкладка и окно «Курсы» (`src/screens/Courses.tsx`) |
+| `#/academy/...`, `startapp=academy`, `academy_<код>`, `course_<код>` | Academy | окно «AI Academy» (`src/screens/academy/CourseWindow.tsx` через `src/screens/Academy.tsx`) |
+| старые `#/courses/<код>`, `#/courses/{catalog,directions,courses,read,lessons,assessments,my-learning,projects,library,admin,videos}/...` | Academy | переводятся в `#/academy/...` (`academyRoute` в `src/lib/academy-entry.ts`) |
+| `#/academy/demo/...` | Academy, демо | демо Академии из четырёх вводных занятий с локальным прогрессом |
+| `/space`, `?platform` | Мастер | только при `VITE_PLATFORM_ENABLED=true` или как витрина `?demo&industry=...`, иначе главная OG (`src/lib/platform-route.ts`) |
 
 ## Владельцы данных
 
@@ -48,7 +58,7 @@
 | Из \ В | OG | shared | Academy | Мастер | Демо |
 | --- | --- | --- | --- | --- | --- |
 | OG | да | да | только `src/lib/academy-entry.ts` и лениво `src/screens/Academy.tsx`, `src/AcademyPublic.tsx` | только лениво `src/PlatformSpace.tsx` и `import type` из `src/platform-kit/src/platform/contracts.ts` | только `src/lib/api.ts` лениво (`import('./mock')`) |
-| Academy | только ядро: `src/store.ts`, `src/lib/api.ts`, `src/lib/tg.ts`, `src/ui.tsx`, `src/Markdown.tsx`, `src/lib/types.ts`, `src/lib/app-navigation.ts`, `src/lib/learning-{scope,entry,drafts}` | да | да | нет | только `src/lib/academy.ts` лениво (`demo.sample.json`) |
+| Academy | только ядро: `src/store.ts`, `src/lib/api.ts`, `src/lib/tg.ts`, `src/ui.tsx`, `src/Markdown.tsx`, `src/lib/types.ts`, `src/lib/app-navigation.ts`, `src/lib/learning-drafts.ts` | да | да | нет | только `src/lib/academy.ts` лениво (`demo.sample.json`) |
 | Мастер | нет. Адаптер `src/PlatformSpace.tsx` читает `src/lib/api.ts` и `src/lib/og-config.ts` | нет (свои копии) | нет | да | свой `demo.ts` внутри кита |
 | shared | нет | да | нет | нет | нет |
 | Демо | да | да | да | нет | да |
@@ -70,14 +80,14 @@
 
 Ветка `isDemo` распознаётся, если `isDemo` стоит в той же строке, в том же выражении до ссылки, в `if (isDemo) { ... }` или в JSX `{isDemo && ...}`. Сложнее этого проверка не понимает, поэтому для `?demo` это предупреждение, а не ошибка.
 
-Существующие нарушения на `5637788` заморожены в базе: 68 записей (25 импортов production-кода, 25 импортов и чтений в тестах OG, 3 в мастере, 4 вызова данных мастера из OG, 11 ссылок в демо). Проверка падает только на новых записях и на связи, ставшей сильнее. Когда запись исчезает, проверка пишет «ушло», а когда связь ослабла (статическая стала ленивой или типовой), пишет «ослабла». В обоих случаях она просит обновить базу, чтобы храповик держал новый уровень.
+Существующие нарушения на `5637788` заморожены в базе: было 68 записей. После пакета P1-13 (вкладка «Курсы» без Academy, каталог Academy в `src/screens/academy/catalog`) осталось 56: 14 импортов production-кода, 24 импорта и чтения в тестах OG, 3 в мастере, 4 вызова данных мастера из OG, 11 ссылок в демо. Проверка падает только на новых записях и на связи, ставшей сильнее. Когда запись исчезает, проверка пишет «ушло», а когда связь ослабла (статическая стала ленивой или типовой), пишет «ослабла». В обоих случаях она просит обновить базу, чтобы храповик держал новый уровень.
 
 Пример вывода:
 
 ```
 НОВОЕ НАРУШЕНИЕ [импорт og -> academy] src/screens/Home.tsx:12 импортирует src/screens/academy/shared.tsx (статически)
   Как исправить: OG открывает Academy только через src/lib/academy-entry.ts и ленивые src/screens/Academy.tsx, src/AcademyPublic.tsx. ...
-check-boundaries: 618 файлов, 1752 импортов, 68 замороженных записей, 1 новых нарушений, 0 предупреждений, 0 исчезнувших.
+check-boundaries: 622 файлов, 1772 импортов, 56 замороженных записей, 1 новых нарушений, 0 предупреждений, 0 исчезнувших.
 ```
 
 ## Как запустить
@@ -148,11 +158,11 @@ check-boundaries: 618 файлов, 1752 импортов, 68 заморожен
 | --- | --- | --- |
 | 0 | Зоны, проверка с базой, раздельные тесты, фильтры CI (этот документ) | сделано в пакете boundaries |
 | 0a | Раздел «Зоны» в корневом `AGENTS.md`, словарь «Курсы» и `AGENTS.md` по папкам (ниже) | пакет инструкций для ИИ |
-| 1 | Убрать чужие входы из production-интерфейса: «Демо Академии», «Доступ к клубу» без флага, `/space` без флага, два «Моё обучение» | отдельный пакет |
-| 2 | Вкладка «Курсы» без статического импорта Academy: уйдут 2 замороженные записи `Courses.tsx` | отдельный пакет |
+| 1 | Убрать чужие входы из production-интерфейса: «Демо Академии», «Доступ к клубу» без флага, `/space` без флага, два «Моё обучение» | сделано в P1-13 |
+| 2 | Вкладка «Курсы» без статического импорта Academy: ушли все 8 записей `Courses.tsx`, окно Academy открывается оверлеем `academy` | сделано в P1-13 |
 | 3 | Своя `og_rate_limit`: уйдут записи «данные» про `az_rate_limit` | нужен выпуск миграции и Edge |
 | 4 | Сборка OG без генератора Academy, команда `academy:check` | отдельный пакет |
-| 5 | Переезд `src/screens/academy`, `src/screens/Academy.tsx`, `src/AcademyPublic.tsx`, `src/lib/academy*`, `src/academy.css`, `src/screens/courses/{Catalog,CourseCard,Program,Material}.tsx`, `src/lib/course-materials.ts` в `src/academy/` через `git mv` | одно окно без других слияний |
+| 5 | Переезд `src/screens/academy`, `src/screens/Academy.tsx`, `src/AcademyPublic.tsx`, `src/lib/academy*`, `src/academy.css` в `src/academy/` через `git mv` (каталог Academy и `academy-materials.ts` уже вынесены из папок OG в P1-13) | одно окно без других слияний |
 | 6 | Переезд `src/lib/mock*.ts`, `seed.json`, `adventSeed*.json`, `demo.sample.json` в `src/demo/` | вместе с шагом 5 или после |
 | 7 | Модули мастера из `supabase/functions/_shared` в `supabase/functions/_master`, мост вебхука только при `OG_PLATFORM_ENABLED` | нужен выпуск Edge |
 | 8 | Публичные адреса: `/courses` для OG, Academy на `/academy/*` с постоянными редиректами | нужна проверка на production |
@@ -174,7 +184,7 @@ check-boundaries: 618 файлов, 1752 импортов, 68 заморожен
 | --- | --- |
 | `AGENTS.md` (раздел «Зоны» вместо «Границы подсистем») | таблица зон из этого документа, словарь: «Курсы» значит курсы OG, Academy только по прямому слову владельца; перед PR `npm run boundaries` |
 | `src/screens/academy/AGENTS.md` | это Academy; задачи про курсы OG сюда не относятся; из OG только ядро; вкладку «Курсы» OG отсюда не менять |
-| `src/screens/courses/AGENTS.md` | четыре файла здесь принадлежат Academy (Catalog, CourseCard, Program, Material), остальные OG |
+| `src/screens/courses/AGENTS.md` | все файлы здесь OG; каталог, программа и книга Academy переехали в `src/screens/academy/catalog` |
 | `src/platform-kit/AGENTS.md` | копия `Azelkhanov-master`; правки только в мастере, затем `node Azelkhanov-master/scripts/sync-og.mjs --target .`; импортов из OG нет |
 | `supabase/AGENTS.md` | `api` это OG, `az-master-api` и модули мастера в `_shared` это мастер; OG не вызывает RPC `az_*` вне `OG_PLATFORM_ENABLED` (кроме замороженного `az_rate_limit`) |
 | `supabase/migrations/AGENTS.md` | префиксы `az_`, `aa_`, `academy_`, остальное OG; шаблон имени новой миграции; порядок выпуска |
