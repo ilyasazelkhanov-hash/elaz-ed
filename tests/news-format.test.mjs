@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile, readdir} from 'node:fs/promises'
-import {NEWS_BANNED_PHRASES, NEWS_CATEGORIES, NEWS_COVER_KINDS, isSelfHostedNewsMedia, newsBatchFormatIssues, newsFirstList, newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
+import {NEWS_BANNED_PHRASES, NEWS_CATEGORIES, NEWS_COVER_KINDS, countWord, isSelfHostedNewsMedia, newsBatchFormatIssues, newsFirstList, newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
 import {normalizeEditorial} from '../supabase/functions/_shared/editorial.ts'
 import {newsFieldsMatch} from '../src/lib/editorial.ts'
 import {validateNewsBatch, validateNewsPayload} from '../scripts/publish-news.mjs'
@@ -121,6 +121,16 @@ test('format_lead: 60-200 characters, a complete sentence, not opening with a da
  rule('format_lead', {...brief(), subtitle: `${'Очень длинный лид без конца. '.repeat(8)}`.trim()})
  rule('format_lead', {...brief(), subtitle: 'Claude становится видимым участником встречи и собирает документ прямо во время звонка'})
  for (const subtitle of ['Обновление от 5 ноября: ролики до 15 секунд и понятный лимит для первого знакомства.', '12 ноября Anthropic показала, как Claude собирает документ прямо во время звонка в Google Meet.']) rule('format_lead', {...brief(), subtitle})
+})
+
+test('messages count in Russian: the editor shows them to a person', () => {
+ assert.deepEqual([1, 2, 5, 11, 21, 22, 112, 1032].map(n => countWord(n, ['знак', 'знака', 'знаков'])), ['1 знак', '2 знака', '5 знаков', '11 знаков', '21 знак', '22 знака', '112 знаков', '1032 знака'])
+ const message = draft => newsFormatIssues(draft).map(issue => issue.message).join('\n')
+ assert.match(message({...brief(), title: 'Claude в Google Meet: 21 знак'.slice(0, 21)}), /Заголовок: 21 знак,/)
+ const three = withBody(brief(), brief().body.replace('Зачем тебе:', 'Это не означает доступ для всех. Результат зависит от задачи. Наш вывод простой.\n\nЗачем тебе:'))
+ assert.match(message(three), /3 оговорки \(/)
+ assert.match(message(withBody(brief(), brief().body.replace(/- По ходу[^\n]*\n- Claude подключается[^\n]*\n/, ''))), /В «Что нового» 2 пункта,/)
+ assert.doesNotMatch(message(published[4]), /\b[2-4] подзаголовков|\b1 подзаголовков|\b[2-4] оговорок|\b[2-4] пунктов/)
 })
 
 test('format_title: 40-90 characters, so the API never cuts it at 120 on the next save', () => {

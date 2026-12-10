@@ -70,6 +70,12 @@ const rawUrlPattern = () => /<?\bhttps?:\/\/[^\s<>()\]]+>?/g
 const str = (value: unknown) => typeof value === 'string' ? value.trim() : ''
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const quote = (value: string, max = 60) => `«${value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value}»`
+/** «1 знак», «3 знака», «12 знаков»: the editor shows these messages to a person. */
+export function countWord(n: number, [one, few, many]: [string, string, string]): string {
+ const tens = n % 100, units = n % 10
+ return `${n} ${tens >= 11 && tens <= 14 ? many : units === 1 ? one : units >= 2 && units <= 4 ? few : many}`
+}
+const CHARS: [string, string, string] = ['знак', 'знака', 'знаков']
 
 /** What a reader sees: link labels, image alt and caption; no URLs and no code. */
 function visible(text: string): string {
@@ -148,7 +154,7 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  if (sourceProblems.length) add('format_source_in_body', 'body', `${sourceProblems.join(' ')} Источник хранится в editorial.sources и показывается отдельно от текста, в тексте ссылки на него не нужны.`)
 
  const words = readingWords(body)
- if (words < limits.minWords || words > limits.maxWords) add('format_length', 'body', `${words} слов, а для ${formatName} нужно ${limits.minWords}-${limits.maxWords}. ${format === 'brief' && words > limits.maxWords ? 'Сократи или выбери формат explainer с картинками.' : format === 'explainer' && words < limits.minWords ? 'Для короткого обновления выбери формат brief.' : 'Не растягивай и не обрезай факты ради счётчика.'}`)
+ if (words < limits.minWords || words > limits.maxWords) add('format_length', 'body', `${countWord(words, ['слово', 'слова', 'слов'])}, а для ${formatName} нужно ${limits.minWords}-${limits.maxWords}. ${format === 'brief' && words > limits.maxWords ? 'Сократи или выбери формат explainer с картинками.' : format === 'explainer' && words < limits.minWords ? 'Для короткого обновления выбери формат brief.' : 'Не растягивай и не обрезай факты ради счётчика.'}`)
 
  const template = headings.filter(label => TEMPLATE_HEADINGS.some(item => fold(label).startsWith(item)))
  if (template.length) add('format_template_heading', 'body', `Шаблонные подзаголовки: ${template.map(label => `«${label}»`).join(', ')}. Ограничения собери в «Доступ», пользу в «Зачем тебе».`)
@@ -156,23 +162,23 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
   const extra = headings.filter(label => !BRIEF_HEADINGS.includes(fold(label)) && !template.includes(label))
   if (extra.length) add('format_template_heading', 'body', `В короткой новости подзаголовки только «Что нового» и «Доступ», а здесь ещё ${extra.map(label => `«${label}»`).join(', ')}.`)
  }
- if (headings.length > limits.maxHeadings) add('format_template_heading', 'body', `${headings.length} подзаголовков, для ${formatName} не больше ${limits.maxHeadings}.`)
+ if (headings.length > limits.maxHeadings) add('format_template_heading', 'body', `${countWord(headings.length, ['подзаголовок', 'подзаголовка', 'подзаголовков'])}, для ${formatName} не больше ${limits.maxHeadings}.`)
 
  const hedgeText = fold(visible(`${subtitle}\n${prose}`))
  const hedges = HEDGE_MARKERS.flatMap(pattern => [...hedgeText.matchAll(pattern)].map(match => match[0]))
- if (hedges.length > NEWS_FORMAT_LIMITS.hedges) add('format_hedges', 'body', `${hedges.length} оговорок (${hedges.slice(0, 3).map(item => `«${item}»`).join(', ')}), допустимо ${NEWS_FORMAT_LIMITS.hedges}. Все ограничения пиши одной строкой в «Доступ».`)
+ if (hedges.length > NEWS_FORMAT_LIMITS.hedges) add('format_hedges', 'body', `${countWord(hedges.length, ['оговорка', 'оговорки', 'оговорок'])} (${hedges.slice(0, 3).map(item => `«${item}»`).join(', ')}), допустимо ${NEWS_FORMAT_LIMITS.hedges}. Все ограничения пиши одной строкой в «Доступ».`)
 
  const titleLimits = NEWS_FORMAT_LIMITS.title
- if (title.length < titleLimits.min || title.length > titleLimits.max) add('format_title', 'title', `Заголовок ${title.length} знаков, нужно ${titleLimits.min}-${titleLimits.max}: кто, что сделал и для чего, без даты и слогана.`)
+ if (title.length < titleLimits.min || title.length > titleLimits.max) add('format_title', 'title', `Заголовок: ${countWord(title.length, CHARS)}, нужно ${titleLimits.min}-${titleLimits.max}: кто, что сделал и для чего, без даты и слогана.`)
  const lead = NEWS_FORMAT_LIMITS.lead
- if (subtitle.length < lead.min || subtitle.length > lead.max) add('format_lead', 'subtitle', `Лид ${subtitle.length} знаков, нужно ${lead.min}-${lead.max}: одно-два предложения с сутью и главным ограничением.`)
+ if (subtitle.length < lead.min || subtitle.length > lead.max) add('format_lead', 'subtitle', `Лид: ${countWord(subtitle.length, CHARS)}, нужно ${lead.min}-${lead.max}: одно-два предложения с сутью и главным ограничением.`)
  else if (!/[.!?…][»")]?$/u.test(subtitle)) add('format_lead', 'subtitle', 'Лид должен быть законченным предложением с точкой в конце.')
  if (subtitle && LEAD_STARTS_WITH_DATE.test(subtitle)) add('format_lead', 'subtitle', 'Лид начинается с даты. Начни с того, что произошло: дата уже есть в мете.')
 
  const list = newsFirstList(body)
  if (format === 'brief') {
   if (!headings.some(label => fold(label) === 'что нового')) add('format_bullets', 'body', 'Нет блока «## Что нового» со списком из 3-5 пунктов.')
-  else if (list.length < NEWS_FORMAT_LIMITS.bullets.min || list.length > NEWS_FORMAT_LIMITS.bullets.max) add('format_bullets', 'body', `В «Что нового» ${list.length} пунктов, нужно ${NEWS_FORMAT_LIMITS.bullets.min}-${NEWS_FORMAT_LIMITS.bullets.max}.`)
+  else if (list.length < NEWS_FORMAT_LIMITS.bullets.min || list.length > NEWS_FORMAT_LIMITS.bullets.max) add('format_bullets', 'body', `В «Что нового» ${countWord(list.length, ['пункт', 'пункта', 'пунктов'])}, нужно ${NEWS_FORMAT_LIMITS.bullets.min}-${NEWS_FORMAT_LIMITS.bullets.max}.`)
  }
  const longItem = list.find(item => visible(item).replace(/\*\*|__/g, '').trim().length > NEWS_FORMAT_LIMITS.bullets.maxChars)
  if (longItem) add('format_bullets', 'body', `Пункт ${quote(visible(longItem).trim(), 40)} длиннее ${NEWS_FORMAT_LIMITS.bullets.maxChars} знаков: пост в канал покажет его обрезанным. Один факт на пункт.`)
@@ -185,7 +191,7 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  if (!hasPart('зачем тебе')) add('format_structure', 'body', 'Нет строки «Зачем тебе:» с практической пользой в 1-2 предложениях.')
 
  const images = newsBodyImages(body)
- if (images.length < limits.minImages || images.length > limits.maxImages) add('format_inline_image', 'body', format === 'explainer' ? `В разборе ${images.length} картинок, нужно ${limits.minImages}-${limits.maxImages}: кадры продукта с подписью «Кадр: Компания».` : `В короткой новости не больше ${limits.maxImages} картинки в тексте, здесь ${images.length}.`)
+ if (images.length < limits.minImages || images.length > limits.maxImages) add('format_inline_image', 'body', format === 'explainer' ? `В разборе ${countWord(images.length, ['картинка', 'картинки', 'картинок'])}, нужно ${limits.minImages}-${limits.maxImages}: кадры продукта с подписью «Кадр: Компания».` : `В короткой новости в тексте не больше одной картинки, здесь ${images.length}.`)
  for (const image of images) {
   const problems = [
    image.alt.length < NEWS_FORMAT_LIMITS.imageAlt && `alt короче ${NEWS_FORMAT_LIMITS.imageAlt} знаков`,
@@ -201,7 +207,7 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  if (!NEWS_COVER_KINDS.includes(editorial.cover_kind as NewsCoverKind)) add('cover_kind', 'editorial.cover_kind', `Обложка должна быть официальным кадром: cover_kind = ${NEWS_COVER_KINDS.join(', ')}. Самодельные слайды с текстом не подходят.`)
 
  const sources = Array.isArray(editorial.sources) ? editorial.sources.map(record) : []
- if (sources.length < NEWS_FORMAT_LIMITS.sources.min || sources.length > NEWS_FORMAT_LIMITS.sources.max) add('source_title_generic', 'editorial.sources', `Источников ${sources.length}, нужно ${NEWS_FORMAT_LIMITS.sources.min}-${NEWS_FORMAT_LIMITS.sources.max}: первоисточник анонса и при необходимости ещё один.`)
+ if (sources.length < NEWS_FORMAT_LIMITS.sources.min || sources.length > NEWS_FORMAT_LIMITS.sources.max) add('source_title_generic', 'editorial.sources', `Источников: ${sources.length}, нужно ${NEWS_FORMAT_LIMITS.sources.min}-${NEWS_FORMAT_LIMITS.sources.max}: первоисточник анонса и при необходимости ещё один.`)
  for (const source of sources) {
   const name = str(source.title)
   if (name.length < 2 || name.length > 40 || isGenericSourceTitle(name)) add('source_title_generic', 'editorial.sources', `Название источника ${quote(name || 'пусто', 40)}: нужно имя издателя (Anthropic, Google, OpenAI) для строки «Источник».`)

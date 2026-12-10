@@ -13,7 +13,7 @@ import {normalizeEditorial} from '../supabase/functions/_shared/editorial.ts'
 import {assertNoCourseOverlap,normalizedNewsText} from '../supabase/functions/_shared/news-policy.ts'
 import {validateGifImage} from './lib/gif-image.mjs'
 import {isGifCoverUrl} from '../supabase/functions/_shared/cover-media.ts'
-import {isSelfHostedNewsMedia,newsBatchFormatIssues,newsBodyImages,newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
+import {countWord,isSelfHostedNewsMedia,newsBatchFormatIssues,newsBodyImages,newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
 import {newsTelegramPost} from '../supabase/functions/_shared/news.ts'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -193,7 +193,7 @@ export function telegramPreview(article){
 function telegramPreviewIssues(article){
  const text=telegramPreview(article),visible=text.replace(/<[^>]+>/g,'')
  const problems=[
-  text.length>1024&&`${text.length} знаков, подпись к фото вмещает 1024`,
+  text.length>1024&&`${countWord(text.length,['знак','знака','знаков'])}, подпись к фото вмещает 1024`,
   /https?:\/\//i.test(visible)&&'в тексте осталась ссылка',
   (visible.split('\n\n').slice(1).join(' ').match(/[.!?…][»")]?(?=\s|$)/g)??[]).length+(visible.match(/^• /gm)??[]).length<2&&'меньше двух предложений',
  ].filter(Boolean)
