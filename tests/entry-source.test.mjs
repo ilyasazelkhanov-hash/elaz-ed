@@ -128,7 +128,9 @@ test('one list of tags for the app and the Edge API; boot values are checked on 
  assert.deepEqual(tags, ['ig', 'fb', 'tg', 'ta', 'me', 'yt', 'tt'])
  for (const tag of tags) assert.equal(cleanEntryTag(tag), tag)
  assert.equal(cleanEntryTag('unknown'), 'unknown')
- for (const value of ['instagram', 'IG', 'constructor', '__proto__', '', null, 7, 'srcig']) assert.equal(cleanEntryTag(value), null, String(value))
+ for (const value of ['instagram', 'IG', 'constructor', '__proto__', 'abcdefg', 'v-k', '', null, 7]) assert.equal(cleanEntryTag(value), null, String(value))
+ // A newer app may know a tag this Edge does not: the entry still counts as tagged, never as direct.
+ for (const value of ['vk', 'srcig', 'x1']) assert.equal(cleanEntryTag(value), 'unknown', value)
  for (const value of ['3fa1', 'ab12cd', 'test1']) assert.equal(cleanEntryCode(value), value)
  for (const value of ['3fa', '1234567', 'AB12', 'a-b1', '', null, 1234]) assert.equal(cleanEntryCode(value), null, String(value))
 })

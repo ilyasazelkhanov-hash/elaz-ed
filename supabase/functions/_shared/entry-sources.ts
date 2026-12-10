@@ -72,10 +72,13 @@ export function withEntrySource(param: string, tag: EntrySourceTag | null, code:
  return candidates.find(candidate => candidate.length <= START_PARAM_LIMIT) ?? param
 }
 
-/** The tag a client reported in boot: a known tag, `unknown`, or nothing. */
+/**
+ * The tag a client reported in boot: a known tag, `unknown`, or nothing. A short label this Edge does not know
+ * (a newer app released before the Edge with a new tag) still says «came from a tagged link», so it is `unknown`.
+ */
 export function cleanEntryTag(value: unknown): EntrySourceTag | typeof UNKNOWN_SOURCE | null {
  if (isEntrySourceTag(value)) return value
- return value === UNKNOWN_SOURCE ? UNKNOWN_SOURCE : null
+ return value === UNKNOWN_SOURCE || (typeof value === 'string' && /^[a-z0-9]{1,6}$/.test(value)) ? UNKNOWN_SOURCE : null
 }
 
 export function cleanEntryCode(value: unknown): string | null {
