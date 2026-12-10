@@ -22,7 +22,8 @@ async function load(file, context = {}, modules = {}) {
 }
 
 // The wrapper reads the start parameter through this module, so it gets the real one, not an empty stub.
-const tgModules={'./entry-source.ts':await load('lib/entry-source.ts')}
+// The module re-exports the list shared with the Edge API, so it is imported whole rather than bundled alone.
+const tgModules={'./entry-source.ts':await import('../src/lib/entry-source.ts')}
 
 for (const platform of ['ios','android','tdesktop']) test(`Telegram startup preserves device orientation on ${platform}`,async()=>{
   const calls=[]

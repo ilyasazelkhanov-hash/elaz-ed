@@ -17,10 +17,14 @@ export const platform: string = inTelegram ? String(wa?.platform ?? '') : 'web'
 export const tgUser: { id?: number; first_name?: string; photo_url?: string } = wa?.initDataUnsafe?.user ?? {}
 
 const entry = splitEntrySource(wa?.initDataUnsafe?.start_param ?? new URLSearchParams(location.search).get('sp') ?? '')
-/** Параметр запуска: из прямой ссылки (startapp) или из кнопки бота (?sp=). Метка источника уже снята. */
+/** Параметр запуска: из прямой ссылки (startapp) или из кнопки бота (?sp=). Метка источника и код кампании уже сняты. */
 export const startParam: string = entry.param
-/** Где была опубликована ссылка, если она несла метку: Instagram, канал, страница автора. Иначе null. */
+/** Где была опубликована ссылка, если она несла метку: Instagram, канал, страница автора; unknown для незнакомой метки. Иначе null. */
 export const entrySource = entry.source
+/** Короткая метка для boot: ig, fb, tg, ta, me, yt, tt или unknown. Сырой параметр на сервер не уходит. */
+export const entryTag = entry.tag ?? (entry.source ? 'unknown' : null)
+/** Код кампании из реестра ad_links (`_k<код>`), если ссылка его несла. */
+export const entryCampaign: string | null = entry.code
 
 const supports = (v: string) => !!wa?.isVersionAtLeast?.(v)
 const safe = (fn: () => void) => {
