@@ -59,7 +59,7 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
   const next = view ? nextNewsPost(id, queue, sectionReadingOrder(feed, section)) : null
   // Older bodies repeat the lead as their first paragraph.
   const authored = post ? (post.subtitle && post.body.startsWith(post.subtitle) ? post.body.slice(post.subtitle.length).trimStart() : post.body) : ''
-  const body = post ? newsTextDates(newsArticleBody(authored, { sources: shownSources(post.editorial, news) }), articleYear) : ''
+  const body = post ? newsTextDates(newsArticleBody(authored, { sources: shownSources(post.editorial, news), news }), articleYear) : ''
   // Карточка в ленте показывает card.minutes: то же число должно стоять в читалке, расчёт по тексту только как запасной вариант.
   const minutes = view?.minutes || (post ? readingMinutes(newsArticleBody(post.body)) : 0)
   const save = () => {

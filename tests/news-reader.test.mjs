@@ -136,6 +136,11 @@ test('with a shown source the body drops source captions, the closing lone link 
  // Useful links stay: inline ones, a list of links, a link in the middle and code.
  const kept = 'Перед тестом проверь [статус сервиса](https://status.claude.com/).\n\n[Песочница](https://example.org/play)\n\nПродолжение.\n\n- [Файл](https://example.org/file)\n\n```\n[Официальный анонс](https://example.org/a)\nДата события: 2026-11-05.\n```'
  assert.equal(newsArticleBody(kept, { sources }), kept)
+ // The closing lone link of a news item is its old source caption; a guide keeps a closing link to a tool.
+ const closing = 'Текст.\n\n[Открыть демо](https://example.org/demo)'
+ assert.equal(visibleText(newsArticleBody(closing, { sources, news: true })), 'Текст.')
+ assert.equal(newsArticleBody(closing, { sources }), closing)
+ assert.equal(newsArticleBody(closing, { news: true }), closing, 'without a shown source the link may be the only provenance')
 })
 
 test('the ten published news keep their story and lose every duplicate source and service stamp', async () => {
@@ -144,7 +149,7 @@ test('the ten published news keep their story and lose every duplicate source an
   const links = newsSourceLinks(item.editorial)
   assert.equal(links.length, 1, item.title)
   assert.ok(!/Официальн|публикация|Первоисточник/.test(links[0].name), `${item.title}: ${links[0].name}`)
-  const body = newsTextDates(newsArticleBody(item.body, { sources: links }), 2026)
+  const body = newsTextDates(newsArticleBody(item.body, { sources: links, news: true }), 2026)
   assert.doesNotMatch(body, /Дата события|Сверка первоисточника|\d{4}-\d{2}-\d{2}(?![^(]*\))/, item.title)
   assert.doesNotMatch(body, /^\[(?:Официальный анонс|Первоисточник|Анонс)/m, item.title)
   assert.ok(body.length > item.body.length * .6, `${item.title}: the story stays`)

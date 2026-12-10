@@ -8,6 +8,8 @@ type ReaderSource = { url: string }
 export type NewsBodyOptions = {
  /** Sources the reader already shows in its «Источник» line or box. Only then do source links in the text disappear. */
  sources?: readonly ReaderSource[]
+ /** A dated news item: its closing lone link is the old source caption. A guide keeps a closing link to a tool or resource. */
+ news?: boolean
 }
 
 // Service stamps of the November packages: «Дата события: 2026-11-05. Сверка первоисточника: 2026-11-07.»
@@ -21,7 +23,7 @@ const sourceKey = (value: string) => { try { const url = new URL(value); url.has
  * Source appendices are not promoted into primary sources: editorial.sources is the
  * editor's explicit primary-source list. Inline citations and ordinary sections stay.
  * With options.sources the reader already shows the source once, so standalone source
- * links («[Официальный анонс](...)», «[Анонс OpenAI](...)», the last lone link) disappear.
+ * links («[Официальный анонс](...)», «[Анонс OpenAI](...)», for news also the last lone link) disappear.
  */
 export function newsArticleBody(body: string, options: NewsBodyOptions = {}): string {
  const lines = body.split('\n'), output: string[] = []
@@ -67,7 +69,7 @@ export function newsArticleBody(body: string, options: NewsBodyOptions = {}): st
   output.push(line)
  }
  // The closing lone link of an older news item («[Первоисточник](...)») repeats the source line.
- if (sourceAware && lastLink >= 0) output.splice(lastLink, 1)
+ if (sourceAware && options.news && lastLink >= 0) output.splice(lastLink, 1)
  // Leave whitespace alone: indentation and blank lines can be meaningful in code.
  return output.join('\n')
 }
