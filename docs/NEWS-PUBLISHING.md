@@ -30,8 +30,61 @@
 5. Опубликовать frontend через GitHub/Vercel, чтобы обновить пользовательский шаринг и текст уведомления редактора.
 6. Новый вид поста (NEWS v2) появляется в канале только после выпуска `news-publisher` и `api` с обновлёнными `_shared/news.ts`, `_shared/news-text.ts`, `_shared/newsRefresh.ts` и `_shared/editorial.ts`. Валидатор `_shared/news-format.ts` в Edge не нужен: его используют скрипт публикации и редактор. До выпуска сервер продолжает отправлять посты старого вида. Миграция не нужна.
 
+## Переписать опубликованные новости
+
+Тексты уже опубликованных новостей меняются адресно: по файлу `content/news/rewrites/<дата>.json` скриптом `scripts/news-rewrite.mjs`. В каждой записи файла `match` (точные старые `old_title`, `old_subtitle` и SHA-256 старого `body`) и `new` (новые `title`, `subtitle`, `body`, `category`, `minutes`, `editorial`). ID, дата публикации, обложка, эмодзи, лайки, сохранения и доступы не меняются. Новые версии проходят те же проверки, что и новая публикация по [стандарту NEWS v2](editorial/NEWS-FORMAT.md): формат, пост в канал, урок практики, совпадение с курсами. Фирменная обложка OG (`cover_kind = brand_template`) допустима только здесь. Первый файл `2026-12-10.json` переписывает 10 новостей 7 и 16 ноября.
+
+Нужно то же, что для публикации: Node 24, авторизованный Supabase CLI, `SUPABASE_CLI` абсолютным путём и `RELEASE_PROJECT_REF=dcdepwdxvadhludnubis`. Сначала выпусти фронтенд, `api` и `news-publisher` из версии с этим скриптом: старый `api` не сохранит в редакторе новость с `brand_template`, а старый `news-publisher` соберёт в `refresh_news` пост прежнего вида.
+
+1. Проверка без записи:
+
+   ```powershell
+   node scripts/news-rewrite.mjs --file content/news/rewrites/2026-12-10.json --dry-run
+   ```
+
+   В stdout один JSON: `status: dry_run`, `counts`, `entries`, `warnings`. В stderr по каждой записи ID, статус, заголовок и лид «было → стало» и пост в канал. Скрипт читает только строки с совпадающим заголовком и хеши их текста, чужие тексты не печатает. Ожидаемо `counts = {"matched": 10}` и предупреждения: `cover_brand_template` (6 фирменных обложек), `cover_not_self_hosted` (4 кадра Google и Anthropic на их CDN), `review_due_passed` (переписан только текст, факты заново не сверялись). Ошибки файла приходят до подключения к базе: `news_rewrite_format:<коды>` с номером записи.
+2. Прочитай превью постов и дифф. Файл между проверкой и записью не меняй.
+3. Запись:
+
+   ```powershell
+   node scripts/news-rewrite.mjs --file content/news/rewrites/2026-12-10.json --apply
+   ```
+
+   Одна транзакция: строки блокируются, у каждой заново сверяются заголовок, лид и хеш тела, и только потом идёт запись. Если хоть одна строка изменилась после чтения, ничего не меняется: `status: conflict` и список ID. Для каждой обновлённой новости в `settings` пишется квитанция `news-rewrite:receipt:<SHA-256 записи>` с ID, хешами старого и нового текста, временем и именем файла. Повторный `--apply` ничего не пишет: `nothing_to_apply`, все записи `already_applied`.
+4. ID для канала:
+
+   ```powershell
+   node scripts/news-rewrite.mjs --file content/news/rewrites/2026-12-10.json --ids
+   ```
+
+   `refresh_batches` это готовые тела запросов, до 10 ID в каждом. Отправь каждое в `news-publisher` SQL-запросом через `supabase db query --linked`: ключ берётся из `settings` и не попадает в терминал.
+
+   ```sql
+   select net.http_post(
+    url:='https://dcdepwdxvadhludnubis.supabase.co/functions/v1/news-publisher',
+    headers:=jsonb_build_object('Content-Type','application/json','x-cron-key',(select value #>> '{}' from public.settings where key='cron_key')),
+    body:='{"mode":"refresh_news","ids":[1,2,3]}'::jsonb,
+    timeout_milliseconds:=120000
+   ) as request_id;
+   ```
+
+   Через минуту: `select status_code, content from net._http_response where id = <request_id>;`. `refresh_news` не создаёт новых сообщений, а правит уже отправленные; новость без записи о доставке в канал пропускается, `ok` тогда `false`. Сверь сами посты в канале.
+
+### Если запись не совпала
+
+| Статус | Что значит | Что делать |
+| --- | --- | --- |
+| `hash_mismatch` | заголовок прежний, текст другой: новость правили в редакторе после публикации | Открой новость в админке и сравни с `content/news/<дата>.json`. Нужную правку перенеси в `new.body`. Хеш текущего текста возьми из базы: `select encode(sha256(convert_to(body,'UTF8')),'hex') from public.lessons where id = <ID>;`, впиши в `match.old_body_sha256` и снова запусти dry-run. |
+| `subtitle_changed` | текст прежний, лид поправили | Сверь лид в админке, перенеси его в `match.old_subtitle` или в новую версию. |
+| `ambiguous` | несколько строк с тем же заголовком и текстом | Реши вручную, какая строка настоящая; скрипт не выбирает за тебя. |
+| `changed_after_rewrite` | квитанция есть, но новость правили уже после переписывания | Ничего не делай скриптом: актуальная версия в админке. |
+| `not_found` | новости с таким заголовком нет | Проверь, не удалена ли она и тот ли проект. |
+| `conflict` после `--apply` | строку изменили между чтением и записью | Ничего не записано. Запусти dry-run заново. |
+
+Скрипт никогда не перезаписывает текст, которого автор файла не видел. Не подгоняй хеш, не прочитав текущий текст.
+
 ## Проверки
 
 Регулярную подготовку новых подборок каждые три дня выполняет [автоматизация новостей](NEWS-AUTOMATION.md). Это отдельный процесс от поминутной доставки уже опубликованного материала. Первая подборка и исключение восьми курсовых упражнений описаны в [отчёте 7 ноября](fixes/2026-11-07-news-home-automation.md).
 
-`npm run test:news`: формат NEWS v2 и эталоны, вид поста и шаринга, длина, PostgreSQL-очередь, права, неопределённая доставка и Telegram rate limit. `npm run test:api`: в том числе prepared share, защита закрытых уроков и анонс. `npm run build`: TypeScript и production frontend.
+`npm run test:news`: формат NEWS v2 и эталоны, переписывание опубликованных новостей, вид поста и шаринга, длина, PostgreSQL-очередь, права, неопределённая доставка и Telegram rate limit. `npm run test:api`: в том числе prepared share, защита закрытых уроков и анонс. `npm run build`: TypeScript и production frontend.
