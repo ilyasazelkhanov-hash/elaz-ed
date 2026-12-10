@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useStore } from '../../store'
-import { useLearningRequest } from '../../lib/learning-scope'
+import { useLearningRequest } from '../../lib/academy-scope'
 import { useAcademyTranslation } from '../../lib/academy-i18n'
 import { SkillMapping } from './Competencies'
 import { BlockBank } from './BlockBank'

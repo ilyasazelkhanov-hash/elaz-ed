@@ -93,6 +93,11 @@ test('reader renders supported dates and safe sources; absent data never implies
   const correction = render({ kind: 'update', correction_note: 'Исправлен расчёт' }, 'sources')
   assert.match(correction, /Что исправлено|Исправлен расчёт/)
   assert.doesNotMatch(correction, /Первоисточники/)
+  // A news item names its source in the line under the lead: the footer keeps only the correction.
+  const newsFooter = renderToStaticMarkup(createElement(EditorialMetadata, { metadata: { ...update, correction_note: 'Исправлен расчёт' }, section: 'sources', news: true, showSources: false, today }))
+  assert.match(newsFooter, /Что исправлено/)
+  assert.doesNotMatch(newsFooter, /Первоисточник|example\.org\/docs/)
+  assert.equal(renderToStaticMarkup(createElement(EditorialMetadata, { metadata: update, section: 'sources', news: true, showSources: false, today })), '')
   const newsGuide = renderToStaticMarkup(createElement(EditorialMetadata, { metadata: { kind: 'evergreen', audience: 'Для всех' }, news: true, today }))
   assert.equal(newsGuide, '')
 })
@@ -132,4 +137,14 @@ test('older API dropping the notice is not mistaken for a successful notice save
  assert.equal(outdatedNoticeMatches(notice, { ...notice, outdated_note: 'Другой текст' }), false)
  assert.equal(outdatedNoticeMatches({}, notice), false)
  assert.equal(outdatedNoticeMatches({}, null), true)
+})
+
+test('NEWS v2 fields round-trip through the shared normalizer; older metadata is unchanged', () => {
+ const news = { ...update, event_on: '2026-11-06', format: 'brief', publisher: 'Google', cover_credit: 'Google', cover_kind: 'official_hero', cover_source_url: 'https://blog.google/hero.png', practice: { course_key: 'media', lesson_key: 'block-6', cta: 'Преврати запись в текст' }, offer: true }
+ assert.deepEqual(normalizeEditorial(news, { requireUpdateReview: true, today }), news)
+ assert.deepEqual(normalizeEditorial(update, { requireUpdateReview: true, today }), update)
+ assert.deepEqual(normalizeEditorial({ ...update, offer: false, format: '', cover_kind: '' }, { today }), update)
+ for (const broken of [{ format: 'longread' }, { cover_kind: 'slide' }, { cover_source_url: 'https://user:secret@example.org/a.png' }, { practice: { lesson_key: 'block-6' } }, { practice: [] }, { offer: 1 }, { event_on: '06.11.2026' }]) {
+  assert.throws(() => normalizeEditorial({ ...update, ...broken }, { today }), undefined, JSON.stringify(broken))
+ }
 })

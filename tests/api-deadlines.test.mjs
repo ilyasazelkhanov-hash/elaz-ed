@@ -16,7 +16,7 @@ async function compile(path, imports = {}) {
 }
 const apiUrl = await compile('../src/lib/api.ts', {
   './errors': await compile('../src/lib/errors.ts'),
-  './tg': moduleUrl('export const initData = "test-auth", inTelegram = true, platform = "test", startParam = ""'),
+  './tg': moduleUrl('export const initData = "test-auth", inTelegram = true, platform = "test", startParam = "", entryTag = null, entryCampaign = null'),
   './discovery': new URL('../src/lib/discovery.ts', import.meta.url).href,
 })
 const { api, ApiError, errorText } = await import(apiUrl)

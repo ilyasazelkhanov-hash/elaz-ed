@@ -1,4 +1,8 @@
+import { NEWS_COVER_KINDS, NEWS_FORMATS } from './news-text.ts'
+
 export interface EditorialSource { title: string; url: string }
+/** NEWS v2: one concrete lesson after the news, chosen by the author instead of a title regex. */
+export interface EditorialPractice { course_key: string; lesson_key: string; cta?: string }
 export interface EditorialMetadata {
  kind: 'evergreen' | 'update'
  checked_on?: string
@@ -14,11 +18,24 @@ export interface EditorialMetadata {
  example?: string
  criteria?: string[]
  sources?: EditorialSource[]
+ /** Event date saved by the publish CLI; kept so an editor save does not drop it. */
+ event_on?: string
+ /** NEWS v2 fields. All optional: older articles without them render as before. */
+ format?: typeof NEWS_FORMATS[number]
+ publisher?: string
+ cover_credit?: string
+ cover_kind?: typeof NEWS_COVER_KINDS[number]
+ cover_source_url?: string
+ practice?: EditorialPractice
+ /** Free limits and promotions: they need a recheck before review_due. */
+ offer?: boolean
 }
 
-const editorialLimits = { reviewer: 80, correction_note: 1000, outdated_note: 1000, audience: 240, outcome: 300, access_note: 400, example: 1500 } as const
+const editorialLimits = { reviewer: 80, correction_note: 1000, outdated_note: 1000, audience: 240, outcome: 300, access_note: 400, example: 1500, publisher: 80, cover_credit: 80 } as const
 const dateIsValid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
 const utcToday = () => new Date().toISOString().slice(0, 10)
+const practiceKey = /^[a-z0-9][a-z0-9-]{0,63}$/
+const publicUrl = (value: string) => { try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password } catch { return false } }
 
 /** Shared by the editor and API; never asserts that an author actually performed a check. */
 export function normalizeEditorial(value: unknown, options: { requireUpdateReview?: boolean; today?: string } = {}): EditorialMetadata | null {
@@ -65,6 +82,37 @@ export function normalizeEditorial(value: unknown, options: { requireUpdateRevie
    sources.push({title,url})
   }
   if(sources.length)result.sources=sources
+ }
+ const eventOn=text(input.event_on,10,'Дата события')
+ if(eventOn&&!dateIsValid(eventOn))throw new Error('Дата события должна быть настоящей датой ГГГГ-ММ-ДД')
+ if(eventOn)result.event_on=eventOn
+ const format=text(input.format,20,'Формат новости')
+ if(format){
+  if(!(NEWS_FORMATS as readonly string[]).includes(format))throw new Error('Формат новости: brief (короткая) или explainer (разбор)')
+  result.format=format as EditorialMetadata['format']
+ }
+ const coverKind=text(input.cover_kind,40,'Тип обложки')
+ if(coverKind){
+  if(!(NEWS_COVER_KINDS as readonly string[]).includes(coverKind))throw new Error('Тип обложки: официальный кадр, скриншот, кадр демо, фото продукта или фирменная обложка старой новости')
+  result.cover_kind=coverKind as EditorialMetadata['cover_kind']
+ }
+ const coverSource=text(input.cover_source_url,2048,'Источник обложки')
+ if(coverSource){
+  if(!publicUrl(coverSource))throw new Error('Источник обложки: нужна ссылка http(s) без логина и пароля')
+  result.cover_source_url=coverSource
+ }
+ if(input.practice!=null){
+  if(typeof input.practice!=='object'||Array.isArray(input.practice))throw new Error('Практика: укажи курс и урок')
+  const practice=input.practice as Record<string,unknown>
+  const course=text(practice.course_key,64,'Курс практики'),lesson=text(practice.lesson_key,64,'Урок практики'),cta=text(practice.cta,120,'Призыв к практике')
+  if(course||lesson||cta){
+   if(!course||!lesson||!practiceKey.test(course)||!practiceKey.test(lesson))throw new Error('Практика: нужны ключи курса и урока из программы')
+   result.practice={course_key:course,lesson_key:lesson,...(cta?{cta}:{})}
+  }
+ }
+ if(input.offer!=null){
+  if(typeof input.offer!=='boolean')throw new Error('Отметка акции: да или нет')
+  if(input.offer)result.offer=true
  }
  const outdatedSource=text(input.outdated_source_url,2048,'Подтверждение устаревания')
  if(outdatedSource){

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {academyPathway, defaultPathwayChoice, matchesCourseLevel, orderedPathwayCourses, practiceGoals, practicePathway, readPathwayChoice, writePathwayChoice} from '../src/lib/course-pathways.ts'
 import {ogPracticeCourses} from '../src/lib/og-practice.ts'
-import {learningPath, learningUrl} from '../src/lib/learning-entry.ts'
+import {coursesPath, coursesUrl} from '../src/lib/learning-entry.ts'
 
 const catalog = JSON.parse(await readFile(new URL('../content/ai-academy/catalog.public.json', import.meta.url)))
 const courses = catalog.entities.filter(item => item.kind === 'course')
@@ -74,11 +74,12 @@ test('declared levels win over misleading code suffixes, API order, or missing r
 })
 
 test('every recommended link resolves to an existing program or the free start and round-trips', () => {
- const routes = [practicePathway(choice('coding')), academyPathway(courses, choice('ENG'))].flat()
- for (const step of routes) {
-  assert.equal(learningPath(learningUrl(step.path, false), false), step.path)
-  assert.ok(step.path === '/start' || /^\/og-practice\/[^/]+$/.test(step.path) || /^\/courses\/[A-Z]+-\d+$/.test(step.path))
+ // Шаги OG живут в окне курсов OG; шаги каталога Academy открываются в окне Academy (tests/academy-main-app.test.mjs).
+ for (const step of practicePathway(choice('coding'))) {
+  assert.equal(coursesPath(coursesUrl(step.path)), step.path)
+  assert.ok(step.path === '/start' || /^\/og-practice\/[^/]+$/.test(step.path))
  }
+ for (const step of academyPathway(courses, choice('ENG'))) assert.match(step.path, /^\/courses\/[A-Z]+-\d+$/)
 })
 
 test('session choice survives remounts, remains scoped to the account/catalog, and handles malformed storage', () => {
@@ -112,8 +113,5 @@ test('recommendations stay separate from paid lessons, completion, and enrollmen
  assert.match(view, /<ol/)
  const main = await readFile(new URL('../src/screens/home/OGPractice.tsx', import.meta.url), 'utf8')
  assert.match(main, /scope=\{learningScope\(user, isDemo\)\}/)
- const academy = await readFile(new URL('../src/screens/courses/Catalog.tsx', import.meta.url), 'utf8')
- assert.match(academy, /setQ\(''\);setTopic\('Все'\);setLevel\('all'\)/)
- assert.doesNotMatch(academy, /code\.endsWith\(/)
- assert.match(academy, /onClick=\{\(\)=>go\(`/)
+ // Каталог Academy проверяет tests/academy-main-app.test.mjs: тест OG не читает код Academy.
 })

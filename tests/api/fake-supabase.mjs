@@ -16,6 +16,8 @@ const KEYS = {
   reward_codes: ['code'],
   lesson_quiz_attempts: ['id'],
   certification_progress: ['user_id', 'certification_id'],
+  acquisition: ['user_id'],
+  bot_contacts: ['user_id'],
 }
 const UNIQUE = { payments: ['charge_id'], advent_tickets: ['ref'] }
 const AUTO_ID = ['payments', 'events', 'courses', 'lessons', 'advent_tickets', 'advent_rewards', 'advent_points']
@@ -50,6 +52,14 @@ const table = (name) => {
   const rows = (state.tables[name === 'feed_cards' ? 'lessons' : name] ??= [])
   if (SEASONED.includes(name)) for (const row of rows) row.season ??= 'legacy'
   return rows
+}
+
+// PostgREST JSON path «editorial->>kind»: text of a top-level key, null when the column or key is absent.
+const field = (row, key) => {
+  const path = /^(\w+)->>(\w+)$/.exec(key)
+  if (!path) return row[key]
+  const value = row[path[1]]?.[path[2]]
+  return value == null ? null : typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 
 function likeToRegex(pattern) {
@@ -100,11 +110,11 @@ class Query {
     return this
   }
   eq(k, v) {
-    this.filters.push((r) => r[k] === v)
+    this.filters.push((r) => field(r, k) === v)
     return this
   }
   neq(k, v) {
-    this.filters.push((r) => r[k] !== v)
+    this.filters.push((r) => field(r, k) !== v)
     return this
   }
   gt(k, v) {
@@ -142,9 +152,11 @@ class Query {
     const split=value=>{let depth=0,start=0,parts=[];for(let i=0;i<value.length;i++){if(value[i]==='(')depth++;if(value[i]===')')depth--;if(value[i]===','&&depth===0){parts.push(value.slice(start,i));start=i+1}}parts.push(value.slice(start));return parts}
     const predicate=text=>{
       if(text.startsWith('and(')) {const children=split(text.slice(4,-1)).map(predicate);return row=>children.every(fn=>fn(row))}
-      const [,key,operator,value]=/^([\w]+)\.(lt|gt|eq|is|ilike)\.(.*)$/.exec(text)??[]
+      const [,key,operator,value]=/^([\w]+(?:->>[\w]+)?)\.(lt|gt|eq|neq|is|ilike)\.(.*)$/.exec(text)??[]
       if(!key)throw Error(`Unsupported fake filter: ${text}`)
-      return row=>operator==='is'?row[key]==null:operator==='ilike'?typeof row[key]==='string'&&likeToRegex(value).test(row[key]):operator==='lt'?row[key]<(typeof row[key]==='number'?Number(value):value):operator==='gt'?row[key]>(typeof row[key]==='number'?Number(value):value):String(row[key])===value
+      // SQL semantics: a comparison with null is not true, so neq skips rows without the key.
+      if(key.includes('->>'))return row=>operator==='is'?field(row,key)==null:operator==='neq'?field(row,key)!=null&&field(row,key)!==value:field(row,key)===value
+      return row=>operator==='is'?row[key]==null:operator==='neq'?row[key]!=null&&String(row[key])!==value:operator==='ilike'?typeof row[key]==='string'&&likeToRegex(value).test(row[key]):operator==='lt'?row[key]<(typeof row[key]==='number'?Number(value):value):operator==='gt'?row[key]>(typeof row[key]==='number'?Number(value):value):String(row[key])===value
     }
     const children=split(expression).map(predicate);this.filters.push(row=>children.some(fn=>fn(row)));return this
   }
@@ -305,6 +317,43 @@ export function createClient() {
           return { ...row, issued: codes.length, redeemed: codes.filter(code => code.status === 'redeemed').length }
         })
         return { data: { catchup: { sheet_users: opened.size, tries, sources }, rewards }, error: null }
+      }
+      // First touch and the lock funnel, as in 20261210143500_og_acquisition.sql (checked there with PGlite).
+      if (name === 'og_acquisition_first_touch') {
+        const rows = table('acquisition')
+        if (rows.some(row => row.user_id === args.p_user)) return { data: false, error: null }
+        let tag = args.p_tag, code = args.p_code
+        if (tag == null && code == null) {
+          const contact = table('bot_contacts').find(row => row.user_id === args.p_user)
+          tag = contact?.first_tag ?? null; code = contact?.first_code ?? null
+        }
+        rows.push({ user_id: args.p_user, first_tag: tag, first_code: code, first_route: args.p_route, first_seen_at: new Date().toISOString(), gate_seen_at: null, subscribed_at: null })
+        return { data: true, error: null }
+      }
+      if (name === 'og_bot_start') {
+        const rows = table('bot_contacts'), now = new Date().toISOString()
+        const row = rows.find(item => item.user_id === args.p_user)
+        if (row) { row.last_start_at = now; row.starts += 1; return { data: row.starts, error: null } }
+        rows.push({ user_id: args.p_user, first_tag: args.p_tag, first_code: args.p_code, route_kind: args.p_route_kind, started_at: now, last_start_at: now, starts: 1 })
+        return { data: 1, error: null }
+      }
+      if (name === 'og_gate_seen') {
+        const since = Date.now() - 86_400_000
+        if (table('events').some(row => row.user_id === args.p_user && row.name === 'gate' && Date.parse(row.created_at) > since)) return { data: false, error: null }
+        const events = table('events')
+        events.push({ id: events.reduce((n, x) => Math.max(n, x.id ?? 0), 0) + 1, user_id: args.p_user, name: 'gate', lesson_id: null, props: { tag: args.p_tag, code: args.p_code }, created_at: new Date().toISOString() })
+        const row = table('acquisition').find(item => item.user_id === args.p_user)
+        if (row && !row.gate_seen_at) row.gate_seen_at = new Date().toISOString()
+        return { data: true, error: null }
+      }
+      if (name === 'og_gate_pass') {
+        const row = table('acquisition').find(item => item.user_id === args.p_user && !item.subscribed_at)
+        if (!row) return { data: false, error: null }
+        row.subscribed_at = new Date().toISOString()
+        if (!row.gate_seen_at) return { data: false, error: null }
+        const events = table('events')
+        events.push({ id: events.reduce((n, x) => Math.max(n, x.id ?? 0), 0) + 1, user_id: args.p_user, name: 'gate_pass', lesson_id: null, props: { tag: args.p_tag, code: args.p_code }, created_at: new Date().toISOString() })
+        return { data: true, error: null }
       }
       if (name === 'toggle_like') {
         const likes = table('likes')

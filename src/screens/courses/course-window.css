@@ -1,0 +1,23 @@
+/* Вкладка и окно курсов OG. Раньше эти правила приходили из src/academy.css через класс .academy:
+   теперь курсы OG не грузят стили Academy, а правила живут здесь (SEPARATION-10). */
+.og-course-screen { color: var(--color-ink); }
+.og-course-screen main:focus { outline: none; }
+.og-course-screen > header > p { min-width: 0; overflow-wrap: anywhere; }
+
+/* Видимый фокус клавиатуры на вкладке и в окне курсов, включая поля ввода и списки. */
+:is(.og-courses-tab, .og-course-screen) :is(button, a, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 4px;
+}
+
+.og-course-screen summary { cursor: pointer; list-style: none; }
+.og-course-screen summary::-webkit-details-marker { display: none; }
+.og-course-screen .prose :is(pre, table) { max-width: 100%; overflow: auto; }
+.og-course-screen button:disabled { opacity: .5; cursor: not-allowed; }
+.og-course-screen .cta { width: 100%; min-width: 0; height: auto; min-height: 56px; padding: 15px 18px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; text-align: center; flex-wrap: wrap; }
+.og-course-screen .cta > svg { flex-shrink: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .og-course-screen * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+  .og-course-screen button { transform: none !important; }
+}

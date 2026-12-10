@@ -1,13 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PGlite} from '@electric-sql/pglite'
-import {validateNewsPayload, validateNewsBatch, buildCatalogSql, buildPublishSql, runPublisher as publishNews, verifyNewsImage, contentKey, calendarDate, createCliQuery, parseCliEnvelope, loadLocalCourses} from '../scripts/publish-news.mjs'
+import {validateNewsPayload, validateNewsBatch, buildCatalogSql, buildPublishSql, runPublisher as publishNews, verifyNewsImage, contentKey, calendarDate, createCliQuery, parseCliEnvelope, loadLocalCourses, imageSize, assertCoverSize, publishWarnings} from '../scripts/publish-news.mjs'
+import {newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
+import {normalizedNewsText} from '../supabase/functions/_shared/news-policy.ts'
 import {readFile,writeFile,mkdir,rm,readdir} from 'node:fs/promises'
 import path from 'node:path'
 
 const now=new Date(),today=calendarDate(now),tomorrow=calendarDate(new Date(now.valueOf()+86400000))
-const payload=()=>({title:'Новое официальное обновление продукта',subtitle:'Проверенный анонс и его ограничения',category:'Новости ИИ',minutes:3,cover_url:'https://cdn.example.org/news.jpg',event_on:today,body:`Дата события: ${today}. `+Array.from({length:100},(_,i)=>`новость${i}`).join(' ')+'\nИсточник: https://example.org/blog/release',editorial:{kind:'update',checked_on:today,review_due:tomorrow,reviewer:'Редактор',sources:[{title:'Официальный анонс',url:'https://example.org/blog/release'}]}})
-const runPublisher=options=>publishNews({imageChecker:async()=>({mime:'image/jpeg',bytes:512}),...options})
+// NEWS v2 brief: no ISO date and no source URL in the body; the source lives in editorial.sources.
+const brief=tag=>`## Что нового\n\n- Экспорт ${tag} сохраняет заголовки, списки и таблицы из заметки.\n- Файл открывается в редакторе документов без ручной правки.\n- Выгрузка длинной заметки занимает несколько секунд.\n\n## Доступ\n\nПлатные тарифы, сначала в веб-версии. Мобильное приложение получит функцию позже, точный срок компания пока не назвала.\n\nЗачем тебе: черновик из заметок сразу превращается в документ для команды, без копирования по абзацам и ручной правки форматирования.`
+const payload=()=>({title:'Сервис заметок получил экспорт в формат редактора',subtitle:'Заметки теперь можно выгрузить в документ и продолжить работу в редакторе. Функция доступна на платных тарифах.',category:'Работа и команды',minutes:3,cover_url:'https://cdn.example.org/news.jpg',event_on:today,body:brief('заметок'),editorial:{kind:'update',format:'brief',checked_on:today,review_due:tomorrow,reviewer:'Редактор',cover_credit:'Example',cover_kind:'official_screenshot',sources:[{title:'Example',url:'https://example.org/blog/release'}]}})
+const runPublisher=options=>publishNews({imageChecker:async()=>({mime:'image/jpeg',bytes:512,width:1600,height:900}),...options})
 async function database(){
  const db=new PGlite()
  await db.exec(`create table lessons(id bigint generated always as identity primary key,kind text,title text,subtitle text,body text,category text,minutes int,emoji text,gradient text,cover_url text,course_id bigint,news_eligible boolean,published boolean,published_at timestamptz,editorial jsonb); create table settings(key text primary key,value jsonb,updated_at timestamptz default now());`)
@@ -17,7 +21,7 @@ async function catalog(db){return (await db.query(buildCatalogSql())).rows[0].re
 async function publish(db,p=payload(),snapshot){return db.exec(buildPublishSql(validateNewsPayload(p,{now}),snapshot??await catalog(db),{now}))}
 const article=index=>{
  const item=payload();item.title+=` ${index}`
- item.body=`Дата события: ${today}. `+Array.from({length:100},(_,i)=>`обновление${index}слово${i}`).join(' ')+`\nИсточник: https://example.org/blog/release-${index}`
+ item.body=brief(`номер ${index}`)
  item.editorial.sources[0].url+=`-${index}`
  return item
 }
@@ -25,11 +29,14 @@ const queryDatabase=db=>async sql=>{
  const results=await db.exec(sql)
  return results.flatMap(result=>result.rows).find(row=>Object.hasOwn(row,'result'))?.result
 }
-test('a concise, sourced news item can be published without padding', () => {
+test('a concise NEWS v2 brief is published without padding, an ISO date or a URL in the body', () => {
  const item=payload()
- item.body=`${today}. Продукт получил новую настройку экспорта. Теперь можно выбрать формат файла и продолжить работу в редакторе. Доступ зависит от тарифа. Подробности опубликованы в официальном анонсе https://example.org/blog/release.`
  assert.ok(item.body.split(/\s+/).length < 80)
- assert.equal(validateNewsPayload(item,{now}).body,item.body)
+ assert.doesNotMatch(item.body,/https?:\/\/|\d{4}-\d{2}-\d{2}/)
+ const result=validateNewsPayload(item,{now})
+ assert.equal(result.body,item.body)
+ assert.equal(result.editorial.event_on,today,'the event date is stored as metadata, not in the text')
+ assert.equal(result.editorial.format,'brief')
 })
 
 test('news dates, visible provenance, payload shape and freshness fail closed',()=>{
@@ -37,7 +44,10 @@ test('news dates, visible provenance, payload shape and freshness fail closed',(
  assert.equal(validateNewsPayload(payload(),{now}).editorial.kind,'update')
  for(const change of [{event_on:tomorrow},{event_on:'2020-10-01'},{course_id:9},{published:false},{published:0},{news_eligible:false},{news_eligible:0},{body:'nothing'},{minutes:0},{cover_url:null},{cover_url:''},{cover_url:'http://cdn.example.org/image.jpg'},{cover_url:'https://user:secret@cdn.example.org/image.jpg'}])assert.throws(()=>validateNewsPayload({...payload(),...change},{now}))
  assert.throws(()=>validateNewsPayload({...payload(),editorial:{...payload().editorial,reviewer:''}},{now}))
- assert.throws(()=>validateNewsPayload({...payload(),body:payload().body.replace('https://example.org/blog/release','source')},{now}),/visible_source/)
+ // The old rules required a visible URL and ISO date in the body; NEWS v2 rejects both.
+ assert.throws(()=>validateNewsPayload({...payload(),body:payload().body+'\n\n[Официальный анонс](https://example.org/blog/release).'},{now}),/news_format:.*format_source_in_body/)
+ assert.throws(()=>validateNewsPayload({...payload(),body:`${today}. `+payload().body},{now}),/news_format:.*format_iso_date/)
+ assert.throws(()=>validateNewsPayload({...payload(),category:'Новости ИИ'},{now}),/news_format:category_unknown/)
  assert.equal(contentKey(validateNewsPayload(payload(),{now})),contentKey(validateNewsPayload({...payload(),body:payload().body+'  '},{now})))
 })
 test('missing, private or invalid cover images stop both dry run and publish before any database write',async()=>{
@@ -161,10 +171,10 @@ test('CLI transport uses executable arguments, only one result envelope, private
 test('batch validation rejects any invalid entry or duplicate before querying or writing',async()=>{
  let reads=0
  const query=async()=>{reads++;throw Error('unexpected_query')}
- const sameSource=article(2);sameSource.editorial.sources=article(1).editorial.sources;sameSource.body+=' '+sameSource.editorial.sources[0].url
- const firstBody=article(1),sameBody=article(2);firstBody.body+=' '+sameBody.editorial.sources[0].url;sameBody.body=firstBody.body
- for(const entries of [[],Array.from({length:21},(_,i)=>article(i)),[article(1),{...article(2),minutes:0}],[article(1),article(1)],[article(1),{...article(2),title:article(1).title}],[firstBody,sameBody],[article(1),sameSource]]){
-  await assert.rejects(runPublisher({payload:entries,projectRef:'dcdepwdxvadhludnubis',query,now,publish:true,localCourses:[]}))
+ const sameSource=article(2);sameSource.editorial.sources=article(1).editorial.sources
+ const sameBody=article(2);sameBody.body=article(1).body
+ for(const [entries,reason] of [[[],/batch_size/],[Array.from({length:21},(_,i)=>article(i)),/batch_size/],[[article(1),{...article(2),minutes:0}],/payload_minutes/],[[article(1),article(1)],/batch_duplicate_article/],[[article(1),{...article(2),title:article(1).title}],/batch_duplicate_article/],[[article(1),sameBody],/batch_duplicate_article/],[[article(1),sameSource],/batch_duplicate_article/],[[article(1),{...article(2),category:'Инструменты'}],/news_format:category_unknown/]]){
+  await assert.rejects(runPublisher({payload:entries,projectRef:'dcdepwdxvadhludnubis',query,now,publish:true,localCourses:[]}),reason)
  }
  assert.equal(reads,0)
  assert.equal(validateNewsBatch([article(1),article(2)],{now}).length,2)
@@ -220,7 +230,7 @@ test('partial existing batch skips exact existing articles and publishes the rem
 })
 test('a rolling source can announce a later dated event without duplicating the same event',async()=>{
  const current=article(1),old={...article(2),id:10}
- current.editorial.sources[0].url='https://example.org/changelog';current.body+=' https://example.org/changelog'
+ current.editorial.sources[0].url='https://example.org/changelog'
  delete old.event_on
  old.editorial.sources=[{url:'https://example.org/changelog'}];old.editorial.event_on=today
  const query=async sql=>{
@@ -241,7 +251,14 @@ test('published course and historical authored bodies are both protected',async(
  assert.ok(localCourses.some(item=>item.id==='path:foundations:block-1'))
  const paths=JSON.parse(await readFile(new URL('../content/ai-practice-2026-10-25/paths.json',import.meta.url),'utf8'))
  const pathLesson=paths.courses[0].lessons[0]
- const copy={...article(20),body:pathLesson.body+`\nДата: ${today}\nИсточник: https://example.org/blog/release-20`}
+ // A format-valid brief whose «Зачем тебе» copies 110 contiguous words of a paid lesson is still blocked.
+ const words=normalizedNewsText(pathLesson.body).split(' ')
+ let copy
+ for(let start=0;start+110<=words.length&&!copy;start++){
+  const candidate=article(20);candidate.body=candidate.body.replace(/Зачем тебе: .*$/s,`Зачем тебе: ${words.slice(start,start+110).join(' ')}.`)
+  if(!newsFormatIssues(candidate).length)copy=candidate
+ }
+ assert.ok(copy,'a format-valid copy of the course text exists')
  await assert.rejects(runPublisher({payload:copy,projectRef:'dcdepwdxvadhludnubis',query:async()=>({signature:'a'.repeat(32),news:[],courses:[],last:null}),now,localCourses}),/course_overlap/)
  await assert.rejects(loadLocalCourses(new URL('../content/ai-practice-2026-10-25/training.json',import.meta.url),new URL('../test-results/missing-path-course.json',import.meta.url)),/ENOENT/)
 })
@@ -254,7 +271,7 @@ test('catalog changes, cadence and receipt failure leave no partial publication'
  await db.exec('rollback')
  assert.equal((await db.query('select count(*)::int n from settings')).rows[0].n,0)
  await publish(db)
- const second=payload();second.title+=' второй';second.body+=' уникальное продолжение';second.editorial.sources[0].url+='-2';second.body=second.body.replace('https://example.org/blog/release','https://example.org/blog/release-2')
+ const second=payload();second.title+=' второй';second.body+=' Уникальное продолжение.';second.editorial.sources[0].url+='-2'
  await assert.rejects(publish(db,second),/cadence_not_due/)
  await db.exec('rollback')
  assert.equal((await db.query('select count(*)::int n from lessons')).rows[0].n,2)
@@ -263,4 +280,79 @@ test('catalog changes, cadence and receipt failure leave no partial publication'
  await db.exec('rollback')
  assert.equal((await db.query('select count(*)::int n from lessons')).rows[0].n,2)
  }finally{await db.close()}
+})
+
+const projectRef='dcdepwdxvadhludnubis',emptyCatalog=async()=>({signature:'a'.repeat(32),news:[],courses:[],last:null})
+const jpegSized=(width,height)=>Buffer.concat([
+ Buffer.from([255,216]),
+ Buffer.from([255,224,0,16]),Buffer.from('JFIF\0'),Buffer.from([1,1,0,0,1,0,1,0,0]),
+ Buffer.from([255,192,0,17,8,height>>8,height&255,width>>8,width&255,3,1,34,0,2,17,1,3,17,1]),
+ Buffer.from([255,218,0,2]),Buffer.alloc(400,1),Buffer.from([255,217]),
+])
+test('cover pixel size is read from the already downloaded bytes of every accepted format',async()=>{
+ assert.deepEqual(imageSize(jpegSized(1600,900),'image/jpeg'),{width:1600,height:900})
+ assert.equal(imageSize(jpeg(),'image/jpeg'),null,'a JPEG without a frame header has no known size')
+ const png=Buffer.alloc(64,0);Buffer.from([137,80,78,71,13,10,26,10]).copy(png);png.write('IHDR',12);png.writeUInt32BE(1440,16);png.writeUInt32BE(810,20)
+ assert.deepEqual(imageSize(png,'image/png'),{width:1440,height:810})
+ const vp8x=Buffer.alloc(64,0);vp8x.write('RIFF');vp8x.write('WEBPVP8X',8);vp8x.writeUIntLE(1199,24,3);vp8x.writeUIntLE(674,27,3)
+ assert.deepEqual(imageSize(vp8x,'image/webp'),{width:1200,height:675})
+ const vp8=Buffer.alloc(64,0);vp8.write('RIFF');vp8.write('WEBPVP8 ',8);Buffer.from([0x9d,0x01,0x2a]).copy(vp8,23);vp8.writeUInt16LE(1280,26);vp8.writeUInt16LE(720,28)
+ assert.deepEqual(imageSize(vp8,'image/webp'),{width:1280,height:720})
+ const vp8l=Buffer.alloc(64,0);vp8l.write('RIFF');vp8l.write('WEBPVP8L',8);vp8l[20]=0x2f;vp8l.writeUInt32LE((1919)|(1079<<14),21)
+ assert.deepEqual(imageSize(vp8l,'image/webp'),{width:1920,height:1080})
+ const gif=Buffer.alloc(16,0);gif.write('GIF89a');gif.writeUInt16LE(960,6);gif.writeUInt16LE(540,8)
+ assert.deepEqual(imageSize(gif,'image/gif'),{width:960,height:540})
+ const result=await verifyNewsImage(payload().cover_url,{resolveHost:publicDns,fetcher:async()=>imageResponse(jpegSized(1440,810))})
+ assert.equal(result.width,1440);assert.equal(result.height,810)
+})
+test('NEWS v2 cover is a wide frame from 1200 px: small, square or unknown sizes stop the run before the catalog read',async()=>{
+ for(const image of [{mime:'image/jpeg',width:960,height:540},{mime:'image/png',width:1600,height:1600},{mime:'image/webp',width:1600,height:600},{mime:'image/jpeg'},{mime:'image/gif',width:640,height:360}])assert.throws(()=>assertCoverSize(image),/cover_too_small/,JSON.stringify(image))
+ for(const image of [{mime:'image/jpeg',width:1200,height:675},{mime:'image/png',width:1200,height:630},{mime:'image/webp',width:2400,height:1350},{mime:'image/gif',width:800,height:450}])assert.doesNotThrow(()=>assertCoverSize(image),JSON.stringify(image))
+ let reads=0
+ await assert.rejects(publishNews({payload:payload(),projectRef,now,localCourses:[],imageChecker:async()=>({mime:'image/jpeg',bytes:900,width:960,height:540}),query:async()=>{reads++;return emptyCatalog()}}),/cover_too_small/)
+ assert.equal(reads,0)
+})
+test('dry run returns the channel post preview and warns about hotlinked media without blocking',async()=>{
+ const result=await runPublisher({payload:payload(),projectRef,query:emptyCatalog,now,localCourses:[]})
+ assert.equal(result.status,'dry_run')
+ assert.deepEqual(result.warnings.map(warning=>warning.code),['cover_not_self_hosted'])
+ const [post]=result.telegram_previews
+ assert.match(post,/^📰 <b>Сервис заметок получил экспорт/)
+ assert.match(post,/Заметки теперь можно выгрузить в документ/)
+ assert.match(post,/• Экспорт заметок сохраняет заголовки/)
+ assert.match(post,/Источник: Example$/)
+ assert.doesNotMatch(post,/https?:|\d{4}-\d{2}-\d{2}|Читать полностью/)
+ assert.ok(post.length<=1024)
+ const hosted=await runPublisher({payload:{...payload(),cover_url:'https://elaz-ed.vercel.app/news/2026-12-09/export.webp'},projectRef,query:emptyCatalog,now,localCourses:[]})
+ assert.deepEqual(hosted.warnings,[])
+ const withImage={...payload(),body:payload().body+'\n\n![Окно экспорта заметки в редактор документов](https://cdn.example.org/export.webp "Кадр: Example")'}
+ assert.deepEqual(publishWarnings([withImage]).map(warning=>warning.code),['cover_not_self_hosted','inline_image_not_self_hosted'])
+})
+test('the practice block must name an existing course lesson',async()=>{
+ const item=payload();item.editorial.practice={course_key:'media',lesson_key:'block-6',cta:'Преврати запись встречи в текст'}
+ assert.equal((await runPublisher({payload:item,projectRef,query:emptyCatalog,now,localCourses:[{id:'path:media:block-6',body:'урок'}]})).status,'dry_run')
+ await assert.rejects(runPublisher({payload:item,projectRef,query:emptyCatalog,now,localCourses:[{id:'path:media:block-5',body:'урок'}]}),/practice_unknown/)
+ assert.throws(()=>validateNewsPayload({...item,editorial:{...item.editorial,practice:{course_key:'Media!',lesson_key:'block-6'}}},{now}),/editorial_incomplete/)
+})
+test('a new publication cannot use the branded OG cover kept for rewritten old news',()=>{
+ const item=payload();item.editorial={...item.editorial,cover_kind:'brand_template',cover_credit:'OG CRE8R'}
+ assert.throws(()=>validateNewsPayload(item,{now}),error=>error.message==='news_format:cover_brand_template'&&error.issues[0].field==='editorial.cover_kind')
+ assert.throws(()=>validateNewsBatch([article(1),item],{now}),error=>error.issues.some(issue=>issue.index===2&&issue.code==='cover_brand_template'))
+})
+test('format errors list every issue with the article number before any network or database access',async()=>{
+ let reads=0,checks=0
+ const bad=article(2);bad.body+=`\n\nДата события: ${today}.`;bad.category='Инструменты'
+ const error=await publishNews({payload:[article(1),bad],projectRef,now,localCourses:[],imageChecker:async()=>{checks++},query:async()=>{reads++}}).catch(error=>error)
+ assert.match(error.message,/^news_format:/)
+ assert.ok(error.issues.every(issue=>issue.index===2&&issue.message&&issue.field))
+ assert.deepEqual([...new Set(error.issues.map(issue=>issue.code))].sort(),['category_unknown','format_banned_phrase','format_iso_date'])
+ assert.equal(reads+checks,0)
+})
+test('three explainers built on one set of extra headings are a template batch',async()=>{
+ const example=JSON.parse(await readFile(new URL('../content/news/_examples/explainer-gemini-hydrogen.json',import.meta.url),'utf8'))
+ const at=new Date('2026-11-16T08:00:00Z')
+ const copies=[1,2,3].map(index=>({...example,title:`${example.title} ${index}`,body:example.body.replace('Зачем тебе:',`Вариант ${index}.\n\nЗачем тебе:`),editorial:{...example.editorial,sources:[{title:'Google',url:`https://blog.google/example-${index}`}]}}))
+ assert.throws(()=>validateNewsBatch(copies,{now:at}),error=>error.message==='news_format:batch_template'&&/3 из 3/.test(error.issues[0].message))
+ assert.equal(validateNewsBatch(copies.slice(0,2),{now:at}).length,2,'two articles are not a batch pattern')
+ assert.equal(validateNewsBatch([article(1),article(2),article(3)],{now}).length,3,'the shared NEWS v2 skeleton is not a template')
 })

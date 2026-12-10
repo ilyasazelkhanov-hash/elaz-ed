@@ -4,8 +4,9 @@ import { motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, errorText } from '../lib/api'
 import { GRADIENT_NAMES, GRADIENTS, readMinutes, slidesOf } from '../lib/game'
-import { editorialReviewLabel, normalizeEditorial, outdatedNoticeMatches } from '../lib/editorial'
+import { editorialReviewLabel, newsFieldsMatch, normalizeEditorial, outdatedNoticeMatches } from '../lib/editorial'
 import { newsCategories } from '../lib/news-categories'
+import { NEWS_CATEGORIES, newsFormatIssues } from '../../supabase/functions/_shared/news-format'
 import { confirmDialog, haptic } from '../lib/tg'
 import type { AdminCourse, EditorialMetadata, GradientName, Kind, Lesson, LessonDraft, QuizQuestion } from '../lib/types'
 import { useStore } from '../store'
@@ -49,6 +50,26 @@ function blank(kind: Kind): LessonDraft {
   }
 }
 
+// Labels for NEWS v2 warnings: the author sees which field to fix.
+const ISSUE_FIELDS: Record<string, string> = {
+  title: 'Заголовок',
+  subtitle: 'Подзаголовок',
+  body: 'Текст',
+  category: 'Категория',
+  'editorial.cover_credit': 'Чей кадр',
+  'editorial.cover_kind': 'Тип обложки',
+  'editorial.sources': 'Первоисточники',
+  'editorial.practice.cta': 'Практика',
+}
+
+const COVER_KINDS = [
+  ['official_hero', 'Главный кадр анонса'],
+  ['official_screenshot', 'Скриншот интерфейса'],
+  ['demo_frame', 'Кадр из демо-видео'],
+  ['product_photo', 'Фото продукта'],
+  ['brand_template', 'Фирменная обложка OG (только старые новости)'],
+] as const
+
 const TOOLS: { label: string; wrap: [string, string] }[] = [
   { label: 'Заголовок', wrap: ['\n## ', '\n'] },
   { label: 'Жирный', wrap: ['**', '**'] },
@@ -79,6 +100,12 @@ export function EditorScreen({ lesson, kind }: { lesson: Lesson | null; kind: Ki
   const area = useRef<HTMLTextAreaElement>(null)
   const story = d.kind === 'story'
   const post = !story && !d.course_id
+  // NEWS v2 applies to dated updates only; evergreen guides keep their free structure.
+  const newsDraft = post && d.editorial?.kind === 'update'
+  const formatIssues = useMemo(
+    () => (newsDraft ? newsFormatIssues({ title: d.title, subtitle: d.subtitle, body: d.body, category: d.category, editorial: d.editorial }) : []),
+    [newsDraft, d.title, d.subtitle, d.body, d.category, d.editorial],
+  )
   const set = <K extends keyof LessonDraft>(key: K, value: LessonDraft[K]) => setD((prev) => ({ ...prev, [key]: value }))
 
   const insert = ([before, after]: [string, string]) => {
@@ -116,6 +143,13 @@ export function EditorScreen({ lesson, kind }: { lesson: Lesson | null; kind: Ki
         setD({ ...saved, editorial })
         haptic.error()
         toast('Текст сохранён, но отметка устаревания не сохранилась. Нужна актуальная версия сервера.')
+        void boot()
+        return null
+      }
+      if (!newsFieldsMatch(editorial, saved.editorial)) {
+        setD({ ...saved, editorial })
+        haptic.error()
+        toast('Текст сохранён, но сервер отбросил поля новости: формат, обложку, практику или дату события. Нужна актуальная версия сервера.')
         void boot()
         return null
       }
@@ -167,7 +201,7 @@ export function EditorScreen({ lesson, kind }: { lesson: Lesson | null; kind: Ki
         />
 
         <div className="px-5">
-          <p className="mt-4 text-sm leading-relaxed text-mute">{story?'Настройки сторис: слайды, оформление и награда за просмотр.':post?'Настройки блога: текст статьи, обложка, категория и продвижение.':'Материал старого курса. Актуальные программы и задания редактируются в разделе «Материалы курсов».'}</p>
+          <p className="mt-4 text-sm leading-relaxed text-mute">{story?'Настройки сторис: слайды, оформление и награда за просмотр.':post?'Настройки блога: текст статьи, обложка, категория и продвижение.':'Материал старого курса. Актуальные курсы OG перечислены в разделе «Курсы OG».'}</p>
           <details className="mt-4 rounded-2xl border border-line p-3"><summary tabIndex={0} className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Оформление и цвет</summary><div className="mt-3 flex items-center gap-3.5">
             <EmojiTile emoji={d.emoji || '✨'} gradient={d.gradient} size={68} radius={22} />
             <div className="min-w-0 flex-1">
@@ -193,7 +227,7 @@ export function EditorScreen({ lesson, kind }: { lesson: Lesson | null; kind: Ki
               <Label>Категория</Label>
               <input aria-label="Категория" value={d.category} onChange={(e) => set('category', e.target.value)} placeholder="Блог" maxLength={30} className={field} />
               <div className="no-bar mt-2 flex gap-1.5 overflow-x-auto">
-                {[...new Set([...categories, 'Блог', 'Туториалы', 'Промпты', 'Разборы'])].map((c) => (
+                {(newsDraft ? [...NEWS_CATEGORIES] : [...new Set([...categories, 'Блог', 'Туториалы', 'Промпты', 'Разборы'])]).map((c) => (
                   <Tap key={c} feedback="select" onClick={() => set('category', c)} className={`h-8 shrink-0 rounded-full border px-3 text-[12.5px] font-semibold ${d.category === c ? 'border-violet/60 bg-violet/15 text-ink' : 'border-line text-mute'}`}>
                     {c}
                   </Tap>
@@ -215,10 +249,26 @@ export function EditorScreen({ lesson, kind }: { lesson: Lesson | null; kind: Ki
             ref={area}
             value={d.body}
             onChange={(e) => set('body', e.target.value)}
-            placeholder={story ? '# Первый слайд\n\nКороткая мысль.\n\n---\n\n## Второй слайд' : 'Текст материала. Заголовки - через ##, код - в тройных кавычках.'}
+            placeholder={story ? '# Первый слайд\n\nКороткая мысль.\n\n---\n\n## Второй слайд' : newsDraft ? '## Что нового\n\n- Факт с цифрой: лимит, цена, платформа\n\n## Доступ\n\nТарифы, страны, бета.\n\nЗачем тебе: польза в одном-двух предложениях.' : 'Текст материала. Заголовки - через ##, код - в тройных кавычках.'}
             rows={story ? 8 : 12}
             className={`${field} resize-y font-mono text-[14.5px] leading-relaxed`}
           />
+
+          {newsDraft && (
+            <section aria-label="Стандарт новостей" className="mt-4 rounded-2xl border border-line bg-card/60 p-4">
+              <h2 className="text-sm font-semibold">{formatIssues.length ? `Стандарт новостей · замечаний: ${formatIssues.length}` : 'Стандарт новостей · замечаний нет'}</h2>
+              {formatIssues.length > 0 && (
+                <ul className="mt-2 space-y-2">
+                  {formatIssues.map((issue, index) => (
+                    <li key={index} className="text-[13px] leading-relaxed text-mute">
+                      <span className="font-semibold text-ink">{ISSUE_FIELDS[issue.field] ?? 'Текст'}.</span> {issue.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-2 text-xs leading-relaxed text-mute">Подсказки не мешают сохранить. Скрипт автопубликации новость с замечаниями не пропустит. Правила: docs/editorial/NEWS-FORMAT.md.</p>
+            </section>
+          )}
 
           {post && <details className="mt-5 rounded-2xl border border-line p-3"><summary tabIndex={0} className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Первоисточники и проверка<span className="mt-1 block font-normal text-mute">{editorialReviewLabel(d.editorial)}</span></summary><EditorialFields value={d.editorial} onChange={value => set('editorial', value)}/></details>}
 
@@ -407,13 +457,27 @@ function EditorialFields({ value, onChange }: { value?: EditorialMetadata | null
         </select>
       </label>
       <p className="mt-2 text-sm leading-relaxed text-mute">{value.kind === 'update' ? 'Перед публикацией нужны первоисточник, выполненная проверка, ответственный и следующая дата. Данные о тарифах и функциях сверь в самом сервисе.' : 'Добавь пример и критерии результата. Дату и имя указывай только после выполненной проверки; они не заполняются автоматически.'}</p>
+      {value.kind === 'update' && <>
+        <label className="mt-4 block text-sm font-semibold text-mute">Формат новости
+          <select value={value.format ?? 'brief'} onChange={e => update('format', e.target.value as EditorialMetadata['format'])} className={`${field} mt-2`}>
+            <option value="brief">Короткая, 60-180 слов</option><option value="explainer">Разбор с кадрами, 250-600 слов</option>
+          </select>
+        </label>
+        <label className="mt-4 block text-sm font-semibold text-mute">Чей кадр на обложке<input value={value.cover_credit ?? ''} onChange={e => update('cover_credit', e.target.value)} maxLength={40} placeholder="Например, Google" className={`${field} mt-2`}/></label>
+        <label className="mt-4 block text-sm font-semibold text-mute">Тип обложки
+          <select value={value.cover_kind ?? ''} onChange={e => update('cover_kind', (e.target.value || undefined) as EditorialMetadata['cover_kind'])} className={`${field} mt-2`}>
+            <option value="">Не выбран</option>{COVER_KINDS.map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+          </select>
+        </label>
+        <p className="mt-2 text-xs leading-relaxed text-mute">Обложка: официальный кадр 16:9 от 1200 px. Слайды с надписями не подходят. Подпись к обложке: «{value.cover_kind === 'brand_template' ? `Обложка: ${value.cover_credit || 'OG CRE8R'}` : `Кадр: ${value.cover_credit || 'Google'}`}».</p>
+      </>}
       {textFields.map(([key, title, max, placeholder]) => <label key={key} className="mt-4 block text-sm font-semibold text-mute">{title}<input value={value[key] ?? ''} onChange={e => update(key, e.target.value)} maxLength={max} placeholder={placeholder} className={`${field} mt-2`}/></label>)}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{(['checked_on', 'review_due'] as const).map(key => <label key={key} className="block min-w-0 text-sm font-semibold text-mute">{key === 'checked_on' ? 'Когда проверено' : 'Следующая проверка'}<input type="date" value={value[key] ?? ''} max={key === 'checked_on' ? today : undefined} onChange={e => update(key, e.target.value)} className={`${field} mt-2 min-w-0`}/></label>)}</div>
       <label className="mt-4 block text-sm font-semibold text-mute">Пример и его разбор<textarea value={value.example ?? ''} onChange={e => update('example', e.target.value)} rows={3} maxLength={1500} placeholder="Исходные данные, наблюдаемый результат и почему он подходит или не подходит" className={`${field} mt-2 resize-y`}/></label>
       <label className="mt-4 block text-sm font-semibold text-mute">Критерии результата, по одному в строке<textarea value={(value.criteria ?? []).join('\n')} onChange={e => update('criteria', e.target.value.split('\n'))} rows={3} placeholder="До пяти конкретных проверок" className={`${field} mt-2 resize-y`}/></label>
       <h3 className="mt-5 text-sm font-semibold text-mute">Первоисточники · до 5</h3>
       <p className="mt-2 text-xs leading-relaxed text-mute">Только оригинальное объявление, документация или исследование автора. Пересказы СМИ не становятся первоисточниками. В новости этот список показывается один раз в конце, отдельный список в тексте не нужен.</p>
-      {(value.sources ?? []).map((source, index) => <fieldset key={index} className="mt-3 min-w-0 space-y-2 rounded-2xl border border-line p-3"><legend className="px-1 text-xs text-mute">Источник {index + 1}</legend><input aria-label={`Название источника ${index + 1}`} value={source.title} onChange={e => update('sources', value.sources!.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} maxLength={120} placeholder="Официальная документация или объявление автора" className={field}/><input aria-label={`Ссылка источника ${index + 1}`} type="url" inputMode="url" value={source.url} onChange={e => update('sources', value.sources!.map((item, i) => i === index ? { ...item, url: e.target.value } : item))} maxLength={2048} placeholder="https://" className={field}/><Tap onClick={() => update('sources', value.sources!.filter((_, i) => i !== index))} className="min-h-11 px-2 text-sm text-mute">Убрать источник</Tap></fieldset>)}
+      {(value.sources ?? []).map((source, index) => <fieldset key={index} className="mt-3 min-w-0 space-y-2 rounded-2xl border border-line p-3"><legend className="px-1 text-xs text-mute">Источник {index + 1}</legend><input aria-label={`Название источника ${index + 1}`} value={source.title} onChange={e => update('sources', value.sources!.map((item, i) => i === index ? { ...item, title: e.target.value } : item))} maxLength={120} placeholder={value.kind === 'update' ? 'Издатель, например Anthropic' : 'Официальная документация или объявление автора'} className={field}/><input aria-label={`Ссылка источника ${index + 1}`} type="url" inputMode="url" value={source.url} onChange={e => update('sources', value.sources!.map((item, i) => i === index ? { ...item, url: e.target.value } : item))} maxLength={2048} placeholder="https://" className={field}/><Tap onClick={() => update('sources', value.sources!.filter((_, i) => i !== index))} className="min-h-11 px-2 text-sm text-mute">Убрать источник</Tap></fieldset>)}
       {(value.sources?.length ?? 0) < 5 && <Tap onClick={() => update('sources', [...value.sources ?? [], { title: '', url: '' }])} className="mt-3 min-h-11 w-full rounded-2xl border border-line px-3 text-sm font-semibold text-violet">Добавить первоисточник</Tap>}
       <fieldset className="mt-5 space-y-3 rounded-2xl border border-line p-3"><legend className="px-1 text-sm font-semibold">Подтверждённое устаревание</legend>
         <p className="text-xs leading-relaxed text-mute">Заполняй оба поля только после проверки: что именно больше не действует и где это подтверждено автором инструмента. Срок следующей проверки сам по себе не показывает предупреждение читателю. Для снятия отметки очисти оба поля.</p>

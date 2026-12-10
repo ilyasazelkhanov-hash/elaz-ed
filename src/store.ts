@@ -29,7 +29,9 @@ export type Overlay =
   | { type: 'lab' }
   | { type: 'companion-settings' }
   | { type: 'journey' | 'club' | 'services' }
-  | { type: 'academy' | 'learning'; path?: string }
+  | { type: 'academy'; path?: string }
+  /** `source: 'post'` marks a course opened from a news post, for the course_view and course_preview events. */
+  | { type: 'learning'; path?: string; source?: 'post' }
   | { type: 'admin' }
   | { type: 'admin-content'; scope: 'blog' | 'stories' | 'legacy' }
   | { type: 'analytics' }

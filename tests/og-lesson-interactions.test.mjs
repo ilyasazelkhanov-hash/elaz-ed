@@ -46,9 +46,10 @@ test('no paid content import, backend grading, or persistent writes in public fo
   assert.doesNotMatch(source,/paths.json|fetch\(|localStorage|supabase/)
  }
  const reader=readFileSync(new URL('../src/screens/home/PracticeReader.tsx',import.meta.url),'utf8')
- assert.match(reader,/interaction && <details/)
+ // The verified interaction is the open «Попробуй» step; the work form is open in «Сделать».
+ assert.match(reader,/interaction && <div className="og-reader-try" data-og-interaction>/)
  assert.match(reader,/challenges=\{interaction.challenges\}/)
- assert.match(reader,/Сохранить свою работу/)
+ assert.match(reader,/<PracticeArtifact scope=\{userId\}/)
 })
 
 test('reader keeps source visible and never bypasses an entitlement boundary',()=>{
@@ -56,8 +57,10 @@ test('reader keeps source visible and never bypasses an entitlement boundary',()
  assert.match(reader,/verified\?\.body===originalBody/)
  assert.match(reader,/verified.key===interactionKey/)
  assert.match(reader,/if\(active&&value\)/)
- assert.match(reader,/<Markdown text=\{lesson.body\}\/>/)
- assert.match(reader,/<summary>Интерактивный пример<\/summary>/)
+ // Every part of the source stays on screen: explanation, practice, check and the tools appendix.
+ for(const part of ['content.reading','assignment.before','assignment.after','check.question','check.answer','content.resources'])assert.ok(reader.includes(`<Markdown text={${part}}/>`),part)
+ assert.match(reader,/ogLessonInteraction\(course.key,lesson.key,originalBody\)/)
+ assert.match(reader,/>Интерактивный пример</)
  assert.doesNotMatch(reader,/paths.json|fetch\(|supabase/)
  const journey=readFileSync(new URL('../src/screens/home/GuideJourney.tsx',import.meta.url),'utf8')
  assert.match(journey,/initialPractice/)

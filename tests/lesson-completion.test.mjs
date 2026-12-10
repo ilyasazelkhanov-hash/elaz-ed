@@ -10,7 +10,9 @@ import {learningScope} from '../src/lib/learning-next.ts'
 import * as learningDrafts from '../src/lib/learning-drafts.ts'
 import {ogProjectDemos} from '../src/lib/og-project-demos.ts'
 import {plainDashes} from '../src/lib/plain-dashes.ts'
-import {practiceProgressStorageKey, practiceProjectLesson} from '../src/lib/og-practice.ts'
+import {practiceProgressStorageKey, practiceProjectLesson, lessonsLabel, practiceDuration, practiceMinutes, practiceResult} from '../src/lib/og-practice.ts'
+import * as coursePage from '../src/lib/course-page.ts'
+import * as legal from '../src/lib/legal.ts'
 
 const REPO = fileURLToPath(new URL('../', import.meta.url))
 const transformStore = (code,id) => id.replaceAll('\\','/').endsWith('/store.ts') ? code.replace('import.meta.env.DEV','false') : undefined
@@ -71,14 +73,15 @@ function setup({quiz=false, feedPresent=true, access=false}={}){
   api:{api,isDemo:false,ApiError:class extends Error{},errorText:error=>error.message},
   game:{GRADIENTS:{ocean:{css:'blue',ink:'white'},aurora:{css:'blue',ink:'white'}},iconFor:()=> '✨',achievement:()=>null,levelOf:()=>level},
   experience:{demoPlatformXp:()=>0},journey:{projectProgress:me=>me},
-  tg:{inTelegram:false,canPayStars:false,haptic:{success(){},error(){}},copyText:async()=>true,shareLink(){}},
+  tg:{inTelegram:false,canPayStars:false,haptic:{success(){},error(){}},copyText:async()=>true,shareLink(){},openLink(){}},
+  'course-page':coursePage,legal,warmup:{readWarmup:()=>null},'discovery-events':{WARMUP_ID:'warmup'},
   sfx:{sfx:{good(){},bad(){},win(){}}},links:{appLink:()=>null},track:{track(){}},
   content:{isBlogPost:()=>false},Post:{PostScreen:'post'},Markdown:{Markdown:'markdown'},Video:{Video:'video'},news:{newsShareText:()=>''},shareCard:{},
   'og-project-demos':{ogProjectDemos},'learning-drafts':learningDrafts,'plain-dashes':{plainDashes},'learning-next':{learningScope},CoverImage:{CoverImage:'cover'},
-  CoursePayment:{CoursePaymentAction:'payment',useCoursePaymentRecovery(){}},FriendUnlock:{AccessTiersNote:'note',FriendUnlockCard:'friend'},LearningMotion:{EditorialCards:'cards',LearningScene:'scene'},visibility:{useElementVisible:()=>({})},
+  CoursePayment:{CoursePaymentAction:'payment',CoursePrice:'price',useCoursePaymentRecovery(){}},FriendUnlock:{AccessTiersNote:'note',FriendUnlockCard:'friend'},LearningMotion:{EditorialCards:'cards'},visibility:{useElementVisible:()=>({})},
   Course:{useCourseViewTelemetry(){}},PracticeArtwork:{PracticeArtwork:'artwork'},PracticeReader:{PracticeReader:'reader'},CoursePathway:{CoursePathway:'pathway'},
   'course-checkout':{openCourseAccess(){throw new Error('Payments must not be used')}},
-  'og-practice':{practiceProgressStorageKey,practiceProjectLesson,visiblePracticeCourses:()=>[outline],ogPracticeCourses:[outline],practiceMatches:()=>true,findPracticeMatchingLesson:()=>undefined,practiceTopics:['Все'],practicePath:(...parts)=>'/og-practice/'+parts.join('/'),readPracticeProgress:()=>progress,writePracticeProgress:(_scope,next)=>{progress=next},subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null},
+  'og-practice':{practiceProgressStorageKey,practiceProjectLesson,lessonsLabel,practiceDuration,practiceMinutes,practiceResult,visiblePracticeCourses:()=>[outline],ogPracticeCourses:[outline],practiceMatches:()=>true,findPracticeMatchingLesson:()=>undefined,practiceTopics:['Все'],practicePath:(...parts)=>'/og-practice/'+parts.join('/'),readPracticeProgress:()=>progress,writePracticeProgress:(_scope,next)=>{progress=next},subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null},
  }
  const cache={}
  function load(file){if(cache[file])return cache[file];const module={exports:{}};vm.runInNewContext(compiled[file],{module,exports:module.exports,require(id){

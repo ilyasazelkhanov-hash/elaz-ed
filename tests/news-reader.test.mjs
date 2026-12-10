@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newsArticleBody, newsCourseRecommendations } from '../src/lib/news-reader.ts'
+import { readFile } from 'node:fs/promises'
+import { newsArticleBody, newsCourseRecommendations, newsPractice, newsTextDates } from '../src/lib/news-reader.ts'
+import { newsSourceLinks } from '../supabase/functions/_shared/news.ts'
 import { ogPracticeCourses } from '../src/lib/og-practice.ts'
 import { primarySourcesForReader } from '../src/lib/editorial.ts'
 
@@ -119,4 +121,67 @@ test('source lists preserve substantive qualifications after linked citations', 
  for (const entry of entries) assert.ok(cleaned.includes(entry), entry)
  assert.doesNotMatch(cleaned, /Чистая ссылка|example.org\/other/)
  assert.match(cleaned, /\[release\]: https:\/\/example.org\/limits/)
+})
+
+const readJson = async file => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), 'utf8'))
+
+test('with a shown source the body drops source captions, the closing lone link and service date stamps', () => {
+ const sources = [{ url: 'https://openai.com/index/introducing-chatgpt-wallet/' }]
+ for (const tail of ['[Официальный анонс](https://example.org/a).', '[Анонс OpenAI](https://example.org/b)', '[Первоисточник Google](https://example.org/c).', '**Источник:** OpenAI.', '[Подробнее](https://openai.com/index/introducing-chatgpt-wallet)']) {
+  assert.equal(visibleText(newsArticleBody(`Текст новости.\n\n${tail}`, { sources })), 'Текст новости.', tail)
+ }
+ assert.equal(visibleText(newsArticleBody('Текст.\n\nДата события: 2026-11-05. Сверка первоисточника: 2026-11-07.\n\nДальше.')), 'Текст.\n\nДальше.')
+ // Without a shown source nothing that could be the only provenance disappears.
+ assert.equal(visibleText(newsArticleBody('Текст.\n\n[Первоисточник](https://example.org/a)')), 'Текст.\n\n[Первоисточник](https://example.org/a)')
+ // Useful links stay: inline ones, a list of links, a link in the middle and code.
+ const kept = 'Перед тестом проверь [статус сервиса](https://status.claude.com/).\n\n[Песочница](https://example.org/play)\n\nПродолжение.\n\n- [Файл](https://example.org/file)\n\n```\n[Официальный анонс](https://example.org/a)\nДата события: 2026-11-05.\n```'
+ assert.equal(newsArticleBody(kept, { sources }), kept)
+ // The closing lone link of a news item is its old source caption; a guide keeps a closing link to a tool.
+ const closing = 'Текст.\n\n[Открыть демо](https://example.org/demo)'
+ assert.equal(visibleText(newsArticleBody(closing, { sources, news: true })), 'Текст.')
+ assert.equal(newsArticleBody(closing, { sources }), closing)
+ assert.equal(newsArticleBody(closing, { news: true }), closing, 'without a shown source the link may be the only provenance')
+})
+
+test('the ten published news keep their story and lose every duplicate source and service stamp', async () => {
+ const batches = [...await readJson('content/news/2026-11-07.json'), ...await readJson('content/news/2026-11-16.json')]
+ for (const item of batches) {
+  const links = newsSourceLinks(item.editorial)
+  assert.equal(links.length, 1, item.title)
+  assert.ok(!/Официальн|публикация|Первоисточник/.test(links[0].name), `${item.title}: ${links[0].name}`)
+  const body = newsTextDates(newsArticleBody(item.body, { sources: links, news: true }), 2026)
+  assert.doesNotMatch(body, /Дата события|Сверка первоисточника|\d{4}-\d{2}-\d{2}(?![^(]*\))/, item.title)
+  assert.doesNotMatch(body, /^\[(?:Официальный анонс|Первоисточник|Анонс)/m, item.title)
+  assert.ok(body.length > item.body.length * .6, `${item.title}: the story stays`)
+ }
+ const meetings = batches.find(item => item.title.startsWith('Claude Meetings'))
+ assert.match(newsArticleBody(meetings.body, { sources: newsSourceLinks(meetings.editorial) }), /\[статус сервиса\]\(https:\/\/status\.claude\.com\/\)/)
+ assert.deepEqual(batches.map(item => newsSourceLinks(item.editorial)[0].name), ['Google', 'Google', 'Google', 'Anthropic', 'Anthropic', 'OpenAI', 'Google', 'Google', 'Anthropic', 'ElevenLabs'])
+})
+
+test('ISO dates read as words only in prose; code, link targets, URLs and impossible dates are untouched', () => {
+ const text = 'В анонсе от 2026-11-12 Anthropic. На 2026-11-16, 18:10 UTC. Ранее 2025-03-01. `2026-11-12` [от 2026-11-12](https://x.example/2026-11-12/a) https://y.example/2026-11-12 v2026-11-12 2026-02-31 2026-11-12T10:00'
+ assert.equal(newsTextDates(text, 2026), 'В анонсе от 12 ноября Anthropic. На 16 ноября, 18:10 UTC. Ранее 1 марта 2025 года. `2026-11-12` [от 12 ноября](https://x.example/2026-11-12/a) https://y.example/2026-11-12 v2026-11-12 2026-02-31 2026-11-12T10:00')
+ const fenced = '```\n2026-11-12\n```\n    2026-11-12'
+ assert.equal(newsTextDates(fenced, 2026), fenced)
+})
+
+test('the source line names the publisher with a safe link; the publisher field names the first source', () => {
+ assert.deepEqual(newsSourceLinks({ sources: [{ title: 'Официальный анонс', url: 'https://www.anthropic.com/news/x' }] }), [{ name: 'Anthropic', url: 'https://www.anthropic.com/news/x' }])
+ assert.deepEqual(newsSourceLinks({ publisher: 'Google DeepMind', sources: [{ title: 'Google', url: 'https://blog.google/a' }, { title: 'Документация', url: 'https://ai.google.dev/docs' }] }), [{ name: 'Google DeepMind', url: 'https://blog.google/a' }, { name: 'ai.google.dev', url: 'https://ai.google.dev/docs' }])
+ assert.deepEqual(newsSourceLinks({ sources: [{ title: 'Anthropic', url: 'javascript:alert(1)' }] }), [{ name: 'Anthropic', url: '' }])
+ assert.deepEqual(newsSourceLinks({ publisher: 'OpenAI' }), [{ name: 'OpenAI', url: '' }])
+ assert.deepEqual(newsSourceLinks(null), [])
+})
+
+test('editorial practice resolves a real lesson of a published course, otherwise the reader falls back', () => {
+ const media = courses.find(course => course.practice_key === 'media')
+ const practice = newsPractice({ practice: { course_key: 'media', lesson_key: 'block-6', cta: '  Преврати запись встречи в точный текст ' } }, courses)
+ assert.equal(practice.number, 3)
+ assert.equal(practice.title, 'Преврати запись в точный текст и понятную речь')
+ assert.equal(practice.course, media)
+ assert.equal(practice.cta, 'Преврати запись встречи в точный текст')
+ for (const value of [null, {}, { practice: null }, { practice: { course_key: 'media', lesson_key: 'missing' } }, { practice: { course_key: 'missing', lesson_key: 'block-6' } }]) assert.equal(newsPractice(value, courses), null, JSON.stringify(value))
+ assert.equal(newsPractice({ practice: { course_key: 'media', lesson_key: 'block-6' } }, []), null, 'a course the catalog lacks cannot open')
+ assert.equal(newsPractice({ practice: { course_key: 'media', lesson_key: 'block-6' } }, [{ ...media, practice_lessons: [{ key: 'block-4' }] }]), null, 'an unpublished lesson cannot open')
 })

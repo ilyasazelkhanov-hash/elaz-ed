@@ -12,7 +12,7 @@ import { Avatar, Odometer, Tap } from '../ui'
 import { AdventBanner } from './advent/Banner'
 import { MainCourses } from './home/AcademyCourses'
 import { Companion } from './home/Companion'
-import { openBlogLibrary } from './home/blog-view'
+import { openBlogArchive, openBlogLibrary } from './home/blog-view'
 import { DailyCard, StreakCard } from './home/Daily'
 import { Feed } from './home/Feed'
 import { StoryBubble } from './home/parts'
@@ -59,7 +59,7 @@ export function Home() {
 
     <details className="group mx-5 mt-4 border-b border-line pb-3" aria-label="Темы публикаций">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium [&::-webkit-details-marker]:hidden">Выбрать тему<ChevronRight size={16} className="text-mute transition-transform group-open:rotate-90" aria-hidden="true"/></summary>
-      <div className="pb-3 pt-2"><Tap aria-label="Все темы публикаций" onClick={() => openBlogLibrary()} className="flex min-h-11 items-center gap-1 text-sm text-violet">Все темы<ArrowUpRight size={16}/></Tap></div>
+      <div className="pb-3 pt-2"><Tap aria-label="Все темы публикаций" onClick={() => openBlogArchive({ section: 'library' })} className="flex min-h-11 items-center gap-1 text-sm text-violet">Все темы<ArrowUpRight size={16}/></Tap></div>
       <div className="reader-topics">{homeTopics.map(topic => <Tap key={topic.id} onClick={() => openBlogLibrary('new', topic.id)} className="reader-topic"><topic.icon size={19} className="mb-3 text-violet"/><span>{topic.title}</span><small className="mt-1 block text-xs leading-relaxed text-mute">{topic.detail}</small></Tap>)}</div>
       {followed.length > 0 && <div className="no-bar mt-3 flex gap-2 overflow-x-auto" aria-label="Мои темы">{followed.map(id => {const topic = knowledgeTopics.find(item => item.id === id); return topic ? <Tap key={id} onClick={() => openBlogLibrary('new', id)} className="min-h-11 shrink-0 rounded-full border border-violet/25 bg-violet/10 px-3 text-sm text-violet">{topic.label}</Tap> : null})}</div>}
     </details>

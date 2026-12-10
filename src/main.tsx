@@ -6,9 +6,13 @@ import { ScreenLoading } from './ScreenLoading'
 const App = lazy(() => import('./App'))
 const AcademyPublic = lazy(() => import('./AcademyPublic'))
 import './index.css'
+import { platformRoute } from './lib/platform-route'
 const PlatformSpace = lazy(() => import('./PlatformSpace'))
 const academyPublic = /^\/academy\/(verify|portfolio)\/[^/]+\/?$/.test(location.pathname)
-const platform = new URLSearchParams(location.search).has('platform') || location.pathname.startsWith('/space')
+// Клуб мастера только с флагом сборки или как витрина «Для бизнеса»; иначе /space и ?platform ведут на главную OG.
+const platformEntry = platformRoute(location, import.meta.env.VITE_PLATFORM_ENABLED === 'true')
+if (platformEntry.redirect) history.replaceState(history.state, '', platformEntry.redirect)
+const platform = platformEntry.open
 
 // После выкладки файлы прошлой версии с сервера исчезают. Если кусок приложения не загрузился,
 // один раз перезагружаемся за свежей версией; повторно в течение минуты — нет, чтобы не зациклиться.

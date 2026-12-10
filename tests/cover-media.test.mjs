@@ -12,6 +12,8 @@ test('covers share the accessible GIF preference without per-cover controls or n
  assert.match(cover,/prefers-reduced-motion: reduce/);assert.match(cover,/useSyncExternalStore/);assert.match(cover,/getContext\('2d'\)/);assert.match(cover,/drawImage/);assert.match(cover,/const autoplay = useGifAutoplay\(\)/);assert.match(cover,/const playing = autoplay && !reduce/);assert.doesNotMatch(cover,/setChoice|aria-pressed|Пауза GIF|Включить GIF/)
  const profile=read('../src/screens/Profile.tsx'),preference=read('../src/screens/profile/GifPreference.tsx')
  assert.match(profile,/<GifPreference\s*\/>/);assert.match(preference,/GIF-анимация/);assert.match(preference,/type="checkbox"/);assert.match(preference,/setGifAutoplayEnabled\(event.currentTarget.checked\)/)
- assert.match(feed,/<\/Tap>\s*\{card.cover_url && <div[^>]*><CoverImage/)
+ // The whole card is one button: the cover inside it is a plain image, never a second (nested) button.
+ assert.match(feed,/<CoverImage src=\{card\.cover_url\} className="h-full w-full object-cover" fallback=\{fallback\}\/>/)
+ assert.doesNotMatch(feed,/<CoverImage[^>]*onOpen/)
  for(const p of ['../src/screens/Post.tsx','../src/screens/Lesson.tsx','../src/screens/AdminEditor.tsx'])assert.match(read(p),/<CoverImage/)
 })

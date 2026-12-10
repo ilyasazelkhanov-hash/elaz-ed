@@ -6,7 +6,7 @@
 
 - В отдельной рабочей копии от свежего origin/main: Node 24.19.0, Python 3.12+, FFmpeg и FFprobe. Установить зависимости командой `npm ci`. Для локального предпросмотра `npm run dev` и `/?demo`.
 - Перед PR выполнить `npm run test:all`. Затем `npx playwright install chromium` и `node scripts/og-product-browser.mjs`, который читает путь готовой сборки из audit-validation.json. Для проверки клавиатуры на локальном Vite запустить `node scripts/ui-accessibility-browser.cjs`. Сценарий `focus` проверяет переход между публикацией и её нижним меню, изоляцию фоновых экранов и возврат фокуса. Результаты находятся в `test-results/ui-accessibility/`, старые снимки не перезаписываются. Для сравнения объёма ресурсов использовать `node scripts/perf-assets.mjs --dist <dist> --include App`. HTTP-трафик и отзывчивость измерять отдельно в браузере на одном мобильном профиле.
-- Слияние через PR. Для main нужны verify, Master platform and client templates, Edge API and release tools и Edge API typecheck. Внешние обновления зависимостей проходят те же проверки. Выводы CI содержат только синтетические данные. Перед закрытием репозитория проверить тариф, обязательные проверки и интеграцию Vercel.
+- Слияние через PR. Для main нужны verify, Master platform and client templates, Edge API and release tools и Edge API typecheck. Задачи мастера и AI Academy в PR идут только при изменениях своей зоны, на main и ночью идёт всё, итог собирает Required checks ([зоны и CI](architecture/ZONES.md#ci)). Внешние обновления зависимостей проходят те же проверки. Выводы CI содержат только синтетические данные. Перед закрытием репозитория проверить тариф, обязательные проверки и интеграцию Vercel.
 
 ## Публикация и откат
 

@@ -32,6 +32,10 @@ const THEMES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
   { id: 'dark', label: 'Тёмная', icon: Moon },
 ]
 
+// Клуб мастера на домене OG только с флагом сборки (main.tsx), экран «Клуб OG» ещё и в демо, как experienceEnabled.
+const platformEnabled = import.meta.env.VITE_PLATFORM_ENABLED === 'true'
+const clubEnabled = isDemo || platformEnabled
+
 export function Profile() {
   const me = useStore((s) => s.me)!
   const feed = useStore((s) => s.feed)
@@ -47,7 +51,10 @@ export function Profile() {
   const saved = useSavedPosts(me.id)
   const read = useReadPosts(me.id)
   const followed = useFollowedTopics(me.id)
-  const unread = updateSummary(feed, read).unread
+  const unread = updateSummary(feed, read, Date.now(), 'news').unread
+  // Демо Академии и лаборатория не продукт ученика OG: только в демо и для администратора.
+  const extras = isDemo || me.is_admin
+  const extrasHint = [extras && 'Демо Академии', platformEnabled && 'клубное пространство', extras && 'лаборатория'].filter(Boolean).join(', ')
 
   const invite = () => {
     const link = appLink()
@@ -72,7 +79,7 @@ export function Profile() {
           <Tap onClick={() => openBlogLibrary('saved')} className="min-w-0 rounded-[22px] border border-line bg-card p-4 text-left"><Bookmark size={21} className="text-violet"/><span className="mt-3 block text-sm font-semibold">Сохранённые</span><span className="mt-1 block text-sm text-mute">{saved.length ? `Сохранено: ${saved.length}` : 'Полезное под рукой'}</span></Tap>
           <Tap onClick={() => openBlogLibrary('unread')} className="min-w-0 rounded-[22px] border border-line bg-card p-4 text-left"><Newspaper size={21} className="text-violet"/><span className="mt-3 block text-sm font-semibold">Ещё почитать</span><span className="mt-1 block text-sm text-mute">{unread ? `${unread} в подборке` : 'Посмотреть новости'}</span></Tap>
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-mute">Сохранённые публикации и темы доступны в этом браузере. {isDemo ? 'В демо прогресс хранится только на этом устройстве.' : 'Прогресс курсов хранится в аккаунте.'}</p>
+        <p className="mt-3 text-xs leading-relaxed text-mute">Сохранённые публикации и темы хранятся на этом устройстве. {isDemo ? 'В демо прогресс хранится только на этом устройстве.' : 'Прогресс курсов хранится в аккаунте.'}</p>
 
         {followed.length > 0 && <><h2 className="mb-2 mt-5 text-sm font-semibold text-mute">Мои темы</h2><div className="no-bar flex gap-2 overflow-x-auto">{followed.map(id => {const topic = knowledgeTopics.find(item => item.id === id); return topic ? <Tap key={id} onClick={() => openBlogLibrary('new', id)} className="min-h-11 shrink-0 rounded-full border border-violet/25 bg-violet/10 px-3 text-sm font-medium text-violet">{topic.label}</Tap> : null})}</div></>}
       </section>
@@ -146,11 +153,11 @@ export function Profile() {
         )}
       </div>
       </details>
-      <details className="group mt-3" aria-label="Клуб и контакты">
-        <summary tabIndex={0} className="mx-5 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 [&::-webkit-details-marker]:hidden"><span><span className="block text-sm font-semibold">Клуб и контакты</span><span className="mt-1 block text-xs text-mute">Подписка, канал и автор</span></span><ChevronRight size={18} className="shrink-0 group-open:rotate-90" aria-hidden="true"/></summary>
+      <details className="group mt-3" aria-label="Канал и контакты">
+        <summary tabIndex={0} className="mx-5 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 [&::-webkit-details-marker]:hidden"><span><span className="block text-sm font-semibold">Канал и контакты</span><span className="mt-1 block text-xs text-mute">{clubEnabled ? 'Клуб, канал и автор' : 'Канал и автор'}</span></span><ChevronRight size={18} className="shrink-0 group-open:rotate-90" aria-hidden="true"/></summary>
         <div className="mx-5 mt-2 overflow-hidden rounded-2xl border border-line bg-card">
-          <Item icon={<BookOpen size={19}/>} label="Доступ к клубу" onClick={() => push({type:'club'})}/>
-          <p className="px-4 py-2 text-xs text-mute">Курсы приобретаются отдельно от подписки на клуб.</p>
+          {clubEnabled && <><Item icon={<BookOpen size={19}/>} label="Доступ к клубу" onClick={() => push({type:'club'})}/>
+          <p className="px-4 py-2 text-xs text-mute">Курсы приобретаются отдельно от подписки на клуб.</p></>}
         <Item icon={<AtSign size={19} />} label={`Instagram ${INSTAGRAM.handle}`} onClick={() => openLink(INSTAGRAM.url)} />
         {meta.channel.invite && <Item icon={<Megaphone size={19} />} label="Канал OG CRE8R" onClick={() => openLink(meta.channel.invite!)} />}
         </div>
@@ -237,17 +244,17 @@ export function Profile() {
         <ChevronRight size={18} className="shrink-0 text-violet" aria-hidden="true" />
       </Tap>
 
-      <details className="group mt-6">
-        <summary tabIndex={0} className="mx-5 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 [&::-webkit-details-marker]:hidden"><span><span className="block text-sm font-semibold">Дополнительно</span><span className="mt-1 block text-xs text-mute">Демо Академии и эксперименты</span></span><ChevronRight size={18} className="shrink-0 transition-transform group-open:rotate-90" aria-hidden="true"/></summary>
-        <div className="mx-5 mt-4 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
-          <Tap onClick={()=>push({type:'academy',path:'/academy'})} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-4 text-left text-sm font-semibold"><BookOpen size={20} className="shrink-0 text-violet"/>Демо Академии</Tap>
-        </div>
-      {(isDemo || import.meta.env.VITE_PLATFORM_ENABLED === 'true') && <Tap onClick={() => { const url = new URL(location.href); url.searchParams.set('platform', ''); location.href = url.href }} className="mx-5 mt-6 flex w-[calc(100%-40px)] items-center gap-3 rounded-[24px] border border-line bg-card2 p-5 text-left">
+      {(extras || platformEnabled) && <details className="group mt-6">
+        <summary tabIndex={0} className="mx-5 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 [&::-webkit-details-marker]:hidden"><span><span className="block text-sm font-semibold">Дополнительно</span><span className="mt-1 block text-xs text-mute">{extrasHint.charAt(0).toUpperCase() + extrasHint.slice(1)}</span></span><ChevronRight size={18} className="shrink-0 transition-transform group-open:rotate-90" aria-hidden="true"/></summary>
+        {extras && <div className="mx-5 mt-4 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+          <Tap onClick={()=>push({type:'academy',path:'/academy/demo'})} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card p-4 text-left text-sm font-semibold"><BookOpen size={20} className="shrink-0 text-violet"/>Демо Академии</Tap>
+        </div>}
+      {platformEnabled && <Tap onClick={() => { const url = new URL(location.href); url.searchParams.set('platform', ''); location.href = url.href }} className="mx-5 mt-6 flex w-[calc(100%-40px)] items-center gap-3 rounded-[24px] border border-line bg-card2 p-5 text-left">
         <FlaskConical size={24} className="text-violet" />
         <div className="min-w-0 flex-1"><p className="font-display text-[15px] font-semibold">Клубное пространство</p><p className="mt-1 text-[13px] text-mute">Материалы, встречи и твой профиль</p></div><ChevronRight size={18}/>
       </Tap>}
 
-      <Tap onClick={() => push({ type: 'lab' })} className="mx-5 mt-3 flex w-[calc(100%-40px)] items-center gap-3.5 rounded-[24px] border border-line bg-card/80 p-4 text-left">
+      {extras && <Tap onClick={() => push({ type: 'lab' })} className="mx-5 mt-3 flex w-[calc(100%-40px)] items-center gap-3.5 rounded-[24px] border border-line bg-card/80 p-4 text-left">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-violet/15 text-violet">
           <FlaskConical size={20} />
         </span>
@@ -256,8 +263,8 @@ export function Profile() {
           <span className="mt-0.5 block text-[12.5px] leading-snug text-mute">Что умеет мини-апп: гироскоп, сканер, биометрия, звёзды</span>
         </span>
         <ChevronRight size={18} className="shrink-0 text-faint" />
-      </Tap>
-      </details>
+      </Tap>}
+      </details>}
 
 
       <p className="mt-6 text-center text-[12px] text-faint">
@@ -334,7 +341,7 @@ function HoloCard({ me }: { me: Me }) {
             <p className="font-display text-[15px] font-bold tracking-tight">
               OG <span className="rounded-md bg-white px-1.5 py-0.5 text-[#1a1436]">CRE8R²</span>
             </p>
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-white/60">member</p>
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-white/60">участник</p>
           </div>
 
           <div className="mt-4 flex items-center gap-3.5">

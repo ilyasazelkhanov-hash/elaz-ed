@@ -48,7 +48,8 @@ Deno.serve(async req => {
    if(!target.ok||target.result?.id!==cfg.chat_id)return json({error:'refresh_destination'},409)
    if(!Array.isArray(input.ids)||input.ids.length>10||!input.ids.every((id:unknown)=>Number.isSafeInteger(id)&&Number(id)>0))return json({error:'refresh_ids'},400)
    const receipts=await db.from('news_publications').select('lesson_id,message_id').eq('chat_id',cfg.chat_id).eq('status','sent').in('lesson_id',input.ids)
-   const lessons=await db.from('lessons').select('id,title,subtitle,body,cover_url').in('id',input.ids)
+   // emoji and editorial keep the refreshed post identical to the first one (rubric emoji, «Источник: издатель»).
+   const lessons=await db.from('lessons').select('id,title,subtitle,body,cover_url,emoji,editorial').in('id',input.ids)
    if(receipts.error||lessons.error)throw new Error('refresh_load')
    const results=[]
    for(const receipt of receipts.data??[]){
@@ -71,7 +72,8 @@ Deno.serve(async req => {
    let result;let status='failed';let messageId=null;let error=null;let retry=60
    const requested=lesson.cover_url?(isGifCoverUrl(lesson.cover_url)?'animation':'photo'):'text'
    let fallback=false
-   const markup={inline_keyboard:[[{text:'Читать полностью',url:post.link}]]}
+   // The article link lives only in this button; the post text carries no raw URL.
+   const markup={inline_keyboard:[[{text:'Читать в OG',url:post.link}]]}
    try{
     if(lesson.cover_url){
      const animated = isGifCoverUrl(lesson.cover_url)

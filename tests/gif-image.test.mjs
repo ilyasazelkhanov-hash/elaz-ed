@@ -127,7 +127,8 @@ test('publisher accepts complete GIFs, requests their MIME and preserves the ver
    assert.deepEqual(options.addresses,[{address:'93.184.216.34',family:4}])
    return response(bytes,'IMAGE/GIF; charset=binary')
   }})
-  assert.deepEqual(result,{mime:'image/gif',bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')})
+  // NEWS v2 also returns the logical screen size for the cover size check.
+  assert.deepEqual(result,{mime:'image/gif',bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),width:1,height:1})
  }
 })
 

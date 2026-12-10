@@ -13,6 +13,8 @@ import {normalizeEditorial} from '../supabase/functions/_shared/editorial.ts'
 import {assertNoCourseOverlap,normalizedNewsText} from '../supabase/functions/_shared/news-policy.ts'
 import {validateGifImage} from './lib/gif-image.mjs'
 import {isGifCoverUrl} from '../supabase/functions/_shared/cover-media.ts'
+import {NEWS_BRAND_COVER_KIND,countWord,isSelfHostedNewsMedia,newsBatchFormatIssues,newsBodyImages,newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
+import {newsTelegramPost} from '../supabase/functions/_shared/news.ts'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const expectedProject='dcdepwdxvadhludnubis'
@@ -72,6 +74,40 @@ function fetchPinnedImage(url,{signal,addresses,headers}){
  })
 }
 const maxImageBytes=2*1024*1024
+/** Pixel size from bytes that were already downloaded and signature-checked. null when the header has no size. */
+export function imageSize(bytes,mime){
+ try{
+  if(mime==='image/png')return {width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20)}
+  if(mime==='image/gif')return {width:bytes.readUInt16LE(6),height:bytes.readUInt16LE(8)}
+  if(mime==='image/webp'){
+   const chunk=bytes.subarray(12,16).toString()
+   if(chunk==='VP8X')return {width:1+bytes.readUIntLE(24,3),height:1+bytes.readUIntLE(27,3)}
+   if(chunk==='VP8 '&&bytes[23]===0x9d&&bytes[24]===0x01&&bytes[25]===0x2a)return {width:bytes.readUInt16LE(26)&0x3fff,height:bytes.readUInt16LE(28)&0x3fff}
+   if(chunk==='VP8L'&&bytes[20]===0x2f){const bits=bytes.readUInt32LE(21);return {width:(bits&0x3fff)+1,height:((bits>>>14)&0x3fff)+1}}
+   return null
+  }
+  if(mime==='image/jpeg'){
+   // Walk the marker segments up to the first start-of-frame; scan data never precedes it.
+   for(let i=2;i+9<bytes.length;){
+    if(bytes[i]!==0xff)return null
+    const marker=bytes[i+1]
+    if(marker===0xff){i++;continue}
+    if(marker===0x01||marker>=0xd0&&marker<=0xd8){i+=2;continue}
+    if(marker===0xd9||marker===0xda)return null
+    const length=bytes.readUInt16BE(i+2)
+    if(length<2)return null
+    if(marker>=0xc0&&marker<=0xcf&&![0xc4,0xc8,0xcc].includes(marker))return {width:bytes.readUInt16BE(i+7),height:bytes.readUInt16BE(i+5)}
+    i+=2+length
+   }
+  }
+ }catch{}
+ return null
+}
+/** NEWS v2 cover: an official 16:9 frame at least 1200 px wide (animated demo GIFs: 800 px). Ratio 1.6-1.92 admits 1200x630 hero images. */
+export function assertCoverSize(image){
+ const width=Number(image?.width),height=Number(image?.height),min=image?.mime==='image/gif'?800:1200
+ if(!Number.isInteger(width)||!Number.isInteger(height)||height<1||width<min||width/height<1.6||width/height>1.92)fail('cover_too_small')
+}
 export async function verifyNewsImage(value,{fetcher=fetchPinnedImage,resolveHost=hostname=>lookup(hostname,{all:true,verbatim:true}),timeoutMs=10000}={}){
  if(!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)fail('cover_image_timeout_invalid')
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs)
@@ -122,7 +158,7 @@ export async function verifyNewsImage(value,{fetcher=fetchPinnedImage,resolveHos
   const webp=mime==='image/webp'&&bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP'&&['VP8 ','VP8L','VP8X'].includes(bytes.subarray(12,16).toString())&&bytes.readUInt32LE(4)+8===total
   const gif=mime==='image/gif'&&validateGifImage(bytes)
   if(!jpeg&&!png&&!webp&&!gif)fail('cover_image_signature')
-  return {mime,bytes:total,sha256:hash(bytes)}
+  return {mime,bytes:total,sha256:hash(bytes),...imageSize(bytes,mime)}
  }catch(error){
   if(controller.signal.aborted)fail('cover_image_timeout')
   if(/^cover_[a-z_]+$/.test(error?.message??''))throw error
@@ -143,7 +179,30 @@ export function canonicalSource(value) {
  return url.href.replace(/\/$/,'')
 }
 
-export function validateNewsPayload(value,{now=new Date()}={}) {
+/** Format errors carry every issue so the author fixes the draft in one pass. */
+function formatFailure(issues){
+ const error=Error(`news_format:${[...new Set(issues.map(issue=>issue.code))].join(',')}`)
+ error.issues=issues
+ return error
+}
+const previewBot={username:'preview_bot',main_app:true}
+/** The channel post is generated from the article; check what subscribers would actually receive. */
+export function telegramPreview(article){
+ return newsTelegramPost({...article,id:1},previewBot).text
+}
+export function telegramPreviewIssues(article){
+ const text=telegramPreview(article),visible=text.replace(/<[^>]+>/g,'')
+ const problems=[
+  text.length>1024&&`${countWord(text.length,['знак','знака','знаков'])}, подпись к фото вмещает 1024`,
+  /https?:\/\//i.test(visible)&&'в тексте осталась ссылка',
+  (visible.split('\n\n').slice(1).join(' ').match(/[.!?…][»")]?(?=\s|$)/g)??[]).length+(visible.match(/^• /gm)??[]).length<2&&'меньше двух предложений',
+ ].filter(Boolean)
+ return problems.length?[{code:'telegram_preview',field:'body',message:`Пост в канал: ${problems.join(', ')}.`}]:[]
+}
+// The branded OG cover is kept only on news rewritten after NEWS v2 (scripts/news-rewrite.mjs); new news needs an official frame.
+const brandCoverIssues=article=>article.editorial?.cover_kind===NEWS_BRAND_COVER_KIND?[{code:'cover_brand_template',field:'editorial.cover_kind',message:'Фирменная обложка OG допустима только у уже опубликованных новостей. Для новой новости нужен официальный кадр анонса.'}]:[]
+const articleIssues=article=>[...newsFormatIssues(article),...brandCoverIssues(article),...telegramPreviewIssues(article)]
+export function validateNewsPayload(value,{now=new Date(),checkFormat=true}={}) {
  if(!value||typeof value!=='object'||Array.isArray(value))fail('payload_object')
  const allowed=new Set(['title','subtitle','body','category','minutes','event_on','editorial','emoji','gradient','cover_url','kind','course_id','news_eligible','published'])
  if(Object.keys(value).some(key=>!allowed.has(key)))fail('payload_unknown_field')
@@ -165,13 +224,14 @@ export function validateNewsPayload(value,{now=new Date()}={}) {
  if(editorial?.kind!=='update')fail('editorial_update_required')
  if(dayDiff(today,editorial.checked_on)>1||editorial.checked_on<result.event_on||editorial.review_due<today)fail('editorial_dates_stale')
  for(const source of editorial.sources)canonicalSource(source.url)
- if(!editorial.sources.some(source=>result.body.includes(source.url)))fail('visible_source_required')
- if(!result.body.includes(result.event_on))fail('visible_event_date_required')
+ // NEWS v2: the source lives in editorial.sources and the event date in event_on.
+ // URLs and ISO dates in the body are format errors now (format_source_in_body, format_iso_date).
  // Persist the announcement date with provenance; rolling source pages can cover later events.
  result.editorial={...editorial,event_on:result.event_on}
  result.emoji=value.emoji==null?'📰':text('emoji',1,16)
  result.gradient=value.gradient==null?'aurora':text('gradient',1,40)
  result.cover_url=coverUrl(text('cover_url',1,2048)).href
+ if(checkFormat){const issues=articleIssues(result);if(issues.length)throw formatFailure(issues)}
  return result
 }
 
@@ -180,7 +240,9 @@ export const batchKey=articles=>hash(JSON.stringify(articles.map(contentKey)))
 export function validateNewsBatch(value,{now=new Date()}={}){
  const entries=Array.isArray(value)?value:[value]
  if(entries.length<1||entries.length>20)fail('batch_size_must_be_one_to_twenty')
- const articles=entries.map(item=>validateNewsPayload(item,{now}))
+ const articles=entries.map(item=>validateNewsPayload(item,{now,checkFormat:false}))
+ const issues=[...articles.flatMap((article,index)=>articleIssues(article).map(issue=>({index:index+1,...issue}))),...newsBatchFormatIssues(articles)]
+ if(issues.length)throw formatFailure(issues)
  for(let i=0;i<articles.length;i++)if(duplicate(articles[i],articles.slice(0,i)))fail('batch_duplicate_article')
  return articles
 }
@@ -273,8 +335,12 @@ function duplicate(payload,news){
 export async function runPublisher({payload,projectRef,query,publish=false,now=new Date(),localCourses=[],imageChecker=verifyNewsImage}){
  if(projectRef!==expectedProject)fail('project_ref_must_be_dcdepwdxvadhludnubis')
  const articles=validateNewsBatch(payload,{now}),key=batchKey(articles),keys=articles.map(contentKey)
+ // The practice block links one existing lesson; an unknown key would render a dead end.
+ const lessons=new Set(localCourses.map(item=>item.id))
+ for(const article of articles){const practice=article.editorial.practice;if(practice&&!lessons.has(`path:${practice.course_key}:${practice.lesson_key}`))fail('practice_unknown')}
  const images=await Promise.allSettled([...new Set(articles.map(item=>item.cover_url))].map(url=>imageChecker(url)))
  for(const result of images)if(result.status==='rejected')throw result.reason
+ for(const result of images)assertCoverSize(result.value)
  const snapshot=await query(buildCatalogSql())
  if(!snapshot||!/^[a-f0-9]{32}$/.test(snapshot.signature)||!Array.isArray(snapshot.news)||!Array.isArray(snapshot.courses))fail('catalog_response')
  for(const article of articles)assertNoCourseOverlap(article.body,[...snapshot.courses,...localCourses])
@@ -284,10 +350,20 @@ export async function runPublisher({payload,projectRef,query,publish=false,now=n
   return {status:'duplicate',id:ids[0],ids,inserted_ids:[],...identity}
  }
  if(snapshot.last&&(!validDate(snapshot.last.published_on)||dayDiff(calendarDate(now),snapshot.last.published_on)<3))return {status:'not_due',...identity,last_published_on:snapshot.last.published_on}
- if(!publish)return {status:'dry_run',...identity,article_count:articles.length,publish_count:plan.pending.length,existing_ids:plan.existing.map(item=>item.id),course_count:snapshot.courses.length+localCourses.length}
+ if(!publish)return {status:'dry_run',...identity,article_count:articles.length,publish_count:plan.pending.length,existing_ids:plan.existing.map(item=>item.id),course_count:snapshot.courses.length+localCourses.length,warnings:publishWarnings(articles),telegram_previews:articles.map(telegramPreview)}
  const result=await query(buildPublishSql(articles,snapshot,{now}))
  if(!result||!['published','duplicate'].includes(result.status)||result.batch_key!==key||!Array.isArray(result.ids)||result.ids.length!==articles.length||result.ids.some(id=>!Number.isSafeInteger(id)||id<1)||result.id!==result.ids[0]||JSON.stringify(result.content_keys)!==JSON.stringify(keys))fail('publish_response_uncertain_check_receipt')
  return result
+}
+
+/** Not blocking while Storage upload is not automated: hotlinked media can break or change, so the author sees it. */
+export function publishWarnings(articles){
+ const warnings=[]
+ articles.forEach((article,index)=>{
+  if(!isSelfHostedNewsMedia(article.cover_url))warnings.push({index:index+1,code:'cover_not_self_hosted',message:'Обложка лежит на чужом CDN. Сохрани кадр у нас (news-media или public/news), а исходный адрес укажи в editorial.cover_source_url.'})
+  for(const image of newsBodyImages(article.body))if(!isSelfHostedNewsMedia(image.url))warnings.push({index:index+1,code:'inline_image_not_self_hosted',message:`Картинка «${image.alt.slice(0,40)}» лежит на чужом CDN. Сохрани её у нас.`})
+ })
+ return warnings
 }
 
 /** Load known authored course files only, never frontend bundles or private snapshots. */
@@ -367,11 +443,16 @@ async function main(){
  if(Boolean(trainingFile)!==Boolean(pathsFile)||[trainingFile,pathsFile].some(file=>file&&!path.isAbsolute(file)))fail('private_course_corpus_paths')
  const localCourses=await loadLocalCourses(trainingFile,pathsFile)
  const query=await createCliQuery({cli:process.env.SUPABASE_CLI,projectRef})
- console.log(JSON.stringify(await runPublisher({payload,projectRef,query,publish,localCourses})))
+ const result=await runPublisher({payload,projectRef,query,publish,localCourses})
+ console.log(JSON.stringify(result))
+ // Human-readable copy of what subscribers would receive; stdout stays one JSON document.
+ if(result.status==='dry_run')result.telegram_previews.forEach((text,index,all)=>console.error(`\nПревью поста в канал ${index+1}/${all.length}:\n${text}`))
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(error=>{
  // CLI errors can contain SQL, course bodies, or credentials. Emit only known codes.
  const code=String(error?.message??'')
- console.error(JSON.stringify({status:'error',reason:/^(course_overlap:|[a-z_]+(?:_dcdepwdxvadhludnubis)?$)/.test(code)?code:'publisher_failed'}));process.exitCode=1
+ // Format issues quote only the draft itself, never SQL, course bodies or credentials.
+ const issues=/^news_format:[a-z_,]+$/.test(code)&&Array.isArray(error.issues)?{issues:error.issues}:{}
+ console.error(JSON.stringify({status:'error',reason:/^(course_overlap:|news_format:[a-z_,]+$|[a-z_]+(?:_dcdepwdxvadhludnubis)?$)/.test(code)?code:'publisher_failed',...issues}));process.exitCode=1
 })
 

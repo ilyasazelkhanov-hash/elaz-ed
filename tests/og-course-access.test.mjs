@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {resolvePracticeCourse,resolvePracticeLesson,canOpenPracticeLesson,practiceOffer,practiceKeyForCourse} from '../src/lib/og-course-access.ts'
+import {resolvePracticeCourse,resolvePracticeLesson,canOpenPracticeLesson,practiceOffer,practiceKeyForCourse,priceDiscount,offerDeadline} from '../src/lib/og-course-access.ts'
 import {demoPracticeContent,addDemoPractice} from '../src/lib/mockOgPractice.ts'
 
 const outline={key:'foundations',title:'Основы ИИ и инструменты'}
@@ -62,4 +62,22 @@ test('students opening an old course screen are redirected instead of always see
  assert.ok(screen.includes('practiceKeyForCourse(overlay.id, courses, ogPracticeCourses)'))
  assert.ok(screen.includes("{ type: 'learning', path: `/courses${practicePath(key)}` }"))
  assert.ok(screen.includes('item === overlay ? next : item'))
+})
+
+test('a discount label shows the regular price and its end for any percent, never a hardcoded 71',()=>{
+ const sale=(price,regular,percent,next_at='2031-01-12T13:00:00Z')=>({...offer,price_stars:price,birthday_offer:{server_now:'2031-01-08T13:00:00Z',next_at,temporary:false,discount_percent:percent,regular_stars:regular}})
+ for(const [price,regular,percent] of [[72,250,71],[200,250,20],[125,250,50],[249,250,0]]){
+  const quote=practiceOffer(sale(price,regular,percent),'Asia/Almaty')
+  assert.equal(quote.label,`${price} ⭐ вместо ${regular} ⭐ до 12 января, 18:00`)
+  assert.equal(quote.action,`Открыть курс за ${price} ⭐`)
+  assert.deepEqual(quote.discount,{regular,percent:Math.round((1-price/regular)*100),until:'12 января, 18:00'})
+  assert.doesNotMatch(quote.label,/71%/)
+ }
+ assert.equal(priceDiscount(sale(250,250,71)),null,'no discount without a lower price')
+ assert.equal(priceDiscount(sale(300,250,71)),null)
+ assert.equal(priceDiscount({...offer,birthday_offer:{server_now:'x',next_at:'y',temporary:false}}),null)
+ assert.equal(practiceOffer(sale(72,250,71,'broken')).label,'72 ⭐ вместо 250 ⭐','an unreadable deadline is left out, not guessed')
+ assert.equal(practiceOffer({...offer,invite_unlock:3}).label,'250 ⭐ или 3 друга')
+ assert.equal(offerDeadline('2031-03-01T00:05:00Z','UTC'),'1 марта, 00:05')
+ assert.equal(offerDeadline(undefined),null)
 })

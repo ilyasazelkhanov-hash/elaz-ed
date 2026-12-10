@@ -1,13 +1,10 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { useEffect, useRef, type UIEvent } from 'react'
+import { useEffect, useRef, useState, type UIEvent } from 'react'
 import { ScreenBoundary, lazyScreen } from './ScreenBoundary'
 import { isDemo } from './lib/api'
 import { RefreshNotice } from './RefreshNotice'
-import { coursesEntry } from './lib/learning-entry'
-import { entryHashFromParam } from './lib/outside-entry'
-import { isWarmupStartParam, parseGuideStartParam, WARMUP_ID } from './lib/discovery-events'
+import { isWarmupStartParam, parseGuideStartParam } from './lib/discovery-events'
 import { track } from './lib/track'
-import { academyEntry } from './lib/academy-entry'
 import { bindBack, entrySource, initTelegram, inTelegram, startParam } from './lib/tg'
 import { applyTheme, watchTheme } from './lib/theme'
 import { preloadMarkdown } from './Markdown'
@@ -22,13 +19,20 @@ import { useStore, type Overlay } from './store'
 import { enableSparks, Toasts } from './ui'
 import { NavigationFrame } from './NavigationFrame'
 import { navigationTab } from './lib/navigation-context'
-import { appRouteHash, bindAppNavigation, navigationFromHash } from './lib/app-navigation'
+import { appRouteHash, bindAppNavigation, initialNavigation, openEntryOnce, type NavigationSnapshot } from './lib/app-navigation'
 
+// Экраны, на которые ведут ссылки снаружи: их чанк начинает грузиться вместе с boot.
+const loadLesson = () => import('./screens/Lesson')
+const loadProfile = () => import('./screens/Profile')
+const loadTop = () => import('./screens/Top')
+const loadCourses = () => import('./screens/Courses')
+const loadAcademy = () => import('./screens/Academy')
+const loadCertifications = () => import('./screens/Certifications')
 const CourseScreen = lazyScreen(() => import('./screens/Course').then(m => ({ default: m.CourseScreen })))
-const LessonScreen = lazyScreen(() => import('./screens/Lesson').then(m => ({ default: m.LessonScreen })))
-const Profile = lazyScreen(() => import('./screens/Profile').then(m => ({ default: m.Profile })))
+const LessonScreen = lazyScreen(() => loadLesson().then(m => ({ default: m.LessonScreen })))
+const Profile = lazyScreen(() => loadProfile().then(m => ({ default: m.Profile })))
 const Stories = lazyScreen(() => import('./screens/Stories').then(m => ({ default: m.Stories })))
-const Top = lazyScreen(() => import('./screens/Top').then(m => ({ default: m.Top })))
+const Top = lazyScreen(() => loadTop().then(m => ({ default: m.Top })))
 const RewardModal = lazyScreen(() => import('./screens/Reward').then(m => ({ default: m.RewardModal })))
 // Экраны администрирования тоже загружаются по открытию.
 const AdminScreen = lazyScreen(() => import('./screens/Admin').then((m) => ({ default: m.AdminScreen })))
@@ -41,19 +45,41 @@ const LabScreen = lazyScreen(() => import('./screens/Lab').then((m) => ({ defaul
 const JourneyScreen = lazyScreen(() => import('./screens/Experience').then((m) => ({ default: m.JourneyScreen })))
 const ClubScreen = lazyScreen(() => import('./screens/Experience').then((m) => ({ default: m.ClubScreen })))
 const ServicesScreen = lazyScreen(() => import('./screens/Experience').then((m) => ({ default: m.ServicesScreen })))
-const CoursesScreen = lazyScreen(() => import('./screens/Courses').then((m) => ({ default: m.CoursesScreen })))
-const MainCoursesTab = lazyScreen(() => import('./screens/Courses').then(m=>({default:m.MainCoursesTab})))
-const AcademyScreen = lazyScreen(() => import('./screens/Academy').then((m) => ({ default: m.AcademyScreen })))
+const CoursesScreen = lazyScreen(() => loadCourses().then((m) => ({ default: m.CoursesScreen })))
+const MainCoursesTab = lazyScreen(() => loadCourses().then(m=>({default:m.MainCoursesTab})))
+const AcademyScreen = lazyScreen(() => loadAcademy().then((m) => ({ default: m.AcademyScreen })))
 // Адвент нужен только в сезон — грузим экраны календаря, игр и кассы по требованию.
 const AdventSeasonScreen = lazyScreen(() => import('./screens/advent/Season').then(m => ({ default: m.AdventSeasonScreen })))
 const AdventScreen = lazyScreen(() => import('./screens/advent/Advent').then((m) => ({ default: m.AdventScreen })))
-const CertificationsScreen = lazyScreen(() => import('./screens/Certifications').then((m) => ({ default: m.CertificationsScreen })))
+const CertificationsScreen = lazyScreen(() => loadCertifications().then((m) => ({ default: m.CertificationsScreen })))
 const DoorScreen = lazyScreen(() => import('./screens/advent/Door').then((m) => ({ default: m.DoorScreen })))
 const AdventAdminScreen = lazyScreen(() => import('./screens/advent/AdventAdmin').then((m) => ({ default: m.AdventAdminScreen })))
 const RedeemScreen = lazyScreen(() => import('./screens/Redeem').then((m) => ({ default: m.RedeemScreen })))
 
 /** Страница кассира: …/?redeem открывается в обычном браузере, без входа через Telegram. */
 const CASHIER = new URLSearchParams(location.search).has('redeem')
+
+/** Экран, обещанный ссылкой: t.me/бот?startapp=g_warmup, open_blog_42, l12 и маршрут #/… в адресе. */
+const entryNavigation = (advent = false) => initialNavigation(startParam, location.hash, { pathname: location.pathname, advent })
+const entryChunks: Partial<Record<NavigationSnapshot['tab'] | Overlay['type'], () => Promise<unknown>>> = {
+  courses: loadCourses, learning: loadCourses, lesson: loadLesson, academy: loadAcademy,
+  certifications: loadCertifications, profile: loadProfile, top: loadTop,
+}
+
+/** Чанк целевого экрана грузится параллельно с boot, а не после первой отрисовки главной. */
+function preloadEntryScreen(snapshot: NavigationSnapshot) {
+  const load = entryChunks[snapshot.stack.at(-1)?.type ?? snapshot.tab]
+  // Ошибку покажет сам экран со своей кнопкой «Повторить».
+  load?.().catch(() => {})
+}
+
+/** Метка из ссылки точнее вывода по маршруту: она называет место публикации. */
+function trackEntry(snapshot: NavigationSnapshot) {
+  const landingParam = appRouteHash(location.hash) ? '' : startParam
+  const guide = !!parseGuideStartParam(landingParam) || isWarmupStartParam(landingParam)
+  const post = snapshot.stack.some(overlay => overlay.type === 'lesson' && overlay.post)
+  track('discovery_open',{source:entrySource??(guide?'telegram_guide':post?'blog':/(?:^|_)l\d+(?:_|$)/.test(startParam)?'telegram_post':/(?:^|_)c\d+(?:_|$)/.test(startParam)?'telegram_course':'direct')})
+}
 
 export default function App() {
   const phase = useStore((s) => s.phase)
@@ -64,9 +90,16 @@ export default function App() {
     watchTheme()
     const { boot, setPhase } = useStore.getState()
     if (CASHIER) return
+    let closeEntry = () => {}
     if (!inTelegram && !isDemo) setPhase('outside')
-    else void boot()
-    return enableSparks()
+    else {
+      preloadEntryScreen(entryNavigation())
+      // Маршрут ставится в том же обновлении, что и phase 'ok': Shell сразу рисует целевой экран.
+      closeEntry = openEntryOnce(useStore, state => entryNavigation(!!state.advent), trackEntry)
+      void boot()
+    }
+    const closeSparks = enableSparks()
+    return () => { closeEntry(); closeSparks() }
   }, [])
 
   return (
@@ -168,38 +201,16 @@ function Shell() {
     if (scrim.current) scrim.current.dataset.on = 'false'
   }, [tab])
 
-  // Прямая ссылка на урок: t.me/бот?start=l12
+  // Маршрут входа уже стоит в store (openEntryOnce): история браузера начинается с него.
   useEffect(() => {
-    const hash = appRouteHash(location.hash)
-    const landingParam = hash ? '' : startParam
-    const landingPath = hash ? '' : location.pathname
-    const freeGuide = parseGuideStartParam(landingParam)
-    const warmup = isWarmupStartParam(landingParam)
-    const academyPath = academyEntry(hash, landingPath, landingParam)
-    const coursesPath = coursesEntry(hash, landingPath, landingParam)
-    const entryHash = hash || entryHashFromParam(landingParam)
-    const initialRoute = entryHash ? navigationFromHash(entryHash) : null
-    const postId = initialRoute?.stack.find(overlay => overlay.type === 'lesson')?.id
-    if (initialRoute) useStore.setState(initialRoute)
-    else if (coursesPath) {useStore.getState().setTab('courses');if(coursesPath!=='/courses')useStore.getState().push({type:'learning',path:coursesPath})}
-    else if (academyPath) useStore.getState().push({ type: 'academy', path: academyPath })
-    else if (freeGuide) {useStore.getState().setTab('courses');useStore.getState().push({type:'learning',path:'/courses/start/'+freeGuide.guideId})}
-    else if (warmup) {useStore.getState().setTab('courses');useStore.getState().push({type:'learning',path:'/courses/start/'+WARMUP_ID})}
-    // Метка из ссылки точнее вывода по маршруту: она называет место публикации.
-    track('discovery_open',{source:entrySource??(freeGuide||warmup?'telegram_guide':postId?'blog':/(?:^|_)l\d+(?:_|$)/.test(startParam)?'telegram_post':/(?:^|_)c\d+(?:_|$)/.test(startParam)?'telegram_course':'direct')})
-    if (!initialRoute && !hash && !coursesPath && !academyPath && !freeGuide && !warmup) {
-      const id = Number(/(?:^|_)l(\d+)/.exec(startParam)?.[1] ?? 0)
-      const course = Number(/(?:^|_)c(\d+)/.exec(startParam)?.[1] ?? 0)
-      if (id) useStore.getState().push({ type: 'lesson', id })
-      else if (course) useStore.getState().push({ type: 'course', id: course })
-      else if (startParam === 'certifications') useStore.getState().push({ type: 'certifications' })
-      // Кнопка из напоминания бота: t.me/бот?startapp=advent
-      // Пока сервер не включил сезон, открывается локальный календарь практик, а не пустой экран.
-      else if (/(?:^|_)advent(?:_|$)/.test(startParam)) useStore.getState().push({ type: useStore.getState().advent ? 'advent' : 'advent-season' })
-    }
     preloadMarkdown()
     return bindAppNavigation(useStore)
   }, [])
+
+  // Вход по ссылке сразу в экран поверх главной: вкладку под ним не рисуем, пока человек к ней не вернулся.
+  const [tabShown, setTabShown] = useState(() => useStore.getState().stack.length === 0)
+  const showTab = tabShown || stack.length === 0
+  useEffect(() => { if (showTab && !tabShown) setTabShown(true) }, [showTab, tabShown])
 
   return (
     <motion.div className="relative z-10 h-full" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
@@ -207,11 +218,11 @@ function Shell() {
       <NavigationFrame active={!stack.length && !reward && !share} routeKey={tab} currentTab={tab}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={tab} onScrollCapture={onScroll} className="h-full" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-          {tab === 'home' && <Home />}
-          {tab === 'blog' && <Blog/>}
-          {tab === 'courses' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><MainCoursesTab/></ScreenBoundary>}
-          {tab === 'top' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><Top/></ScreenBoundary>}
-          {tab === 'profile' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><Profile/></ScreenBoundary>}
+          {showTab && tab === 'home' && <Home />}
+          {showTab && tab === 'blog' && <Blog/>}
+          {showTab && tab === 'courses' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><MainCoursesTab/></ScreenBoundary>}
+          {showTab && tab === 'top' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><Top/></ScreenBoundary>}
+          {showTab && tab === 'profile' && <ScreenBoundary onBack={() => useStore.getState().setTab('home')}><Profile/></ScreenBoundary>}
         </motion.div>
       </AnimatePresence>
 
@@ -261,7 +272,7 @@ function OverlayView({ overlay }: { overlay: Overlay }) {
   const isAdmin=useStore(s=>s.me?.is_admin)
   switch (overlay.type) {
     case 'companion-settings': return <CompanionSettings/>
-    case 'learning': return <CoursesScreen path={overlay.path}/>
+    case 'learning': return <CoursesScreen path={overlay.path} source={overlay.source}/>
     case 'academy': return <AcademyScreen path={overlay.path}/>
     case 'journey': return <JourneyScreen/>
     case 'club': return <ClubScreen/>
