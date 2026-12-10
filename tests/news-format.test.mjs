@@ -118,9 +118,10 @@ test('format_lead: 60-200 characters, a complete sentence, not opening with a da
  rule('format_lead', {...brief(), subtitle: `${'Claude собирает документ на созвоне. '.repeat(6)}Итог готов.`.padEnd(201, 'я').slice(0, 200) + '.'})
  assert.ok(!codes({...brief(), subtitle: `${'Claude собирает документ на созвоне. '.repeat(5)}Итог готов.`}).includes('format_lead'))
  rule('format_lead', {...brief(), subtitle: 'Claude теперь участвует во встречах.'})
+ assert.ok(!codes({...brief(), subtitle: 'Модель Gemini работает от 3 до 5 раз быстрее на простых шагах с кодом и инструментами.'}).includes('format_lead'), 'a range is not a date')
  rule('format_lead', {...brief(), subtitle: `${'Очень длинный лид без конца. '.repeat(8)}`.trim()})
  rule('format_lead', {...brief(), subtitle: 'Claude становится видимым участником встречи и собирает документ прямо во время звонка'})
- for (const subtitle of ['Обновление от 5 ноября: ролики до 15 секунд и понятный лимит для первого знакомства.', '12 ноября Anthropic показала, как Claude собирает документ прямо во время звонка в Google Meet.']) rule('format_lead', {...brief(), subtitle})
+ for (const subtitle of ['Обновление от 5 ноября: ролики до 15 секунд и понятный лимит для первого знакомства.', 'Обновление Gemini 4 от 12 ноября: модель быстрее выполняет шаги с кодом и инструментами.', '12 ноября Anthropic показала, как Claude собирает документ прямо во время звонка в Google Meet.']) rule('format_lead', {...brief(), subtitle})
 })
 
 test('messages count in Russian: the editor shows them to a person', () => {

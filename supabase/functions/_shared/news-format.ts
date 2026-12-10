@@ -60,7 +60,8 @@ const HEDGE_MARKERS = [
 ]
 const GENERIC_LINK_LABEL = /^(?:перво)?источник|^официальн\S*\s+(?:анонс|публикаци|материал|объявлени|пост|блог|страниц)|^(?:анонс\S*|стать[яиеу]|публикаци\S*|пост|блог\S*|пресс-релиз\S*)(?:\s|$)/iu
 const MONTHS = 'январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр'
-const LEAD_STARTS_WITH_DATE = new RegExp(`^(?:\\d{4}-\\d{2}-\\d{2}|(?:[а-яё]+\\s+){0,3}от\\s+\\d{1,2}\\s+(?:${MONTHS})|\\d{1,2}\\s+(?:${MONTHS}))`, 'iu')
+// Product names are Latin («Обновление Gemini от 5 ноября»): the up to three lead-in words are any letters.
+const LEAD_STARTS_WITH_DATE = new RegExp(`^(?:\\d{4}-\\d{2}-\\d{2}|(?:[\\p{L}\\d.]+\\s+){0,3}от\\s+\\d{1,2}\\s+(?:${MONTHS})|\\d{1,2}\\s+(?:${MONTHS}))`, 'iu')
 const DASH = /\u2014|(?<!\d)\u2013|\u2013(?!\d)/u
 const ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/
 const imagePattern = () => /!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)/g
