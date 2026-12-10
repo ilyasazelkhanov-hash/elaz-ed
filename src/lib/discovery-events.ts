@@ -3,7 +3,10 @@ import type { ClientEvent } from './types'
 
 /** Revision of the five free exercises; bump deliberately when their substance changes. v2: build, spot and sort tasks. */
 export const GUIDE_CONTENT_VERSION = 'free-guides-v2'
-export const discoveryEventNames = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open','contact'] as const
+export const discoveryEventNames = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open','contact','news_open','news_read_complete','news_practice_click','news_next_click'] as const
+/** News funnel (open from the feed, read to the end, practice, next news). The Edge allowlist holds the same names and props. */
+export const newsEventNames = ['news_open','news_read_complete','news_practice_click','news_next_click'] as const
+type NewsEventName = typeof newsEventNames[number]
 export type DiscoveryEventName = typeof discoveryEventNames[number]
 // The last five name where a tagged link was published (src/lib/entry-source.ts). The Edge list must hold the same values.
 const sources = ['direct','home','free_start','guide_next','telegram_guide','blog','post','course','telegram_post','telegram_course','instagram','telegram_channel','author_page','youtube','tiktok'] as const
@@ -11,6 +14,7 @@ export type DiscoverySource = typeof sources[number]
 const knownGuide = (value: unknown): value is string => typeof value === 'string' && beginnerGuides.some(guide => guide.id === value)
 const positiveId = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 const version = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(value)
+const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null => typeof value === 'string' && (allowed as readonly string[]).includes(value) ? value as T : null
 export function normalizeDiscoverySource(value: unknown): DiscoverySource {
  return sources.includes(value as DiscoverySource) ? value as DiscoverySource : 'direct'
 }
@@ -47,6 +51,20 @@ export function discoveryEvent(name: DiscoveryEventName, input: Record<string, u
  if (name === 'blog_save') {
   if (!positiveId(lessonId) || typeof input.saved !== 'boolean') return null
   props.saved = input.saved
+  if (version(input.content_version)) props.content_version = input.content_version
+  return {name,lesson_id:lessonId,props}
+ }
+ if ((newsEventNames as readonly string[]).includes(name)) {
+  if (!positiveId(lessonId)) return null
+  const section = oneOf(input.section, ['news', 'library', 'saved']), card = oneOf(input.card, ['hero', 'row']), kind = oneOf(input.kind, ['practice', 'course'])
+  if (section) props.section = section
+  if (card) props.card = card
+  if (kind) props.kind = kind
+  if (typeof input.position === 'number' && Number.isSafeInteger(input.position) && input.position > 0 && input.position <= 1000) props.position = input.position
+  if (positiveId(input.course_id)) props.course_id = input.course_id
+  if (version(input.course_key)) props.course_key = input.course_key
+  if (positiveId(input.next_id)) props.next_id = input.next_id
+  if ((name as NewsEventName) === 'news_next_click' && !props.next_id) return null
   if (version(input.content_version)) props.content_version = input.content_version
   return {name,lesson_id:lessonId,props}
  }
