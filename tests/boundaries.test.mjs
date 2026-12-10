@@ -258,6 +258,6 @@ test('фильтр CI: документы и OG не запускают Academy 
   // verify пропускает в PR только зоны, которых PR не касается: обязательная проверка не теряет Academy и кит.
   assert.equal(skipZones(classifyChanges(['src/screens/Home.tsx'], { root }), 'pull_request'), 'academy,platform-kit')
   assert.equal(skipZones(classifyChanges(['src/PlatformSpace.tsx'], { root }), 'pull_request'), 'academy')
-  assert.equal(skipZones(classifyChanges(['src/screens/Courses.tsx'], { root }), 'pull_request'), 'platform-kit')
+  assert.equal(skipZones(classifyChanges(['src/screens/academy/catalog/Catalog.tsx'], { root }), 'pull_request'), 'platform-kit')
   assert.equal(skipZones(classifyChanges(['src/lib/api.ts'], { root }), 'pull_request'), '')
 })

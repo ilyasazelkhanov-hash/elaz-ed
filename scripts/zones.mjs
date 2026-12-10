@@ -56,7 +56,7 @@ export const ZONES = [
     title: 'Общий чистый код',
     paths: [
       /^src\/lib\/(request-deadline|errors|game|visibility|plain-dashes|emoji)\.ts$/,
-      /^supabase\/functions\/_shared\/(game|reading-time|news|editorial|cover-media|news-policy)\.ts$/,
+      /^supabase\/functions\/_shared\/(game|reading-time|news|news-text|editorial|cover-media|news-policy)\.ts$/,
       /^supabase\/functions\/api\/client-error-event\.ts$/,
     ],
   },

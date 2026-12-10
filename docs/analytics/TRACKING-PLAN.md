@@ -59,8 +59,11 @@
 | `gate_view` | Клиент, `track_locked` | Показан экран замка | `source`, `route` (вид входа) | SQL ниже | зарегистрировано, вызов в P0-06 |
 | `gate_subscribe_click` | Клиент, `track_locked` | Нажата «Подписаться на канал» | `source` | SQL ниже | зарегистрировано, вызов в P0-06 |
 | `gate_check` | Клиент, `track_locked` | Нажата «Я подписался» и пришёл ответ | `source`, `result`: ok, locked, unavailable, error | SQL ниже | зарегистрировано, вызов в P0-06 |
-| `news_read_end` | Клиент, `track` | Дочитан конец новости | `source`, `lesson_id` | Будет в P1-16 | зарегистрировано |
-| `news_practice_click` | Клиент, `track` | Переход из новости в практику | `source`, `lesson_id`, `course_id` или `course_key` | Будет в P1-16 | зарегистрировано |
+| `news_open` | Клиент, `track` | Публикация открыта из ленты | `source`, `lesson_id`, `section`, `card`, `position` | Пока нет в отчёте | вызов в клиенте |
+| `news_read_complete` | Клиент, `track` | Видимая область достигла конца текста | `source`, `lesson_id`, `section` | Пока нет в отчёте | вызов в клиенте |
+| `news_read_end` | Клиент, `track` | Ранее предусмотренное имя для конца новости | `source`, `lesson_id` | Пока нет в отчёте | принимается для совместимости, клиент отправляет `news_read_complete` |
+| `news_practice_click` | Клиент, `track` | Переход из публикации в практику или программу курса | `source`, `lesson_id`, `course_id` или `course_key`, `kind`, `section` | Пока нет в отчёте | вызов в клиенте |
+| `news_next_click` | Клиент, `track` | Открыта следующая публикация | `source`, `lesson_id`, `next_id`, `section` | Пока нет в отчёте | вызов в клиенте |
 | `news_source_click` | Клиент, `track` | Открыт первоисточник новости | `source`, `lesson_id`, `position` | Будет в P1-16 | зарегистрировано |
 | `course_card_view` | Клиент, `track` | Карточка курса показана на главной | `source`, `course_id` или `course_key` | Будет в P1-12 | зарегистрировано |
 | `invite_sent` | Клиент, `track` | Отправлено приглашение | `source`, `surface`: warmup, guide, lesson, course, profile, rating, advent, news, home | Пока нет | зарегистрировано |
