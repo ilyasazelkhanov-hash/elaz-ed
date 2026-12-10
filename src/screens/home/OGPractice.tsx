@@ -169,7 +169,7 @@ function PracticeProgram({course, go, source}: {course: PracticeCourse; go: Rout
   <section className="mt-4 rounded-[23px] border border-line bg-card p-5" aria-labelledby="og-program-includes" data-og-program-includes>
    <h2 id="og-program-includes" className="font-display text-lg font-semibold">Что входит</h2>
    <dl className="mt-3 space-y-3 text-sm leading-relaxed">
-    <div><dt className="font-semibold">Уроки</dt><dd className="mt-0.5 text-mute">{lessonsLabel(course.lessons.length)} от {Math.min(...lengths)} до {Math.max(...lengths)} минут. В каждом объяснение, разобранный пример, своё задание и чек-лист готовности.</dd></div>
+    <div><dt className="font-semibold">Уроки</dt><dd className="mt-0.5 text-mute">{lessonsLabel(course.lessons.length)}{lengths.length ? ` от ${Math.min(...lengths)} до ${Math.max(...lengths)} минут` : ''}. В каждом объяснение, разобранный пример, своё задание и чек-лист готовности.</dd></div>
     <div><dt className="font-semibold">Время</dt><dd className="mt-0.5 text-mute">Около {minutes(duration)}, в своём темпе.</dd></div>
     <div><dt className="font-semibold">Итоговый проект</dt><dd className="mt-0.5 text-mute">{course.project}</dd></div>
    </dl>
