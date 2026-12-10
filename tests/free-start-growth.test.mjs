@@ -188,6 +188,7 @@ test('actual warm-up: one attempt per task, the answer locks, the result is save
   const press=(tree,name)=>h.nodes(tree).find(n=>h.label(n)===name).props.onClick()
   let tree=h.render(props)
   assert.match(h.text(tree),/Без регистрации, таймера и оценок/);assert.match(h.text(tree),/Это не XP и не подтверждение навыка/)
+  assert.match(h.text(tree),/в статистику приложения уходит только счёт/,'the intro says what leaves the device before the first task')
   press(tree,'Начать разминку')
   const marks=[true,false,true,true,false]
   for(let i=0;i<5;i++){
