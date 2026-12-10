@@ -165,7 +165,8 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  if (headings.length > limits.maxHeadings) add('format_template_heading', 'body', `${countWord(headings.length, ['подзаголовок', 'подзаголовка', 'подзаголовков'])}, для ${formatName} не больше ${limits.maxHeadings}.`)
 
  const hedgeText = fold(visible(`${subtitle}\n${prose}`))
- const hedges = HEDGE_MARKERS.flatMap(pattern => [...hedgeText.matchAll(pattern)].map(match => match[0]))
+ // Markers are word stems («не обеща»); the message quotes the whole word the author wrote («не обещание»).
+ const hedges = HEDGE_MARKERS.flatMap(pattern => [...hedgeText.matchAll(pattern)].map(match => match[0] + (hedgeText.slice(match.index + match[0].length).match(/^[а-я]*/u)?.[0] ?? '')))
  if (hedges.length > NEWS_FORMAT_LIMITS.hedges) add('format_hedges', 'body', `${countWord(hedges.length, ['оговорка', 'оговорки', 'оговорок'])} (${hedges.slice(0, 3).map(item => `«${item}»`).join(', ')}), допустимо ${NEWS_FORMAT_LIMITS.hedges}. Все ограничения пиши одной строкой в «Доступ».`)
 
  const titleLimits = NEWS_FORMAT_LIMITS.title
