@@ -31,6 +31,8 @@ type Source = 'course' | 'post'
 const chip = (active: boolean) => 'min-h-11 shrink-0 rounded-full border px-4 text-xs font-semibold ' + (active ? 'border-violet bg-violet text-on-violet' : 'border-line bg-card text-mute')
 const plaque = 'inline-flex rounded-xl bg-card2 px-3 py-1 text-sm font-semibold'
 const cleanTitle = (title: string) => title.replace(/^\d+\.\s*/, '')
+/** «Составишь бриф» after a colon reads «составишь бриф»; ИИ, OpenCode and other names keep their case. */
+const afterColon = (text: string) => /^[А-ЯЁ][а-яё]/.test(text) ? text.charAt(0).toLocaleLowerCase('ru') + text.slice(1) : text
 function allLessonsFree(course: PracticeCourse, live: ReturnType<typeof resolvePracticeCourse>, feed: ReturnType<typeof useStore.getState>['feed']) {
  return live?.price_stars === 0 && course.lessons.length > 0 && course.lessons.length === live.lessons
   && course.lessons.every(lesson => resolvePracticeLesson(live, lesson, feed)?.free_preview)
@@ -104,7 +106,7 @@ export function OGPractice({path, go, source = 'course'}: {path: string; go: Rou
       <b className="block font-display text-[17px] font-semibold leading-snug">{item.title}</b>
       <span className="mt-1.5 block text-sm leading-relaxed text-mute">Результат: {practiceResult(item)}</span>
       <span className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-       {free ? <span className={plaque + ' text-success'}>Бесплатно</span> : live?.access ? <span className={plaque + ' text-success'}>Доступ открыт</span> : live ? <CoursePrice course={live}/> : <span className={plaque + ' text-mute'}>{practiceOffer(null).label}</span>}
+       {free ? <span className={plaque + ' text-success'}>Бесплатно</span> : live?.access ? <span className={plaque + ' text-success'}>{practiceOffer(live).label}</span> : live ? <CoursePrice course={live}/> : <span className={plaque + ' text-mute'}>{practiceOffer(null).label}</span>}
        <span className="text-xs text-mute">{lessonsLabel(item.lessons.length)} · {minutes(practiceDuration(item))}{live?.access && count ? ` · ${count} отмечено` : ''}</span>
       </span>
       {matching && <span className="mt-2 block text-xs leading-relaxed text-violet">В программе: {matching.title}</span>}
@@ -368,7 +370,7 @@ export function SecurePracticeLesson({course, lesson, go, remember = true, sourc
   </div>
   {trial && <div className="mt-4 rounded-[22px] border border-violet/30 bg-card p-4" data-trial-end>
    <p className="text-xs font-semibold uppercase tracking-wide text-violet">Бесплатный пробный урок</p>
-   <p className="mt-2 text-sm font-semibold leading-snug">{completed ? `Ты сделал: пробный урок «${cleanTitle(loaded.title)}»` : loaded.subtitle ? `В этом уроке: ${loaded.subtitle.charAt(0).toLocaleLowerCase('ru')}${loaded.subtitle.slice(1)}` : `Пробный урок «${cleanTitle(loaded.title)}»`}</p>
+   <p className="mt-2 text-sm font-semibold leading-snug">{completed ? `Ты сделал: пробный урок «${cleanTitle(loaded.title)}»` : loaded.subtitle ? `В этом уроке: ${afterColon(loaded.subtitle)}` : `Пробный урок «${cleanTitle(loaded.title)}»`}</p>
    {next ? <p className="mt-2 text-sm leading-snug" data-trial-next>Дальше: урок {index + 2} · {cleanTitle(next.title)} · {minutes(next.minutes)}</p> : <p className="mt-2 text-sm leading-snug">Дальше: итоговый проект курса.</p>}
    {nextOpen ? <Tap onClick={() => go(practicePath(course.key, next.key))} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet px-3 text-sm font-semibold text-on-violet">Открыть урок {index + 2}<ArrowRight size={17} aria-hidden="true"/></Tap>
     : live ? <><p className="mt-2 text-xs leading-relaxed text-mute">Следующие уроки и итоговый проект входят в полную программу.</p><div className="mt-3"><CoursePrice course={live}/></div><CoursePaymentAction course={live}/></> : null}

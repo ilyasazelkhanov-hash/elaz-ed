@@ -200,6 +200,8 @@ test('course results read as one phrase after «Результат:» without a 
  }
  assert.equal(practiceResult({key: 'new', project: 'Личный набор: бриф и карта.'}), 'личный набор (бриф и карта)')
  assert.equal(practiceResult({key: 'new', project: 'Отчёт и слайды.'}), 'отчёт и слайды')
+ assert.equal(practiceResult({key: 'new', project: 'ИИ-помощник для писем.'}), 'ИИ-помощник для писем', 'an acronym keeps its case')
+ assert.equal(practiceResult({key: 'new', project: 'OpenCode: правка и проверка.'}), 'OpenCode (правка и проверка)', 'a product name keeps its case')
 })
 
 test('a lesson splits into its explanation, own assignment, criteria, check and a counted tools appendix', () => {

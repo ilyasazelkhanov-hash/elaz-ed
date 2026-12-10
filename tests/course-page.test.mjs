@@ -22,7 +22,7 @@ for (const file of ['screens/home/OGPractice.tsx', 'screens/home/CoursePayment.t
  try {compiled[file] = (await bundle.generate({format: 'cjs'})).output[0].code} finally {await bundle.close()}
 }
 
-function setup({access = false} = {}) {
+function setup({access = false, subtitle = 'Составишь бриф.'} = {}) {
  let frame
  const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]))
  const react = {
@@ -38,7 +38,7 @@ function setup({access = false} = {}) {
  const [first, second, third] = outline.lessons
  const lessons = outline.lessons.map((lesson, index) => ({key: lesson.key, id: 90 + index, title: lesson.title, minutes: lesson.minutes, free_preview: index === 0, completed: false}))
  const course = {id: 40, title: outline.title, practice_key: 'foundations', price_stars: 250, invite_unlock: 3, lessons: lessons.length, done: 0, access, request: null, practice_lessons: lessons}
- const card = {id: 90, kind: 'lesson', course_id: 40, title: first.title, subtitle: 'Составишь бриф.', published: true, free_preview: true, completed: false, minutes: first.minutes, quiz: [], xp: 20, body: '## Объяснение\n\nТекст.'}
+ const card = {id: 90, kind: 'lesson', course_id: 40, title: first.title, subtitle, published: true, free_preview: true, completed: false, minutes: first.minutes, quiz: [], xp: 20, body: '## Объяснение\n\nТекст.'}
  const events = []
  const state = {phase: 'ok', courses: [course], feed: [], me: {id: 7, invited: 0, xp: 0}, pop() {}, push() {}, toast() {}, guard() {}, async boot() {return 'ok'}, setMe() {}, markLessonCompleted() {}, setReward() {}}
  const useStore = selector => selector(state); useStore.getState = () => state; useStore.subscribe = () => () => {}
@@ -88,12 +88,13 @@ function setup({access = false} = {}) {
   return {...tree, props: {...tree.props, children: expand(tree.props.children)}}
  }
  const program = (source = 'course') => {const root = mount(load('screens/home/OGPractice.tsx').OGPractice, {path: '/og-practice/foundations', go() {}, source}); return expand(root.render())}
+ const catalog = () => expand(mount(load('screens/home/OGPractice.tsx').OGPractice, {path: '/og-practice', go() {}}).render())
  const lesson = (key, source = 'course') => {
   const outlineLesson = outline.lessons.find(item => item.key === key)
   const screen = mount(load('screens/home/OGPractice.tsx').SecurePracticeLesson, {course: outline, lesson: outlineLesson, go() {}, source})
   return screen
  }
- return {events, state, course, outline, first, second, third, program, lesson, expand}
+ return {events, state, course, outline, first, second, third, program, catalog, lesson, expand}
 }
 const nodes = tree => !tree || typeof tree !== 'object' ? [] : Array.isArray(tree) ? tree.flatMap(nodes) : [tree, ...nodes(tree.props?.children)]
 const text = tree => tree == null || typeof tree === 'boolean' ? '' : Array.isArray(tree) ? tree.map(text).join('') : typeof tree === 'object' ? text(tree.props?.children) : String(tree)
@@ -171,6 +172,21 @@ test('the end of the trial lesson names the next lesson and offers the price; a 
  assert.equal(nodes(tree).find(node => node.type === 'h1').props.children, h.third.title.replace(/^\d+\.\s*/, ''))
  assert.equal(nodes(tree).filter(node => node.type === 'Tap' && /К программе|Программа курса/.test(text(node))).length, 0, 'the reader header and window Back are the only exits')
  assert.ok(nodes(tree).some(node => node.type?.name === 'CoursePaymentAction'))
+})
+
+test('the trial line keeps ИИ and names at the start of a subtitle; a catalog card tells temporary access from a purchase', async () => {
+ for (const [subtitle, line] of [['ИИ поможет собрать бриф.', 'В этом уроке: ИИ поможет собрать бриф.'], ['OpenCode Desktop и первая правка.', 'В этом уроке: OpenCode Desktop и первая правка.']]) {
+  const h = setup({subtitle}), trial = h.lesson(h.first.key); trial.render(); await settle()
+  const end = nodes(trial.render().props.children).find(node => node.props?.['data-trial-end'])
+  assert.ok(text(end).includes(line), subtitle)
+  trial.unmount()
+ }
+ const h = setup({access: true})
+ const card = () => text(nodes(h.catalog()).find(node => node.props?.['data-og-course'] === 'foundations'))
+ assert.match(card(), /Доступ открыт/)
+ h.course.birthday_offer = {server_now: '2026-12-10T10:00:00Z', next_at: '2026-12-11T10:00:00Z', temporary: true}
+ assert.match(card(), /Бесплатно в честь дня рождения/)
+ assert.doesNotMatch(card(), /Доступ открыт/)
 })
 
 test('a course opened from a news post reports course_view and course_preview with source post', async () => {

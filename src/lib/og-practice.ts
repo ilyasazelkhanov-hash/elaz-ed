@@ -151,7 +151,8 @@ export function practiceResult(course: Pick<PracticeCourse, 'key' | 'project'>):
  const known = courseResults[course.key]
  if (known) return known
  const text = course.project.trim().replace(/\.$/, '').replace(/^([^:]{1,40}):\s*/, '$1 (').replace(/^(.+\([^)]*)$/, '$1)')
- return text.charAt(0).toLocaleLowerCase('ru') + text.slice(1)
+ // «Справка…» becomes «справка…», but ИИ, Godot or OpenCode at the start keep their case.
+ return /^[А-ЯЁ][а-яё]/.test(text) ? text.charAt(0).toLocaleLowerCase('ru') + text.slice(1) : text
 }
 
 export type PracticeSection = 'reading' | 'practice' | 'check' | 'resources'
