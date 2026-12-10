@@ -240,4 +240,8 @@ test('reading shortcuts open the matching segment; an older saved filter becomes
  const source = await readFile(new URL('../src/screens/home/blog-view.ts', import.meta.url), 'utf8')
  assert.match(source, /filter === 'saved' \? 'saved' : topic !== 'all' \? 'library' : 'news'/)
  assert.match(source, /next\.filter === 'saved' \? \{ \.\.\.next, section: 'saved', filter: 'new' \}/)
+ // Topics are guides: «Все темы» on Home opens «Разборы», «Все» next to the news block opens «Новости».
+ const home = await readFile(new URL('../src/screens/Home.tsx', import.meta.url), 'utf8')
+ assert.match(home, /aria-label="Все темы публикаций" onClick=\{\(\) => openBlogArchive\(\{ section: 'library' \}\)\}/)
+ assert.match(home, /aria-label="Открыть все новости"[^>]+onClick=\{\(\) => openBlogLibrary\(\)\}/)
 })
