@@ -112,6 +112,16 @@ test('a v5 lesson reads in steps: the verified interaction sits above tools and 
   nodes(nodes(tree).find(n => n.type === 'nav')).filter(n => n.type === 'button')[2].props.onClick()
   assert.deepEqual(reached, ['do'], 'the step list reports the reached step')
   assert.equal(nodes(render()).find(n => n.props?.['aria-current'] === 'step').props.children.at(-1), 'Сделать')
+  // Choosing a step moves keyboard focus to its heading, without a second scroll.
+  const focused = []
+  for (const section of nodes(render()).filter(n => n.props?.['data-practice-step'])) {
+   const heading = nodes(section).find(n => n.type === 'h3')
+   assert.equal(heading.props.tabIndex, -1, 'the step heading can take focus')
+   const title = {focus: options => focused.push([section.props['data-practice-step'], options])}
+   section.props.ref({closest: () => null, scrollIntoView() {}, querySelector: selector => selector === '.og-reader-step-title' ? title : null})
+  }
+  nodes(nodes(render()).find(n => n.type === 'nav')).filter(n => n.type === 'button')[3].props.onClick()
+  assert.deepEqual(focused, [['check', {preventScroll: true}]])
  } finally {delete globalThis.__readerLife}
 })
 

@@ -71,6 +71,7 @@
 .og-reader-step{margin-top:24px;scroll-margin-top:34px}
 .og-reader-stepped .og-reader-content .prose-ed>:first-child{margin-top:0}
 .og-reader-step-title{display:flex;flex-direction:column;gap:4px;margin:0 4px 12px;font-family:var(--font-display);font-size:20px;font-weight:600;line-height:1.2}
+.og-reader-step-title:focus{outline:none}.og-reader-step-title:focus-visible{outline:2px solid var(--color-violet);outline-offset:4px;border-radius:6px}
 .og-reader-step-title span{font-family:var(--font-sans);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--color-violet)}
 .og-reader-stepped .og-reader-step .og-reader-content{border-radius:21px;padding-top:20px;padding-bottom:22px}
 .og-reader-stepped .og-reader-step .og-reader-content+.og-reader-work,.og-reader-work+.og-reader-content{margin-top:12px}

@@ -82,7 +82,10 @@ function Reader({course, lesson, index, total, userId, children, resumeStep, onS
  }
  const jump = (step: PracticeStep) => {
   reach(step)
-  scrollToStep(sections.current[step])
+  const node = sections.current[step]
+  scrollToStep(node)
+  // Keyboard and screen reader users continue from the step they chose, not from the step list.
+  node?.querySelector<HTMLElement>('.og-reader-step-title')?.focus({preventScroll: true})
  }
  // Resume where the learner stopped. Markdown and the verified interaction arrive after the first frame and
  // push the step down, so the scroll repeats until nothing above is loading and the position holds still,
@@ -155,7 +158,7 @@ function Reader({course, lesson, index, total, userId, children, resumeStep, onS
   </header>
   {steps.length > 1 && <nav className="og-reader-steps" aria-label="Шаги урока"><ol>{steps.map((step, number) => <li key={step}><button type="button" aria-current={active === step ? 'step' : undefined} onClick={() => jump(step)}><span aria-hidden="true">{number + 1}</span>{practiceStepTitles[step]}</button></li>)}</ol></nav>}
   {steps.map((step, number) => <section key={step} ref={node => { sections.current[step] = node }} id={`${base}-${step}`} className="og-reader-step" data-practice-step={step} aria-labelledby={`${base}-${step}-title`}>
-   <h3 id={`${base}-${step}-title`} className="og-reader-step-title"><span>Шаг {number + 1} из {steps.length}</span>{practiceStepTitles[step]}</h3>
+   <h3 id={`${base}-${step}-title`} tabIndex={-1} className="og-reader-step-title"><span>Шаг {number + 1} из {steps.length}</span>{practiceStepTitles[step]}</h3>
    {body(step)}
   </section>)}
   {children && <div className="og-reader-completion" data-og-completion>{children}</div>}
