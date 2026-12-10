@@ -203,6 +203,9 @@ test('the warmup landing carries the tag and the campaign code into the bot link
   `https://t.me/elazart_bot?start=open_${'a'.repeat(47)}_srcig_k3fa1`, `https://t.me/elazart_bot?start=open_${'a'.repeat(53)}_srcig`, 'https://t.me/elazart_bot?start=g_warmup_k9999',
  ])
  assert.deepEqual(runPageScript({search: '?k=3fa1', hrefs: hrefs.slice(0, 3)}), ['https://t.me/elazart_bot?start=g_warmup_k3fa1', 'https://t.me/elazart_bot?start=k3fa1', '/start?k=3fa1'])
+ // The app and ad_links accept lower case only, so a code typed in capitals is not lost on the way.
+ assert.deepEqual(runPageScript({search: '?s=IG&k=3FA1', hrefs: hrefs.slice(0, 3)}), ['https://t.me/elazart_bot?start=g_warmup_srcig_k3fa1', 'https://t.me/elazart_bot?start=srcig_k3fa1', '/start?s=ig&k=3fa1'])
+ assert.deepEqual(runPageScript({search: '?k=3f-a1', hrefs: hrefs.slice(0, 1)}), hrefs.slice(0, 1), 'a code outside the alphabet is dropped')
  for (const href of runPageScript({search: '?s=ig&k=ab12cd', hrefs})) {
   const start = /\?start=(.+)$/.exec(href)?.[1]
   if (start) assert.ok(start.length <= START_PARAM_LIMIT, href)
