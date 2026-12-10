@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLearningRequest } from '../../lib/learning-scope'
+import { useLearningRequest } from '../../lib/academy-scope'
 import { openLink } from '../../lib/tg'
 import { Tap } from '../../ui'
 

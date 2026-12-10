@@ -1,7 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { academyEntry } from '../src/lib/academy-entry.ts'
+import vm from 'node:vm'
+import { fileURLToPath } from 'node:url'
+import React from 'react'
+import * as jsxRuntime from 'react/jsx-runtime'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { rolldown } from 'rolldown'
+import { academyEntry, academyRoute } from '../src/lib/academy-entry.ts'
 import { academyProgramPreview, academyPreviewTitles } from '../src/lib/academy-programs.ts'
 import { createAcademyEngine } from '../src/lib/academy-domain.ts'
 import { requestAcademyApi } from '../src/lib/academy-transport.ts'
@@ -114,8 +120,57 @@ test('Telegram opens Academy catalog or specific courses, alongside existing URL
   assert.equal(academyEntry('', '/', 'academy_ENG-201'), '/academy/courses/ENG-201')
   assert.equal(academyEntry('#/academy/courses/DT-101', '/', 'academy'), '/academy/courses/DT-101')
   assert.equal(academyEntry('', '/academy/courses/VC-101', ''), '/academy/courses/VC-101')
-  for (const value of ['academy_admin','academy_X-101','academy_CORE-301','l12','c2']) assert.equal(academyEntry('', '/', value), null)
+  for (const value of ['academy_admin','academy_X-101','academy_CORE-301','course_admin','course_X-101','l12','c2']) assert.equal(academyEntry('', '/', value), null)
   assert.equal(academyEntry('#/academyevil', '/academy-evil', ''), null)
+})
+
+test('old Academy links under /courses and course_* open the AI Academy window, OG course routes stay in OG', () => {
+  assert.equal(academyEntry('', '/', 'course_VC-101'), '/academy/courses/VC-101')
+  assert.equal(academyEntry('#/courses/VC-101', '/', ''), '/academy/courses/VC-101')
+  assert.equal(academyEntry('#/courses/catalog', '/', ''), '/academy')
+  assert.equal(academyEntry('', '/courses/VC-101', ''), '/academy/courses/VC-101')
+  for (const [legacy, route] of [['/courses/courses/VC-101', '/academy/courses/VC-101'], ['/courses/lessons/CORE-000-M1-L1', '/academy/lessons/CORE-000-M1-L1'], ['/courses/read/CORE-000-M1-L1', '/academy/read/CORE-000-M1-L1'], ['/courses/my-learning', '/academy/my-learning'], ['/courses/library', '/academy/library'], ['/courses/admin', '/academy/admin'], ['/courses/directions/VC', '/academy/directions/VC'], ['/courses/projects/x', '/academy/projects/x']]) assert.equal(academyRoute(legacy), route, legacy)
+  for (const og of ['/courses', '/courses/start', '/courses/start/first-request', '/courses/og-practice', '/courses/og-practice/text/prompt-brief', '/courses/unknown', '/blog/42']) assert.equal(academyRoute(og), null, og)
+  for (const hash of ['#/courses/og-practice', '#/courses/start/warmup']) assert.equal(academyEntry(hash, '/', ''), null, hash)
+})
+
+async function renderAcademyWindow(path, modules = {}) {
+  const bundle = await rolldown({ input: fileURLToPath(new URL('../src/screens/academy/CourseWindow.tsx', import.meta.url)), external: (_id, parent) => !!parent, transform: { jsx: { runtime: 'automatic' } } })
+  let code
+  try { code = (await bundle.generate({ format: 'cjs' })).output[0].code } finally { await bundle.close() }
+  const module = { exports: {} }, stub = name => ({ [name]: () => null })
+  const known = {
+    react: React, 'react/jsx-runtime': jsxRuntime, 'lucide-react': { ArrowLeft: () => null, BookOpen: () => null },
+    '../../lib/academy-scope': { LearningProvider: ({ children }) => children },
+    '../../lib/academy-routes': await import('../src/lib/academy-routes.ts'),
+    '../../store': { useStore: Object.assign(select => select({ stack: [] }), { getState: () => ({ pop() {} }), setState() {} }) },
+    '../../lib/app-navigation': { backWithinApp: fallback => fallback() },
+    '../../ui': { Tap: ({ children, ...props }) => React.createElement('button', props, children) },
+    './shared': { Empty: ({ title }) => React.createElement('p', null, title), useAcademy: () => ({ data: null }) },
+    '../../academy.css': {}, ...modules,
+  }
+  vm.runInNewContext(code, { module, exports: module.exports, window: { addEventListener() {}, removeEventListener() {} }, require(name) { if (!(name in known)) throw Error(`Unexpected import ${name}`); return known[name] } })
+  return renderToStaticMarkup(React.createElement(module.exports.AcademyCourseWindow, { path }))
+}
+
+test('the real Academy window is titled AI Academy, not «Курсы», and its catalog keeps its own filters', async () => {
+  for (const [path, area] of [['/academy/courses/VC-101', 'Программа курса'], ['/academy', ''], ['/academy/lessons/CORE-000-M1-L1', 'Урок курса'], ['/academy/admin', 'Студия']]) {
+    const html = await renderAcademyWindow(path)
+    assert.match(html, /aria-label="AI Academy"/)
+    assert.match(html, /<p class="[^"]*font-display[^"]*">AI Academy/)
+    if (area) assert.match(html, new RegExp(area))
+    assert.doesNotMatch(html, />Курсы</)
+  }
+  assert.match(await renderAcademyWindow('/academy'), /aria-label="Моё обучение в AI Academy"/)
+  // Перенесено из tests/course-pathways.test.mjs: каталог Academy живёт в src/screens/academy/catalog.
+  const catalog = await readFile(new URL('../src/screens/academy/catalog/Catalog.tsx', import.meta.url), 'utf8')
+  assert.match(catalog, /setQ\(''\);setTopic\('Все'\);setLevel\('all'\)/)
+  assert.doesNotMatch(catalog, /code\.endsWith\(/)
+  assert.match(catalog, /onClick=\{\(\)=>go\(`/)
+  // Окно Academy подключается лениво из двери src/screens/Academy.tsx; демо Академии остаётся в /academy/demo.
+  const door = await readFile(new URL('../src/screens/Academy.tsx', import.meta.url), 'utf8')
+  assert.match(door, /lazy\(\(\) => import\('\.\/academy\/CourseWindow'\)/)
+  assert.match(door, /isAcademySample\(path\)/)
 })
 
 test('malformed server responses fall back only to public programs', async () => {

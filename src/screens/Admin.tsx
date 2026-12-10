@@ -1,8 +1,10 @@
-import { ChartNoAxesColumn, ChevronLeft, ChevronRight, Eye, Gift, GraduationCap, Heart, KeyRound, LibraryBig, Newspaper, Plus, Search, Sparkles } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumn, ChevronLeft, ChevronRight, Eye, Gift, GraduationCap, Heart, KeyRound, LibraryBig, Newspaper, Plus, Search, Sparkles } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../lib/api'
 import { editorialReviewLabel, editorialReviewStatus } from '../lib/editorial'
+import { ogPracticeCourses } from '../lib/og-practice'
+import { lessonsWord, plural } from '../lib/game'
 import { inTelegram } from '../lib/tg'
 import type { AdminContentScope, AdminStats, Lesson } from '../lib/types'
 import { useStore } from '../store'
@@ -42,12 +44,25 @@ function deliveryLabel(lesson: Lesson) {
 const sections={
  blog:{title:'Блог',hint:'Новости и статьи: текст, обложка, категория, продвижение и публикация.',create:'Новая публикация'},
  stories:{title:'Сторис',hint:'Короткие истории: слайды, оформление, XP за просмотр и публикация.',create:'Новая сторис'},
- legacy:{title:'Архивные уроки',hint:'Уроки старых курсов. Их доступы и результаты сохранены; актуальные программы находятся в «Материалах курсов».',create:''},
+ legacy:{title:'Архивные уроки',hint:'Уроки старых курсов. Их доступы и результаты сохранены. Актуальные курсы OG перечислены в разделе «Курсы OG».',create:''},
 } as const
+
+/** Курсы OG только для чтения: тексты уроков живут в репозитории, а не в админке. */
+function OgCourses(){
+ const push=useStore(s=>s.push)
+ return <details className="group mx-5 mt-3 rounded-2xl border border-line bg-card" data-og-courses><summary tabIndex={0} className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-violet/15 text-violet"><BookOpen size={22} aria-hidden="true"/></span><span className="min-w-0 flex-1"><span className="block text-base font-semibold">Курсы OG</span><span className="mt-1 block text-[13px] leading-relaxed text-mute">{ogPracticeCourses.length} {plural(ogPracticeCourses.length,['курс','курса','курсов'])} с практикой, только просмотр</span></span><ChevronRight size={18} className="shrink-0 text-faint group-open:rotate-90" aria-hidden="true"/></summary>
+  <section aria-label="Курсы OG: список" className="border-t border-line p-3">
+   <div className="space-y-2 px-1 text-[13px] leading-relaxed text-mute"><p>Уроки курсов OG правятся в репозитории, а не в админке.</p><p>Тексты уроков:<code className="block break-words text-ink">content/ai-practice-2026-10-25</code></p><p>Как править урок:<code className="block break-words text-ink">docs/playbooks/edit-og-lesson.md</code></p></div>
+   <ul className="mt-3 divide-y divide-line">{ogPracticeCourses.map(course=><li key={course.key}><Tap onClick={()=>push({type:'learning',path:`/courses/og-practice/${course.key}`})} className="flex min-h-14 w-full items-center gap-3 py-2 text-left"><span aria-hidden="true" className="text-xl">{course.emoji}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{course.title}</span><span className="mt-0.5 block text-xs text-mute">{course.lessons.length} {lessonsWord(course.lessons.length)} · {course.key}</span></span><ChevronRight size={16} className="shrink-0 text-faint" aria-hidden="true"/></Tap></li>)}</ul>
+  </section>
+ </details>
+}
 
 /** Blog, stories and old course lessons have distinct lists and editor settings. */
 export function AdminScreen({scope}:{scope?:AdminContentScope}) {
  const push=useStore(s=>s.push),stackSize=useStore(s=>s.stack.length)
+ // Студия Academy проверяет права на своём сервере; в админку OG попадает только администратор.
+ const academyStudio=useStore(s=>!!s.me?.is_admin)
  const {guard,toast}=useStore.getState()
  const [lessons,setLessons]=useState<Lesson[]>([]),[stats,setStats]=useState<AdminStats|null>(null)
  const [query,setQuery]=useState(''),[search,setSearch]=useState(''),[cursor,setCursor]=useState<number|null>(null),[next,setNext]=useState<number|null>(null)
@@ -81,11 +96,12 @@ export function AdminScreen({scope}:{scope?:AdminContentScope}) {
    <section aria-label="Разделы контента" className="mt-5 space-y-3 px-5">
     <AdminLink title="Блог" hint="Найти, изменить или снять публикацию" icon={Newspaper} onClick={()=>push({type:'admin-content',scope:'blog'})}/>
     <AdminLink title="Сторис" hint="Хайлайты и короткие истории" icon={Sparkles} onClick={()=>push({type:'admin-content',scope:'stories'})}/>
-    <AdminLink title="Материалы курсов" hint="Программы → модули → уроки. Объяснения, практика, задания и проверка работ." icon={GraduationCap} onClick={()=>push({type:'learning',path:'/courses/admin'})}/>
    </section>
+   <OgCourses/>
    <details className="mx-5 mt-5 rounded-2xl border border-line bg-card"><summary tabIndex={0} className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold">Статистика приложения</summary><section aria-label="Статистика" className="grid grid-cols-2 gap-2 p-3">{[['Всего',stats?.users],['Подписаны',stats?.subscribed],['За сутки',stats?.active],['Пройдено',stats?.completions]].map(([label,value])=><div key={String(label)} className="rounded-[18px] border border-line bg-card p-3"><p className="font-display text-[17px] font-semibold">{value??'-'}</p><p className="mt-1 text-xs text-mute">{label}</p></div>)}</section></details>
    <section aria-label="Инструменты администратора" className="mt-5 space-y-2 px-5"><h2 className="mb-3 text-sm font-semibold text-mute">Управление приложением</h2><AdminLink title="Доступы" hint="Открыть курс человеку по логину в Telegram" icon={KeyRound} onClick={()=>push({type:'access-admin'})}/><AdminLink title="Аналитика" hint="Активность, публикации и обучение" icon={ChartNoAxesColumn} onClick={()=>push({type:'analytics'})}/><AdminLink title="Адвент" hint="Двери по дням, коды и погашения" icon={Gift} onClick={()=>push({type:'advent-admin'})}/></section>
    <details className="mx-5 mt-5 rounded-2xl border border-line"><summary tabIndex={0} className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold">Архивные курсы и доступы</summary><section aria-label="Архив" className="space-y-2 p-3"><AdminLink title="Архив курсов и заявки" hint="Старые программы, оплаты и выданные доступы" icon={LibraryBig} onClick={()=>push({type:'courses-admin'})}/><AdminLink title="Архивные уроки" hint="Редактирование материалов старых курсов" icon={LibraryBig} onClick={()=>push({type:'admin-content',scope:'legacy'})}/></section></details>
+   {academyStudio&&<section aria-label="Другие продукты" className="mt-5 space-y-2 px-5"><h2 className="mb-3 text-sm font-semibold text-mute">Другие продукты</h2><AdminLink title="AI Academy: студия" hint="Отдельный продукт со своим каталогом и учениками. Программы, модули, уроки и проверка работ Academy. Курсы OG здесь не меняются." icon={GraduationCap} onClick={()=>push({type:'academy',path:'/academy/admin'})}/></section>}
   </>:<section aria-label={`${info!.title}: управление`} className="mt-4 px-5">
    <p className="text-sm leading-relaxed text-mute">{info!.hint}</p>
    {scope!=='legacy'&&<Tap onClick={()=>push({type:'editor',lesson:null,kind:scope==='stories'?'story':'lesson'})} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-[18px] bg-violet px-4 text-sm font-semibold text-on-violet"><Plus size={18}/>{info!.create}</Tap>}

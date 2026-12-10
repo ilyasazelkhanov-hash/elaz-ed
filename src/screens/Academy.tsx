@@ -1,8 +1,8 @@
 import { ArrowLeft, BookOpen, GraduationCap, LibraryBig, Settings2 } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { useEffect, useRef } from 'react'
-import { LearningProvider } from '../lib/learning-scope'
-import { learningPath, learningUrl } from '../lib/learning-entry'
+import { lazy, Suspense, useEffect, useRef } from 'react'
+import { LearningProvider } from '../lib/academy-scope'
+import { academyPath, academyUrl, isAcademySample } from '../lib/academy-routes'
 import { useStore } from '../store'
 import { backWithinApp } from '../lib/app-navigation'
 import { Tap } from '../ui'
@@ -16,19 +16,24 @@ import { useAcademy } from './academy/shared'
 import { Catalog, Course, Library } from './academy/Catalog'
 import { Lesson, MyLearning } from './academy/Learning'
 
+// Настоящая AI Academy (#/academy/..., старые #/courses/<раздел Academy>) грузится отдельным чанком.
+const AcademyCourseWindow = lazy(() => import('./academy/CourseWindow').then((m) => ({ default: m.AcademyCourseWindow })))
+
 function decode(value: string) { try { return decodeURIComponent(value) } catch { return value } }
 export function AcademyScreen({ path }: { path?: string }) {
+  if (!isAcademySample(path)) return <Suspense fallback={<p role="status" className="px-5 text-sm text-mute" style={{ paddingTop: 'calc(var(--top) + 20px)' }}>Загружаем AI Academy…</p>}><AcademyCourseWindow path={path}/></Suspense>
+  // Демо Академии: четыре вводных занятия с локальным прогрессом (#/academy/demo/...).
   return <LearningProvider demo={true}><LearningScreen initialPath={path} demo={true}/></LearningProvider>
 }
 function LearningScreen({ initialPath, demo }: { initialPath?: string; demo: boolean }) {
-  const normalize=(value='')=>learningPath(value,demo)
+  const normalize=(value='')=>academyPath(value,demo)
   const path = normalize(initialPath || '')
   const locale = useAcademyLocale(), t = useAcademyTranslation()
   const locales = supportedAcademyLocales()
   const permissions = useAcademy('permissions').data
   const skills = useAcademy('skills').data
   const pop = useStore((s) => s.pop), isAdmin = useStore((s) => !demo && s.me?.is_admin), reduced = useReducedMotion(), scroller = useRef<HTMLDivElement>(null)
-  function go(next: string) { const value = next === '/courses' ? '' : next.replace(/\/$/,''); if (value === path) return; useStore.setState(s=>({stack:s.stack.map((o,i)=>i===s.stack.length-1&&o.type==='academy'?{...o,path:learningUrl(value,demo)}:o)})) }
+  function go(next: string) { const value = next === '/courses' ? '' : next.replace(/\/$/,''); if (value === path) return; useStore.setState(s=>({stack:s.stack.map((o,i)=>i===s.stack.length-1&&o.type==='academy'?{...o,path:academyUrl(value,demo)}:o)})) }
   function back() { backWithinApp(() => { if (path) go(''); else pop() }) }
   useEffect(() => { const listener = () => back(); const event=demo?'og:academy-back':'og:courses-back'; window.addEventListener(event, listener); return () => window.removeEventListener(event, listener) })
   useEffect(() => { scroller.current?.scrollTo({ top: 0, behavior: 'instant' }); scroller.current?.focus({ preventScroll: true }) }, [path])

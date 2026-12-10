@@ -1,0 +1,372 @@
+{
+ "about": "Замороженные нарушения границ зон на 5637788 (9 декабря 2026). Записи могут только убывать. Каждая запись обязана иметь reason: почему связь существует и куда её убрать. Новая запись только по решению владельца. Подробнее: docs/architecture/ZONES.md.",
+ "imports": [
+  {
+   "rule": "import",
+   "from": "src/lib/experience.ts",
+   "to": "src/platform-kit/app.config.json",
+   "kind": "lazy",
+   "reason": "Экран «Клуб OG» лениво берёт конфигурацию кита при демо или VITE_PLATFORM_ENABLED (SEPARATION-7). Цель: читать клуб только через адаптер src/PlatformSpace.tsx."
+  },
+  {
+   "rule": "import",
+   "from": "src/lib/experience.ts",
+   "to": "src/platform-kit/src/platform/client.ts",
+   "kind": "lazy",
+   "reason": "Экран «Клуб OG» лениво берёт клиент кита при демо или VITE_PLATFORM_ENABLED (SEPARATION-7). Цель: читать клуб только через адаптер src/PlatformSpace.tsx."
+  },
+  {
+   "rule": "import",
+   "from": "src/lib/game.ts",
+   "to": "src/lib/types.ts",
+   "kind": "type",
+   "reason": "shared-файл game.ts берёт тип GradientName из типов OG. Связь только на уровне типов, во время выполнения её нет. Цель: перенести тип в shared."
+  },
+  {
+   "rule": "import",
+   "from": "src/platform-kit/src/screens/Detail.tsx",
+   "to": "src/lib/plain-dashes.ts",
+   "kind": "static",
+   "reason": "Копию кита правили из OG, она стала форком (SEPARATION-8). Цель: перенести plain-dashes в Azelkhanov-master и прийти сюда через sync-og."
+  },
+  {
+   "rule": "import",
+   "from": "src/platform-kit/src/screens/Industry.tsx",
+   "to": "src/showcase.css",
+   "kind": "static",
+   "reason": "Копию кита правили из OG, она стала форком (SEPARATION-8). Цель: перенести стили витрин внутрь кита через Azelkhanov-master и sync-og."
+  },
+  {
+   "rule": "import",
+   "from": "src/screens/academy/catalog/Catalog.tsx",
+   "to": "src/lib/course-pathways.ts",
+   "kind": "static",
+   "reason": "Каталог, программа и карточка Academy переехали из src/screens/courses в src/screens/academy/catalog (P1-13), связь та же, что была заморожена на 5637788: выбор маршрута и простые описания курсов берутся из кода OG (SEPARATION-3). Цель: своя копия описаний и маршрута в Academy или общий модуль в shared."
+  },
+  {
+   "rule": "import",
+   "from": "src/screens/academy/catalog/Catalog.tsx",
+   "to": "src/screens/courses/CoursePathway.tsx",
+   "kind": "static",
+   "reason": "Каталог, программа и карточка Academy переехали из src/screens/courses в src/screens/academy/catalog (P1-13), связь та же, что была заморожена на 5637788: выбор маршрута и простые описания курсов берутся из кода OG (SEPARATION-3). Цель: своя копия описаний и маршрута в Academy или общий модуль в shared."
+  },
+  {
+   "rule": "import",
+   "from": "src/screens/academy/catalog/CourseCard.tsx",
+   "to": "src/lib/knowledge.ts",
+   "kind": "static",
+   "reason": "Каталог, программа и карточка Academy переехали из src/screens/courses в src/screens/academy/catalog (P1-13), связь та же, что была заморожена на 5637788: выбор маршрута и простые описания курсов берутся из кода OG (SEPARATION-3). Цель: своя копия описаний и маршрута в Academy или общий модуль в shared."
+  },
+  {
+   "rule": "import",
+   "from": "src/screens/academy/catalog/Program.tsx",
+   "to": "src/lib/knowledge.ts",
+   "kind": "static",
+   "reason": "Каталог, программа и карточка Academy переехали из src/screens/courses в src/screens/academy/catalog (P1-13), связь та же, что была заморожена на 5637788: выбор маршрута и простые описания курсов берутся из кода OG (SEPARATION-3). Цель: своя копия описаний и маршрута в Academy или общий модуль в shared."
+  },
+  {
+   "rule": "import",
+   "from": "src/screens/Profile.tsx",
+   "to": "src/lib/mock.ts",
+   "kind": "lazy",
+   "reason": "Кнопка сброса демо в профиле лениво вызывает resetDemo напрямую (SEPARATION-12). Цель: отдавать сброс через src/lib/api.ts, единственную дверь в демо."
+  },
+  {
+   "rule": "import",
+   "from": "supabase/functions/api/index.ts",
+   "to": "supabase/functions/_shared/gateway.ts",
+   "kind": "lazy",
+   "reason": "Вебхук бота OG лениво вызывает мост мастера (SEPARATION-9). Цель: модули мастера в supabase/functions/_master, мост только при OG_PLATFORM_ENABLED."
+  },
+  {
+   "rule": "import",
+   "from": "supabase/functions/api/index.ts",
+   "to": "supabase/functions/_shared/handler.ts",
+   "kind": "lazy",
+   "reason": "Вебхук бота OG лениво вызывает мост мастера (SEPARATION-9). Цель: модули мастера в supabase/functions/_master, мост только при OG_PLATFORM_ENABLED."
+  },
+  {
+   "rule": "import",
+   "from": "supabase/functions/api/index.ts",
+   "to": "supabase/functions/api/academy-files.ts",
+   "kind": "static",
+   "reason": "Маршруты /academy и /academy_public живут в функции OG api, выпуск api выпускает и Academy (SEPARATION-9). Цель по решению владельца: отдельная функция academy-api."
+  },
+  {
+   "rule": "import",
+   "from": "supabase/functions/api/index.ts",
+   "to": "supabase/functions/api/academy.ts",
+   "kind": "static",
+   "reason": "Маршруты /academy и /academy_public живут в функции OG api, выпуск api выпускает и Academy (SEPARATION-9). Цель по решению владельца: отдельная функция academy-api."
+  },
+  {
+   "rule": "master-standalone",
+   "from": "Azelkhanov-master/tests/academy-example.mjs",
+   "to": "content/ai-academy/authored/VC-101.json",
+   "kind": "static",
+   "reason": "Ручная браузерная проверка Academy в мастере работает только внутри монорепозитория OG и не входит в npm test мастера. Цель: перенести её в OG или дать мастеру свои данные и зависимости."
+  },
+  {
+   "rule": "master-standalone",
+   "from": "Azelkhanov-master/tests/academy-example.mjs",
+   "to": "package.json",
+   "kind": "static",
+   "reason": "Ручная браузерная проверка Academy в мастере работает только внутри монорепозитория OG и не входит в npm test мастера. Цель: перенести её в OG или дать мастеру свои данные и зависимости."
+  },
+  {
+   "rule": "master-standalone",
+   "from": "Azelkhanov-master/tests/academy-server-browser.mjs",
+   "to": "package.json",
+   "kind": "static",
+   "reason": "Ручная браузерная проверка Academy в мастере работает только внутри монорепозитория OG и не входит в npm test мастера. Цель: перенести её в OG или дать мастеру свои данные и зависимости."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/api-deadlines.test.mjs",
+   "to": "src/lib/academy-transport.ts",
+   "kind": "static",
+   "reason": "Группа OG test:review-resilience проверяет сроки запросов и для транспорта Academy. Цель: перенести проверку Academy в test:academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/api-deadlines.test.mjs",
+   "to": "src/lib/academy-types.ts",
+   "kind": "static",
+   "reason": "Группа OG test:review-resilience проверяет сроки запросов и для транспорта Academy. Цель: перенести проверку Academy в test:academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/api-deadlines.test.mjs",
+   "to": "src/lib/academy.ts",
+   "kind": "static",
+   "reason": "Группа OG test:review-resilience компилирует движок Academy, чтобы проверить сроки её запросов. Найдено по строке пути в тесте. Цель: перенести проверку Academy в test:academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/api/rate-limit-database.test.mjs",
+   "to": "supabase/migrations/20261016195015_az_master.sql",
+   "kind": "static",
+   "reason": "Тест OG поднимает az_rate_limit из миграции мастера, потому что API OG его вызывает (SEPARATION-2). Уйдёт вместе с переходом на og_rate_limit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/course-pathways.test.mjs",
+   "to": "content/ai-academy/catalog.public.json",
+   "kind": "static",
+   "reason": "Тест маршрутов курсов проверяет каталог Academy рядом с маршрутами OG (SEPARATION-3). Цель: разделить тест после переезда каталога Academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/knowledge.test.mjs",
+   "to": "content/ai-academy/course-directory.json",
+   "kind": "static",
+   "reason": "Связи знаний OG сверяются со справочником курсов Academy. Цель: решить, нужен ли OG этот справочник, или перенести проверку в test:academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/og-academy-bridge-draft.test.mjs",
+   "to": "content/ai-academy/catalog.learning.json",
+   "kind": "static",
+   "reason": "Черновик моста OG и Academy (неактивный) сверяет ссылки на уроки с каталогом Academy в группе OG test:og-lesson-interactions. Цель: перенести сверку в test:academy или убрать вместе с черновиком."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-industry-links.test.mjs",
+   "to": "src/platform-kit/src/platform/industries.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-industry-links.test.mjs",
+   "to": "src/platform-kit/src/platform/industry-scenarios.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-learning-resilience.test.mjs",
+   "to": "src/platform-kit/src/platform/action-queue.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-learning-resilience.test.mjs",
+   "to": "src/platform-kit/src/platform/learning-draft.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-learning-resilience.test.mjs",
+   "to": "src/platform-kit/src/platform/quiz-session.ts",
+   "kind": "lazy",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-learning-resilience.test.mjs",
+   "to": "src/platform-kit/src/platform/store.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-modal-focus.test.mjs",
+   "to": "src/platform-kit/src/components/modal-focus.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-modal-focus.test.mjs",
+   "to": "src/platform-kit/src/components/ui.tsx",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-operations-loading.test.mjs",
+   "to": "src/platform-kit/src/platform/latest-request.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-operations-loading.test.mjs",
+   "to": "src/platform-kit/src/screens/Operations.tsx",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-upload-story.test.mjs",
+   "to": "src/platform-kit/src/platform/story-playback.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-upload-story.test.mjs",
+   "to": "src/platform-kit/src/platform/upload-validation.ts",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:learning-resilience или test:review-resilience. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/platform-upload-story.test.mjs",
+   "to": "src/platform-kit/src/screens/Games.tsx",
+   "kind": "static",
+   "reason": "Тест копии кита входит в смешанную группу OG test:review-resilience и читает экран кита по строке пути. Цель: перенести файл в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/post-navigation.test.mjs",
+   "to": "src/screens/academy/Learning.tsx",
+   "kind": "static",
+   "reason": "Тест навигации публикаций OG заодно проверяет черновик задания Academy. Цель: перенести эту часть в test:academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/profile-settings.test.mjs",
+   "to": "supabase/migrations/20261028091000_academy_version_policy.sql",
+   "kind": "static",
+   "reason": "Тест завершения урока OG сверяет, что Academy пишет прогресс в aa_progress. Цель: перенести эту сверку в test:academy."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/story-browser-bindings.test.mjs",
+   "to": "src/platform-kit/src/platform/use-story-playback.ts",
+   "kind": "static",
+   "reason": "Группа OG test:review-resilience проверяет одинаковое поведение историй в OG и в копии кита, читает файл кита по строке пути. Цель: часть про кит перенести в группу зоны platform-kit."
+  },
+  {
+   "rule": "test-og",
+   "from": "tests/unit/learning-drafts.test.mjs",
+   "to": "src/screens/academy/Quiz.tsx",
+   "kind": "static",
+   "reason": "Общая логика черновиков проверяется на квизе OG и квизе Academy в одной группе OG. Цель: часть про Academy перенести в test:academy."
+  }
+ ],
+ "data": [
+  {
+   "file": "supabase/functions/api/index.ts",
+   "object": "az_og_progress_summary",
+   "reason": "boot и top OG при OG_PLATFORM_ENABLED читают сводку клуба из функций мастера (R-86). Без флага вызова нет. Цель: функция OG или чтение через API мастера."
+  },
+  {
+   "file": "supabase/functions/api/index.ts",
+   "object": "az_og_progress_top",
+   "reason": "boot и top OG при OG_PLATFORM_ENABLED читают сводку клуба из функций мастера (R-86). Без флага вызова нет. Цель: функция OG или чтение через API мастера."
+  },
+  {
+   "file": "supabase/functions/api/index.ts",
+   "object": "az_rate_limit",
+   "reason": "Публичный маршрут academy_public ограничивает частоту функцией мастера (SEPARATION-2). Цель: своя миграция og_rate_limit, затем выпуск Edge."
+  },
+  {
+   "file": "supabase/functions/api/request-guards.ts",
+   "object": "az_rate_limit",
+   "reason": "Ядро OG ограничивает частоту каждого подписанного запроса функцией мастера (SEPARATION-2). Цель: своя миграция og_rate_limit, затем выпуск Edge."
+  }
+ ],
+ "migrations": [],
+ "demoLinks": [
+  {
+   "file": "scripts/academy-prerender.mjs",
+   "text": "/?demo#/academy/demo",
+   "reason": "Публичные страницы Academy ведут в демо: «Курсы OG» и «Демо Академии» (SEPARATION-1). Цель: убрать ссылки в демо с публичных страниц."
+  },
+  {
+   "file": "scripts/academy-prerender.mjs",
+   "text": "/?demo#/courses",
+   "reason": "Публичные страницы Academy ведут в демо: «Курсы OG» и «Демо Академии» (SEPARATION-1). Цель: убрать ссылки в демо с публичных страниц."
+  },
+  {
+   "file": "scripts/expert-prerender.mjs",
+   "text": "/?platform=&demo=&mode=academy&industry=expert",
+   "reason": "Витрины «Для бизнеса» на странице автора открывают демо клуба с отраслью. Это продажа услуг автора, ссылка намеренная."
+  },
+  {
+   "file": "scripts/expert-prerender.mjs",
+   "text": "/?platform=&demo=&mode=club&industry=coffee",
+   "reason": "Витрины «Для бизнеса» на странице автора открывают демо клуба с отраслью. Это продажа услуг автора, ссылка намеренная."
+  },
+  {
+   "file": "scripts/expert-prerender.mjs",
+   "text": "/?platform=&demo=&mode=team&industry=company",
+   "reason": "Витрины «Для бизнеса» на странице автора открывают демо клуба с отраслью. Это продажа услуг автора, ссылка намеренная."
+  },
+  {
+   "file": "scripts/free-start-prerender.mjs",
+   "text": "/?demo#",
+   "reason": "Бесплатный старт вне Telegram: кнопка «Попробовать в браузере» ведёт в демо (SEPARATION-1). Допустимо только для бесплатного старта."
+  },
+  {
+   "file": "src/lib/experience.ts",
+   "text": "searchParams.set('demo'",
+   "reason": "openShowcase открывает бизнес-витрины мастера в демо-режиме. Ссылка намеренная (SEPARATION-7)."
+  },
+  {
+   "file": "src/lib/outside-entry.ts",
+   "text": "/?demo",
+   "reason": "Экран вне Telegram: вход в демо для человека, открывшего сайт в браузере (SEPARATION-1). Цель: оставить только бесплатный старт."
+  },
+  {
+   "file": "src/screens/States.tsx",
+   "text": "/?demo#/courses/start",
+   "reason": "Быстрые входы бесплатного старта на экране вне Telegram ведут в демо (SEPARATION-1). Допустимо только для бесплатного старта."
+  },
+  {
+   "file": "src/screens/States.tsx",
+   "text": "/?demo#/courses/start/first-request",
+   "reason": "Быстрые входы бесплатного старта на экране вне Telegram ведут в демо (SEPARATION-1). Допустимо только для бесплатного старта."
+  },
+  {
+   "file": "src/screens/States.tsx",
+   "text": "/?demo#/courses/start/warmup",
+   "reason": "Быстрые входы бесплатного старта на экране вне Telegram ведут в демо (SEPARATION-1). Допустимо только для бесплатного старта."
+  }
+ ]
+}

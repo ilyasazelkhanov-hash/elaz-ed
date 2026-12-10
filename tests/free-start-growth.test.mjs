@@ -7,7 +7,7 @@ import {rolldown} from 'rolldown'
 import {beginnerGuides} from '../src/lib/beginner-content.ts'
 import {guideStartParam,isWarmupStartParam,parseGuideStartParam,WARMUP_ID} from '../src/lib/discovery-events.ts'
 import {entryHashFromParam,outsideEntryLinks,publicEntryHash} from '../src/lib/outside-entry.ts'
-import {navigationFromHash} from '../src/lib/app-navigation.ts'
+import {initialNavigation,navigationFromHash} from '../src/lib/app-navigation.ts'
 import {evaluateGuideAnswer,guideAnswerPresent,initialGuideAnswer} from '../src/lib/guide-interactions.ts'
 import {fitTitle,guideCard,isServerShareKind,shareUploadKind,warmupCard} from '../src/lib/shareCard.ts'
 import {WARMUP_TOTAL,readWarmup,saveWarmup,warmupSolution,warmupSummary,warmupTasks} from '../src/lib/warmup.ts'
@@ -39,10 +39,11 @@ test('warm-up has its own entry parameter and public route, apart from the five 
 })
 test('application entry routes both parameters before the generic lesson and course links',async()=>{
  const app=await read('../src/App.tsx')
- assert.match(app,/const landingParam = hash \? '' : startParam/)
- assert.match(app,/const warmup = isWarmupStartParam\(landingParam\)/)
- assert.match(app,/else if \(warmup\) \{useStore\.getState\(\)\.setTab\('courses'\);useStore\.getState\(\)\.push\(\{type:'learning',path:'\/courses\/start\/'\+WARMUP_ID\}\)\}/)
- assert.match(app,/!freeGuide && !warmup\) \{/,'an invitation suffix must not be mistaken for a lesson or course id')
+ assert.match(app,/initialNavigation\(startParam, location\.hash/)
+ assert.match(app,/const landingParam = appRouteHash\(location\.hash\) \? '' : startParam/)
+ for(const param of ['g_warmup','g_warmup_r42','g_warmup_r1234567']) assert.deepEqual(initialNavigation(param,''),{tab:'home',stack:[{type:'learning',path:'/courses/start/'+WARMUP_ID}]},param)
+ for(const param of ['g_first-request_r42','g_first-request_r12']) assert.deepEqual(initialNavigation(param,''),{tab:'home',stack:[{type:'learning',path:'/courses/start/first-request'}]},'an invitation suffix must not be mistaken for a lesson or course id')
+ assert.deepEqual(initialNavigation('g_warmup_r42','#/blog'),{tab:'blog',stack:[]},'an explicit app route keeps priority')
 })
 
 async function links(state,isDemo){
@@ -167,7 +168,8 @@ async function warmupHarness(){
  const useStore={setState:patch=>shared.push(patch.share)}
  globalThis.__warmup={...interactions,...sparks,...warm,...cards,beginnerGuides,WARMUP_ID,useStore,Tap(){},freeStartLink:target=>`https://t.me/og_bot?start=g_${target}_r7`,
   useSparks:scope=>sparks.readSparks(scope),answerEffect:(correct,combo)=>log.push(['answer',correct,combo]),finishEffect:()=>log.push(['finish']),revealGuideNav:()=>log.push(['reveal']),
-  useId:()=>':warmup:',useRef:()=>({current:{focus(){},closest:()=>scroller}}),
+  useId:()=>':warmup:',useRef:()=>({current:{focus(){},closest:()=>scroller}}),useEffect(){},
+  warmupEvent:(await import('../src/lib/discovery-events.ts')).warmupEvent,track:(name,props)=>log.push(['track',name,props]),
   useState(initial){const i=index++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],next=>{states[i]=typeof next==='function'?next(states[i]):next}]}}
  globalThis.__warmup.GuideTaskInput=(await load('../src/screens/home/GuideTask.tsx')).GuideTaskInput
  const {Warmup}=await load('../src/screens/home/Warmup.tsx')
@@ -186,6 +188,7 @@ test('actual warm-up: one attempt per task, the answer locks, the result is save
   const press=(tree,name)=>h.nodes(tree).find(n=>h.label(n)===name).props.onClick()
   let tree=h.render(props)
   assert.match(h.text(tree),/Без регистрации, таймера и оценок/);assert.match(h.text(tree),/Это не XP и не подтверждение навыка/)
+  assert.match(h.text(tree),/в статистику приложения уходит только счёт/,'the intro says what leaves the device before the first task')
   press(tree,'Начать разминку')
   const marks=[true,false,true,true,false]
   for(let i=0;i<5;i++){
@@ -210,6 +213,7 @@ test('actual warm-up: one attempt per task, the answer locks, the result is save
   assert.equal(h.sparks.readSparks('live:warm').total,30,'three first-try answers, no finish bonus for an incomplete run')
   assert.match(h.text(tree),/\+30 искр за эту разминку/);assert.match(h.text(tree),/Это разминка, не аттестация/)
   assert.deepEqual(h.log.filter(row=>row[0]==='answer').map(row=>row[1]),marks);assert.equal(h.log.filter(row=>row[0]==='finish').length,1)
+  assert.deepEqual(h.log.filter(row=>row[0]==='track'),[['track','warmup_finish',{source:'free_start',score:3,total:5}]],'the finished score is reported once, without answers')
   press(tree,'Поделиться результатом')
   assert.equal(h.shared.length,1);assert.equal(h.shared[0].kind,'warmup');assert.equal(h.shared[0].big,'3 из 5');assert.equal(h.shared[0].link,'https://t.me/og_bot?start=g_warmup_r7')
   h.nodes(tree).find(n=>n.props?.className==='free-start-finale-next').props.onClick();assert.deepEqual(opened,['check-answer'])

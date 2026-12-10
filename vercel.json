@@ -101,7 +101,7 @@
   "redirects": [
     {
       "source": "/academy",
-      "destination": "/?demo=1#/academy",
+      "destination": "/?demo=1#/academy/demo",
       "permanent": false
     },
     {

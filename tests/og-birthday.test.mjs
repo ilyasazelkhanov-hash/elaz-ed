@@ -50,6 +50,10 @@ test('OG birthday uses server time, finite scoped access, preserved progress and
  assert.equal(discounted.free_now,false)
  assert.equal(discounted.stars,72)
  assert.equal(discounted.discount_percent,71)
+ // The client label reads the server quote: old price struck out and the discount end, whatever the percent.
+ const {practiceOffer}=await import('../src/lib/og-course-access.ts')
+ const label=practiceOffer({id:1,title:'Course 1',access:false,price_stars:discounted.stars,birthday_offer:{server_now:discounted.server_now,next_at:discounted.next_at,temporary:false,discount_percent:discounted.discount_percent,regular_stars:250}},'UTC').label
+ assert.equal(label,'72 ⭐ вместо 250 ⭐ до 12 января, 13:00')
  assert.equal((await quote(1,2,'2031-01-08T13:00:00Z')).stars,250,'eligibility belongs to the course')
  assert.equal((await quote(5,1,'2031-01-08T13:00:00Z')).stars,72)
  for(const u of [2,3,4])assert.equal((await quote(u,1,'2031-01-08T13:00:00Z')).stars,250)

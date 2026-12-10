@@ -1,8 +1,8 @@
 import { withRequestDeadline, responseJsonOr, RequestTimeoutError } from './request-deadline.ts'
 import { ApiError } from './errors'
-import { initData, inTelegram, platform, startParam } from './tg'
+import { entryCampaign, entryTag, initData, inTelegram, platform, startParam } from './tg'
 import { newestPosts } from './discovery'
-import type { AdminDoor, AdminPoint, AdventWinner, Api, BlogPage, Boot, Card } from './types'
+import type { AdminDoor, AdminPoint, AdventWinner, Api, BlogPage, Boot, Card, ClientEvent } from './types'
 
 const API_URL: string = import.meta.env.VITE_API_URL ?? ''
 
@@ -77,7 +77,8 @@ const httpApi: Api = {
   certificationCatalog: () => call('certifications', { action:'catalog' }),
   certificationOpen: (id) => call('certifications', { action:'open',id }),
   certificationProgress: (id,status) => call('certifications', { action:'progress',id,status }),
-  boot: (force) => call('boot', { force: !!force, sp: startParam, platform, theme: document.documentElement.dataset.theme ?? '' }),
+  // sp is the route without the tag and the code; src and k travel separately and only as checked short values.
+  boot: (force) => call('boot', { force: !!force, sp: startParam, src: entryTag ?? undefined, k: entryCampaign ?? undefined, platform, theme: document.documentElement.dataset.theme ?? '' }),
   lesson: (id) => call('lesson', { id }),
   quizStart: (id) => call('quiz_start', { id }),
   quizAnswer: (attemptId, index, answer) => call('quiz_answer', { attemptId, index, answer }),
@@ -165,6 +166,20 @@ const demoApi = Object.fromEntries(
 ) as unknown as Api
 
 export const api: Api = isDemo ? demoApi : httpApi
+
+/**
+ * Funnel events at the subscription lock. A person without the subscription gets 403 from track,
+ * so gate_view, gate_subscribe_click and gate_check use their own route with its own quota.
+ * An older Edge answers 404: the events are dropped and the lock screen keeps working.
+ */
+export async function trackLocked(events: ClientEvent[]): Promise<void> {
+  if (isDemo || !inTelegram || !events.length) return
+  try {
+    await call('track_locked', { events: events.slice(0, 10) }, true)
+  } catch {
+    // Telemetry never blocks the lock screen.
+  }
+}
 
 export function errorText(e: unknown) {
   const code = e instanceof ApiError ? e.code : typeof e === 'string' ? e : ''

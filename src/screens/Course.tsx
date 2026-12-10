@@ -18,7 +18,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // A payment overlay can sit above the same mounted program. Count that course once.
 const activeCourseViews = new Map<string, number>()
-export function useCourseViewTelemetry(courseId: number | undefined) {
+export function useCourseViewTelemetry(courseId: number | undefined, source: 'course' | 'post' = 'course') {
   const userId = useStore(s => s.me?.id)
   const viewed = useRef<string | null>(null)
   useEffect(() => {
@@ -26,14 +26,14 @@ export function useCourseViewTelemetry(courseId: number | undefined) {
     const key = `${userId}:${courseId}`
     const active = activeCourseViews.get(key) ?? 0
     activeCourseViews.set(key, active + 1)
-    if (!active && viewed.current !== key) track('course_view', {course_id: courseId, source: 'course'})
+    if (!active && viewed.current !== key) track('course_view', {course_id: courseId, source})
     viewed.current = key
     return () => {
       const remaining = (activeCourseViews.get(key) ?? 1) - 1
       if (remaining > 0) activeCourseViews.set(key, remaining)
       else activeCourseViews.delete(key)
     }
-  }, [courseId, userId])
+  }, [courseId, userId, source])
 }
 
 /** Страница закрытого курса: программа, цена и способы открыть доступ. */

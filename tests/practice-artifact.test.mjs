@@ -54,6 +54,9 @@ test('actual artifact UI states local privacy and assessment limitations',async(
   assert.match(html,/не подтверждённый навык/)
   assert.match(html,/не отправляется ИИ или преподавателю/)
   assert.match(html,/без синхронизации/)
+  // Inside Telegram there is no browser to speak of: the work lives on this device.
+  assert.match(html,/на этом устройстве/)
+  assert.doesNotMatch(source,/браузер/)
   assert.match(html,/Скачать .txt/)
   assert.equal((html.match(/<textarea/g)||[]).length,3)
   assert.equal((html.match(/type="checkbox"/g)||[]).length,2)

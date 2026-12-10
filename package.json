@@ -16,7 +16,7 @@
     "test:frontend-errors": "node --experimental-strip-types --test tests/frontend-api-errors.test.mjs tests/client-error-report.test.mjs",
     "test:database": "node --experimental-strip-types --test tests/api/quiz-database.test.mjs tests/events-retention-database.test.mjs tests/catalog-release-database.test.mjs tests/course-payment-access-monitor.test.mjs",
     "test:experience": "node --experimental-strip-types --test tests/experience.test.mjs tests/content-navigation.test.mjs tests/blog-read.test.mjs tests/post-navigation.test.mjs",
-    "test:og-practice": "node --experimental-strip-types --test tests/og-practice.test.mjs tests/learning-paths.test.mjs tests/reference-expansion.test.mjs tests/course-checkout.test.mjs tests/og-project-demos.test.mjs tests/og-demo-qa.test.mjs",
+    "test:og-practice": "node --experimental-strip-types --test tests/og-practice.test.mjs tests/course-page.test.mjs tests/learning-paths.test.mjs tests/reference-expansion.test.mjs tests/course-checkout.test.mjs tests/og-project-demos.test.mjs tests/og-demo-qa.test.mjs",
     "test:discovery": "node --experimental-strip-types --test tests/discovery.test.mjs tests/free-start.test.mjs tests/practice-reader.test.mjs tests/og-course-access.test.mjs tests/home-news-filters.test.mjs tests/blog-feed-compat.test.mjs tests/course-pathways.test.mjs",
     "test:course-payment": "node --experimental-strip-types --test tests/course-checkout.test.mjs tests/course-payment-state.test.mjs tests/course-payment-ui.test.mjs",
     "test:lesson-completion": "node --test tests/lesson-completion.test.mjs",
@@ -68,11 +68,16 @@
     "test:home-assembly": "node --experimental-strip-types --test tests/home-assembly.test.mjs",
     "test:advent-season": "node --experimental-strip-types --test tests/advent-season.test.mjs tests/advent-isolation.test.mjs tests/advent-seasons-database.test.mjs tests/advent-server-season.test.mjs",
     "test:growth": "node --experimental-strip-types --test tests/free-start-growth.test.mjs tests/free-start-landing.test.mjs tests/expert-landing.test.mjs tests/entry-source.test.mjs",
+    "test:acquisition": "node --experimental-strip-types --test tests/acquisition.test.mjs tests/acquisition-database.test.mjs",
     "test:platform-safety": "node --experimental-strip-types --test tests/platform-uncertain-action.test.mjs tests/platform-sculpture-motion.test.mjs tests/platform-wallet.test.mjs",
     "test:perf-budget": "node --test tests/perf-budget.test.mjs",
     "test:game-formulas": "node --experimental-strip-types --test tests/game-formulas.test.mjs",
     "lint": "node scripts/lint.mjs",
-    "test:lint": "node --test tests/lint.test.mjs"
+    "test:lint": "node --test tests/lint.test.mjs",
+    "test:boundaries": "node --test tests/boundaries.test.mjs",
+    "boundaries": "node scripts/check-boundaries.mjs",
+    "test:og": "node scripts/test-group.mjs og",
+    "test:platform-kit": "node scripts/test-group.mjs platform-kit"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.1",

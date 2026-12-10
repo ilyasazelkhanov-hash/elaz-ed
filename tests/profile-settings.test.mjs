@@ -213,12 +213,12 @@ test('demo settings are fully read-only and never promise a successful save', ()
   delete globalThis.__profileSettings
 })
 
-async function profileComponent() {
+async function profileComponent({ platform = 'false', demo = false } = {}) {
   const path = new URL('../src/screens/Profile.tsx', import.meta.url)
   let { code } = await transformWithOxc(await readFile(path, 'utf8'), path.pathname, { lang: 'tsx' })
-  code = code.replaceAll('import.meta.env', '({ VITE_PLATFORM_ENABLED: "false" })')
+  code = code.replaceAll('import.meta.env', `({ VITE_PLATFORM_ENABLED: ${JSON.stringify(platform)} })`)
   const imports = {
-    '../lib/api': dataUrl('export const isDemo = false'),
+    '../lib/api': dataUrl(`export const isDemo = ${demo}`),
     '../lib/links': dataUrl('export const appLink = () => null'),
     '../lib/shareCard': dataUrl('export const achievementCard = () => null, levelCard = me => ({kind: "level", name: me.name, xp: me.xp, id: me.id})'),
     '../lib/track': dataUrl('export const track = () => {}'),
@@ -247,9 +247,10 @@ async function profileComponent() {
 const Profile = await profileComponent()
 
 test('profile settings precede optional sections; toggles expose state and levels are collapsed', () => {
-  globalThis.__profileFixture = { me: { id: 1, name: 'Очень Длинное Имя Пользователя Без Обрезания', xp: 250, streak: 2, invited: 0, rank: 1, achievements: [], is_admin: false }, feed: [], meta: { channel: {}, bot: {} }, push() {}, toast() {} }
+  globalThis.__profileFixture = { me: { id: 1, name: 'Очень Длинное Имя Пользователя Без Обрезания', xp: 250, streak: 2, invited: 0, rank: 1, achievements: [], is_admin: true }, feed: [], meta: { channel: {}, bot: {} }, push() {}, toast() {} }
+  assert.ok(renderToStaticMarkup(createElement(Profile)).indexOf('Настройки') < renderToStaticMarkup(createElement(Profile)).indexOf('Дополнительно'))
+  globalThis.__profileFixture.me.is_admin = false
   const html = renderToStaticMarkup(createElement(Profile))
-  assert.ok(html.indexOf('Настройки') < html.indexOf('Дополнительно'))
   assert.ok(html.indexOf('PROFILE_LEARNING_CARD') < html.indexOf('Уровни и достижения'))
   assert.match(html, /<details class="group mt-6">/)
   assert.match(html, /role="group" aria-label="Тема оформления"/)
@@ -601,7 +602,7 @@ test('profile puts useful destinations and saved work before collapsed preferenc
   assert.match(html,/aria-label="Мои разделы"/)
   assert.ok(html.indexOf('Моё обучение') < html.indexOf('Настройки приложения'))
   assert.ok(html.indexOf('Моя библиотека') < html.indexOf('Настройки приложения'))
-  for (const title of ['Цель и напоминания', 'Настройки приложения', 'Клуб и контакты']) {
+  for (const title of ['Цель и напоминания', 'Настройки приложения', 'Канал и контакты']) {
     assert.match(html,new RegExp('<details[^>]+aria-label="'+title+'"'))
   }
   assert.doesNotMatch(html, /<details[^>]+open/)
@@ -613,4 +614,52 @@ test('profile puts useful destinations and saved work before collapsed preferenc
   globalThis.__profileFixture.me.is_admin=false
   assert.doesNotMatch(renderToStaticMarkup(createElement(Profile)), /Админка/)
   delete globalThis.__profileFixture;delete globalThis.__profileButtons;delete globalThis.__profileTilt
+})
+
+const DemoProfile = await profileComponent({ demo: true }), ClubProfile = await profileComponent({ platform: 'true' })
+const productionFixture = is_admin => ({ me: { id: 7, name: 'Участник', xp: 10, streak: 0, invited: 0, rank: 3, achievements: [], is_admin }, feed: [], meta: { channel: { invite: 'https://t.me/+example' }, bot: {} }, push() {}, toast() {} })
+
+test('production profile hides Academy demo, lab and the club without the build flag', () => {
+  globalThis.__profileFixture = productionFixture(false)
+  const html = renderToStaticMarkup(createElement(Profile))
+  for (const hidden of ['Дополнительно', 'Демо Академии', 'Лаборатория', 'Доступ к клубу', 'подписки на клуб', 'Клубное пространство', 'Клуб и контакты', '>member<'])
+    assert.ok(!html.includes(hidden), `production profile shows ${hidden}`)
+  assert.match(html, /aria-label="Канал и контакты"/)
+  assert.match(html, />Канал и автор</)
+  assert.match(html, /Канал OG CRE8R/)
+  assert.match(html, />участник</)
+  assert.match(html, /Моё обучение/)
+  delete globalThis.__profileFixture
+})
+
+test('admin and demo see Academy demo and lab; the club needs the build flag or demo', () => {
+  globalThis.__profileFixture = productionFixture(true)
+  let html = renderToStaticMarkup(createElement(Profile))
+  assert.match(html, /Дополнительно/); assert.match(html, /Демо Академии, лаборатория/)
+  assert.match(html, /Демо Академии<\/button>/); assert.match(html, /Лаборатория/)
+  assert.doesNotMatch(html, /Доступ к клубу|Клубное пространство/)
+  globalThis.__profileButtons = []
+  const pushed = []; globalThis.__profileFixture.push = overlay => pushed.push(overlay)
+  renderToStaticMarkup(createElement(Profile))
+  for (const button of globalThis.__profileButtons) if (/min-h-16 items-center gap-3 rounded-2xl|gap-3\.5 rounded-\[24px\]/.test(button.className)) button.onClick()
+  // Демо Академии открывает изолированный образец, а не настоящую Academy.
+  assert.deepEqual(pushed, [{ type: 'academy', path: '/academy/demo' }, { type: 'lab' }])
+  delete globalThis.__profileButtons
+
+  globalThis.__profileFixture = productionFixture(false)
+  html = renderToStaticMarkup(createElement(DemoProfile))
+  assert.match(html, /Демо Академии/); assert.match(html, /Лаборатория/); assert.match(html, /Доступ к клубу/)
+  assert.match(html, />Клуб, канал и автор</)
+  assert.doesNotMatch(html, /Клубное пространство/)
+
+  html = renderToStaticMarkup(createElement(ClubProfile))
+  assert.match(html, /Доступ к клубу/); assert.match(html, /Курсы приобретаются отдельно от подписки на клуб/); assert.match(html, /Клубное пространство/)
+  assert.doesNotMatch(html, /Демо Академии|Лаборатория/)
+  delete globalThis.__profileFixture
+})
+
+test('Academy demo button opens the isolated demo, not the real Academy', async () => {
+  const source = await readFile(new URL('../src/screens/Profile.tsx', import.meta.url), 'utf8')
+  assert.match(source, /push\(\{type:'academy',path:'\/academy\/demo'\}\)/)
+  assert.match(source, /const extras = isDemo \|\| me\.is_admin/)
 })

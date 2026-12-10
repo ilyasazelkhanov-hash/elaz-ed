@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { adventToday, seasonDates, missionAvailable, seasonScope, readSeasonProgress, saveSeasonProgress } from '../src/lib/advent-season.ts'
-import { navigationHash, navigationFromHash } from '../src/lib/app-navigation.ts'
+import { initialNavigation, navigationHash, navigationFromHash } from '../src/lib/app-navigation.ts'
 
 test('season has 53 consecutive inclusive days and respects Kazakhstan midnight',()=>{
  const dates=seasonDates();assert.equal(dates.length,53);assert.equal(dates[0],'2026-11-14');assert.equal(dates.at(-1),'2027-01-05');assert.equal(new Set(dates).size,53)
@@ -84,7 +84,10 @@ test('original calendar entry shows isolated new season and retains legacy archi
  const home=await readFile(new URL('../src/screens/Home.tsx',import.meta.url),'utf8')
  assert.match(home,/<AdventBanner\/>/);assert.doesNotMatch(home,/<SeasonBanner/);assert.doesNotMatch(home,/53 AI-практики/)
  const app=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8')
- assert.match(app,/type: useStore.getState\(\).advent \? 'advent' : 'advent-season'/)
+ // The reminder opens the server season when boot reports one, otherwise the local practice calendar.
+ assert.match(app,/openEntryOnce\(useStore, state => entryNavigation\(!!state\.advent\)/)
+ assert.deepEqual(initialNavigation('advent','',{advent:true}).stack,[{type:'advent'}])
+ assert.deepEqual(initialNavigation('advent','',{advent:false}).stack,[{type:'advent-season'}])
  const original=await readFile(new URL('../src/screens/advent/Advent.tsx',import.meta.url),'utf8')
  assert.match(original,/api\s*\.advent\(season\)/);assert.match(original,/type: 'door'/);assert.match(original,/<CatchupSheet/);assert.match(original,/data.rewards.map/)
 })
