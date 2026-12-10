@@ -1,0 +1,357 @@
+[
+ {
+  "match": {
+   "old_title": "В Google Vids заявлены три бесплатных ИИ-видео в месяц",
+   "old_body_sha256": "655642ee99868175f5eba02c07c4633c4d3d14980a170de9f40d81a7f542e8f3",
+   "old_subtitle": "Обновление от 5 ноября: ролики до 15 секунд и понятный лимит для первого знакомства."
+  },
+  "new": {
+   "title": "Google Vids даёт три бесплатных ИИ-ролика по 15 секунд в месяц",
+   "subtitle": "Vids перешёл на модель Omni 1.2 Flash, и попробовать её можно без доплаты: хватит обычного Google-аккаунта.",
+   "body": "## Что нового\n\n- Vids умеет работать с исходными изображениями.\n- Google улучшила озвучивание.\n- Тот же лимит действует для подписки Google Workspace.\n\n## Доступ\n\nGoogle-аккаунт или подписка Google Workspace. Сколько попыток осталось у твоего аккаунта и входит ли нужное действие в бесплатные, смотри в самом сервисе.\n\nЗачем тебе: бесплатно проверишь ИИ-видео на своей задаче, например на коротком анонсе, объяснении или визуальной идее. Начни с одного понятного сюжета, а для чужих изображений заранее получи разрешение.",
+   "category": "Контент и визуалы",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-07",
+    "review_due": "2026-11-21",
+    "reviewer": "OG CRE8R · редакционная сверка первоисточника",
+    "publisher": "Google",
+    "offer": true,
+    "cover_credit": "Google",
+    "cover_kind": "official_hero",
+    "cover_source_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/pics-blog-header-2784x1566.max-1440x810.png",
+    "sources": [
+     {
+      "title": "Google",
+      "url": "https://blog.google/products-and-platforms/products/workspace/omni-1-2-flash-google-vids/"
+     }
+    ],
+    "event_on": "2026-11-05",
+    "practice": {
+     "course_key": "media",
+     "lesson_key": "block-5",
+     "cta": "Собери ролик по сценам"
+    }
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "Google показал создание прототипа приложения по рисунку",
+   "old_body_sha256": "40223914c546fb7ff4863366057f7b8bdcbb6486467cf2ae4cf2ba6425e25f61",
+   "old_subtitle": "В официальной заметке от 5 ноября — эскиз, Gemini и предпросмотр Canvas."
+  },
+  "new": {
+   "title": "Gemini превращает фото эскиза в прототип приложения в Canvas",
+   "subtitle": "Google показала сценарий: сфотографируй набросок, выбери Canvas и попроси Gemini собрать приложение по картинке.",
+   "body": "## Что нового\n\n- Результат открывается в окне предпросмотра.\n- Доработка идёт прямо в разговоре с Gemini.\n- Google приводит примеры: набросок интерфейса, трекер привычек и игровое поле.\n- Рисунок показывает расположение элементов и главное действие без технических слов.\n\n## Доступ\n\nCanvas и условия аккаунта смотри в самом Gemini, единого бесплатного лимита Google не называет. Готовность прототипа к работе с реальными пользователями Google не обещает.\n\nЗачем тебе: идею приложения можно показать рисунком, даже если пока трудно описать интерфейс словами. Проверь кнопки, подписи и вид на телефоне, а личные данные, оплату и публикацию решай отдельно.",
+   "category": "Код и агенты",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-07",
+    "review_due": "2026-11-21",
+    "reviewer": "OG CRE8R · редакционная сверка первоисточника",
+    "publisher": "Google",
+    "cover_credit": "Google",
+    "cover_kind": "official_hero",
+    "cover_source_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/Bring_your_paper_sketches_to_life_with_Gemi.max-1440x810.png",
+    "sources": [
+     {
+      "title": "Google",
+      "url": "https://blog.google/innovation-and-ai/products/gemini-app/turn-drawings-into-apps-gemini/"
+     }
+    ],
+    "event_on": "2026-11-05",
+    "practice": {
+     "course_key": "coding",
+     "lesson_key": "block-7",
+     "cta": "Собери первую страницу с ИИ и проверь её"
+    }
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "Google расширяет Guided Learning для обучения",
+   "old_body_sha256": "e2b069ec95a1697f5b1a8c425ecf1394fefacbcbed48acf0ff02b12c02169667",
+   "old_subtitle": "В анонсе от 3 ноября упомянуты Classroom, поиск и управление школьными аккаунтами."
+  },
+  "new": {
+   "title": "Google выводит Guided Learning в Classroom по всему миру и переносит его в поиск",
+   "subtitle": "Школьные аккаунты получают новый порядок управления ИИ-инструментами, а Google расширяет обучение преподавателей.",
+   "body": "## Что нового\n\n- Guided Learning запускается в Google Classroom во всех странах.\n- Возможности Guided Learning переносятся в поиск Google.\n- В том же анонсе Google рассказала о своих исследованиях.\n\n## Доступ\n\nУсловия у каждого продукта свои: единый доступ для личных и школьных аккаунтов и бесплатность всех функций в анонсе не заявлены. В учебном аккаунте действуют правила твоей организации.\n\nЗачем тебе: если учишься или готовишь занятия с ИИ, проверь, что из этого уже есть в твоём аккаунте, и спроси администратора об остальном. Хороший учебный инструмент помогает понять тему и объяснить её своими словами.",
+   "category": "Работа и команды",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-07",
+    "review_due": "2026-11-21",
+    "reviewer": "OG CRE8R · редакционная сверка первоисточника",
+    "publisher": "Google",
+    "cover_credit": "Google",
+    "cover_kind": "official_hero",
+    "cover_source_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/AILE_collection_hero.max-1440x810.png",
+    "sources": [
+     {
+      "title": "Google",
+      "url": "https://blog.google/products-and-platforms/products/education/ai-learning-era-2026/"
+     }
+    ],
+    "event_on": "2026-11-03"
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "Anthropic изучила 207 тысяч исследовательских сессий с Claude",
+   "old_body_sha256": "dba44cef4cfddeae5e45ef2646b66a2065ab207f27711a72aa6695d530d92a08",
+   "old_subtitle": "Отчёт от 5 ноября показывает, как учёные используют ИИ в разных областях."
+  },
+  "new": {
+   "title": "Anthropic разобрала 207 тысяч исследовательских сессий с Claude и Claude Code",
+   "subtitle": "С поправкой на число учёных в каждой области Claude чаще используют в информатике, математике и статистике, реже в медицине и лабораторных физических науках.",
+   "body": "## Что нового\n\n- Данные анализировали способом, который сохраняет приватность.\n- Единица анализа это сессия, а не человек: 207 тысяч не равно числу учёных.\n- Выводы описывают использование продуктов Anthropic в выбранных данных.\n\n## Доступ\n\nОтчёт опубликован на сайте Anthropic, методика и ограничения описаны в нём же. Одинаковой надёжности модели во всех дисциплинах исследование не показывает.\n\nЗачем тебе: отчёт показывает, в каких задачах учёные уже пробуют ИИ. Для своей работы выбирай инструмент по результату, который можешь проверить, а не по популярности.",
+   "category": "Исследования",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-07",
+    "review_due": "2026-11-21",
+    "reviewer": "OG CRE8R · редакционная сверка первоисточника",
+    "publisher": "Anthropic",
+    "cover_credit": "Anthropic",
+    "cover_kind": "official_hero",
+    "cover_source_url": "https://www-cdn.anthropic.com/images/4zrzovbb/website/0c1a04cc7042949252ee54565755780fe21d5ecf-1200x630.jpg",
+    "sources": [
+     {
+      "title": "Anthropic",
+      "url": "https://www.anthropic.com/research/how-researchers-use-claude"
+     }
+    ],
+    "event_on": "2026-11-05",
+    "practice": {
+     "course_key": "text",
+     "lesson_key": "block-2",
+     "cta": "Собери исследование, которому можно доверять"
+    }
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "Claude Meetings: работа начинается прямо на созвоне",
+   "old_body_sha256": "89b152bcb361ec1f80efebf8d4e279c270e6b4eafeddebf92feb9f921f58a804",
+   "old_subtitle": "Не только конспект: Claude может собирать документы и доски во время обсуждения."
+  },
+  "new": {
+   "title": "Claude вошёл в Google Meet и собирает документ прямо на созвоне",
+   "subtitle": "Claude становится видимым участником встречи: по просьбе команды собирает документ, оформляет идеи на доске и фиксирует следующие шаги. Пока бета для Team и Enterprise.",
+   "body": "## Что нового\n\n- После встречи остаются заметки, расшифровка, описания экрана и созданные материалы. Аудио не сохраняется.\n- К подключённым сервисам Claude обращается только с разрешения.\n- По ходу разговора Claude отвечает на вопросы участников.\n- Claude подключается к Google Meet как отдельный участник, его видят все.\n\n## Доступ\n\nБета на тарифах Team и Enterprise, включается постепенно. Участников нужно предупредить о помощнике, а конфиденциальные источники подключать только с разрешения.\n\nЗачем тебе: протокол и список задач готовы к концу созвона, а не через час после него. Сверь черновик с командой, чтобы предположение не стало договорённостью.",
+   "category": "Работа и команды",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-16",
+    "review_due": "2026-11-23",
+    "reviewer": "OG CRE8R",
+    "publisher": "Anthropic",
+    "cover_credit": "OG CRE8R",
+    "cover_kind": "brand_template",
+    "sources": [
+     {
+      "title": "Anthropic",
+      "url": "https://claude.com/resources/articles/claude-meetings"
+     }
+    ],
+    "event_on": "2026-11-12",
+    "practice": {
+     "course_key": "media",
+     "lesson_key": "block-6",
+     "cta": "Преврати запись встречи в точный текст"
+    }
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "ChatGPT Wallet: покупка через агента, подтверждение за человеком",
+   "old_body_sha256": "acf423008b4ac722f233f6b9a90443dc9e4565f644ae0429fa8663cf8d883aa9",
+   "old_subtitle": "Новый кошелёк для dots скрывает настоящие реквизиты карты от агента и продавца."
+  },
+  "new": {
+   "title": "В ChatGPT Wallet агент оформляет покупку, а оплату подтверждаешь ты",
+   "subtitle": "Агент и магазин не видят настоящих данных карты: платёж идёт через токен. Первыми Wallet получают пользователи dots с подпиской ChatGPT Pro в США.",
+   "body": "## Что нового\n\n- Перед оплатой ты видишь товары, итоговую сумму и выбранную карту.\n- Покупку подтверждаешь защитной проверкой, например биометрией.\n- Агент находит товар и помогает оформить заказ, но платёж проходит только после твоей проверки.\n- Одобренный платёж ещё не значит, что продавец принял заказ.\n\n## Доступ\n\nТолько в dots и с подпиской ChatGPT Pro: возраст от 18 лет, подходящая карта американского банка и платёжный адрес в США. Запуска в Казахстане нет, оплата работает не на любом сайте.\n\nЗачем тебе: если продаёшь онлайн, раздели подбор товара, подтверждение и оформление заказа. До подтверждения покупатель должен видеть продавца, товар, доставку, полную сумму и условия возврата.",
+   "category": "Код и агенты",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-16",
+    "review_due": "2026-11-23",
+    "reviewer": "OG CRE8R",
+    "publisher": "OpenAI",
+    "cover_credit": "OG CRE8R",
+    "cover_kind": "brand_template",
+    "sources": [
+     {
+      "title": "OpenAI",
+      "url": "https://openai.com/index/introducing-chatgpt-wallet/"
+     }
+    ],
+    "event_on": "2026-11-13"
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "Gemini 4 Hydrogen: быстрый исполнитель для ежедневных задач",
+   "old_body_sha256": "6d47f0660ba4d35a8ffe7c3ed6bca393772b3ff012c9475a97454c07aa330f5e",
+   "old_subtitle": "Google делает акцент на коде, инструментах и связках из нескольких моделей."
+  },
+  "new": {
+   "title": "Google выпустила Gemini 4 Hydrogen для быстрой работы с кодом и инструментами",
+   "subtitle": "Hydrogen выполняет шаги, пока более сильная модель планирует: так Google предлагает собирать агентов. Модель уже есть в AI Studio, Gemini API и приложении Gemini.",
+   "body": "## Что нового\n\n- Hydrogen рассчитана на повседневную работу с кодом и инструментами, а не на долгое рассуждение.\n- Модель работает сама или в связке с Carbon и Argon.\n- Ещё Hydrogen появилась в Gemini for business и Google Search.\n- Gemini Decisions API работает на другой модели, gemini-decision-1: это не новое имя Hydrogen.\n\n## Доступ\n\nВ Antigravity только на платных Google AI Pro и Ultra. Лимиты в разных интерфейсах могут отличаться.\n\nЗачем тебе: быструю модель можно поставить на частые простые шаги агента, а планирование оставить более сильной. Заявленную скорость проверь на маленькой ошибке в учебном проекте: сравни корректность, время и объём ручных правок.",
+   "category": "Модели",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-16",
+    "review_due": "2026-11-23",
+    "reviewer": "OG CRE8R",
+    "publisher": "Google",
+    "cover_credit": "OG CRE8R",
+    "cover_kind": "brand_template",
+    "sources": [
+     {
+      "title": "Google",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-hydrogen/"
+     }
+    ],
+    "event_on": "2026-11-12",
+    "practice": {
+     "course_key": "foundations",
+     "lesson_key": "foundations-compare",
+     "cta": "Сравни модели на своей задаче"
+    }
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "Gemini Decisions API: выбрать вариант вместо длинного ответа",
+   "old_body_sha256": "c805d8148d8e5afd01ea6a102745c930f8ba7b698ce5a9d4765fd82b381bca2a",
+   "old_subtitle": "Отдельный API для маршрутизации, проверок и оценивания по заданной шкале."
+  },
+  "new": {
+   "title": "Gemini Decisions API выбирает вариант из списка вместо развёрнутого ответа",
+   "subtitle": "API отвечает «да или нет», выбирает из заданных вариантов или ставит оценку по шкале и прикладывает уверенность. Работает на отдельной модели gemini-decision-1.",
+   "body": "## Что нового\n\n- На вход принимает текст, изображения, аудио, видео и PDF.\n- Независимых вопросов может быть до 1000.\n- Подходит для маршрутизации обращений, проверки документов и оценки по шкале.\n- Это не чат и не новое имя Gemini 4 Hydrogen.\n\n## Доступ\n\nAPI для разработчиков. Скорость и точность на своих данных придётся измерить, а высокая уверенность модели не доказывает правильность ответа.\n\nЗачем тебе: заявки можно раскладывать по темам, а спорные случаи отдавать человеку. Начни с небольшого набора примеров, размеченных вручную, и сверь ошибки на редких случаях.",
+   "category": "Код и агенты",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-16",
+    "review_due": "2026-11-23",
+    "reviewer": "OG CRE8R",
+    "publisher": "Google",
+    "cover_credit": "OG CRE8R",
+    "cover_kind": "brand_template",
+    "sources": [
+     {
+      "title": "Google",
+      "url": "https://blog.google/innovation-and-ai/technology/developers-tools/gemini-decisions-api/"
+     }
+    ],
+    "event_on": "2026-11-11",
+    "practice": {
+     "course_key": "automation",
+     "lesson_key": "automation-canvas",
+     "cta": "Нарисуй карту процесса от заявки до черновика"
+    }
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "Claude for Manufacturing: от заявки до черновика отчёта",
+   "old_body_sha256": "23c5bce7fddedf5b5998271f721aa20ee13597d4bfa32f531d473078be89e89a",
+   "old_subtitle": "17 навыков для производственных команд, с проверкой результата человеком."
+  },
+  "new": {
+   "title": "Anthropic выпустила плагин Claude for Manufacturing с 17 навыками для производства",
+   "subtitle": "Плагин готовит черновики коммерческих предложений, отчётов о несоответствии и сводок по выпуску продукции. Перед использованием их проверяет специалист.",
+   "body": "## Что нового\n\n- Данные предприятия Claude берёт из Autodesk Fusion, Infor, Microsoft 365 и Oracle NetSuite.\n- Сравнивает предложения поставщиков и разбирает возможные причины поломки.\n- Это помощник команды, а не система автономного управления станками.\n- Предположение модели о неисправности не заменяет диагностику инженера.\n\n## Доступ\n\nПлагин для Claude. До подключения рабочих систем реши, какие действия помощник только предлагает, а какие требуют отдельного разрешения.\n\nЗачем тебе: цепочка «данные, понятная задача, проверяемый документ, согласование» работает и вне производства. Начни с обезличенных старых данных и одного черновика сводки, сравни его с образцом специалиста.",
+   "category": "Работа и команды",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-16",
+    "review_due": "2026-11-23",
+    "reviewer": "OG CRE8R",
+    "publisher": "Anthropic",
+    "cover_credit": "OG CRE8R",
+    "cover_kind": "brand_template",
+    "sources": [
+     {
+      "title": "Anthropic",
+      "url": "https://claude.com/resources/articles/claude-for-manufacturing"
+     }
+    ],
+    "event_on": "2026-11-12",
+    "practice": {
+     "course_key": "foundations",
+     "lesson_key": "block-connections",
+     "cta": "Разберись, чем плагин отличается от коннектора и навыка"
+    }
+   }
+  }
+ },
+ {
+  "match": {
+   "old_title": "ElevenLabs Routines: работа до звонка и после него",
+   "old_body_sha256": "aaf041907851c624e86926ac138c0893c17368cdbd0786d62a5295e3230c2cef",
+   "old_subtitle": "Анонс автоматизации вокруг разговоров, а не только голосового ответа."
+  },
+  "new": {
+   "title": "ElevenLabs анонсировала Routines, чтобы агенты работали до звонка и после него",
+   "subtitle": "Агенты ElevenAgents смогут готовить данные перед разговором, а после него отправлять отчёт на почту, писать в CRM и запускать звонки.",
+   "body": "## Что нового\n\n- ElevenLabs описывает сценарии до, во время и после разговора.\n- Агент сможет выполнить несколько шагов подряд и организовать работу после звонка.\n- Это слой автоматизации процессов, а не новый голос для озвучки.\n- Приложение ElevenAI с того же саммита это отдельный продукт.\n\n## Доступ\n\nАнонс говорит о будущих возможностях: общая доступность для всех аккаунтов и дата запуска не подтверждены.\n\nЗачем тебе: описать процесс можно до появления доступа. Запиши, что запускает агента, какие данные нужны, что ему разрешено и где подключается человек, а согласие участников и защиту от повторной отправки заложи сразу.",
+   "category": "Код и агенты",
+   "minutes": 1,
+   "editorial": {
+    "kind": "update",
+    "format": "brief",
+    "checked_on": "2026-11-16",
+    "review_due": "2026-11-23",
+    "reviewer": "OG CRE8R",
+    "publisher": "ElevenLabs",
+    "cover_credit": "OG CRE8R",
+    "cover_kind": "brand_template",
+    "sources": [
+     {
+      "title": "ElevenLabs",
+      "url": "https://elevenlabs.io/blog/nyc-summit"
+     }
+    ],
+    "event_on": "2026-11-11",
+    "practice": {
+     "course_key": "automation",
+     "lesson_key": "block-8",
+     "cta": "Спроектируй процесс без повторов и потерь"
+    }
+   }
+  }
+ }
+]
