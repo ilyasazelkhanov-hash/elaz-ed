@@ -2,7 +2,7 @@ import {readLastFreeGuide,saveLastFreeGuide} from '../../lib/learning-next'
 import { ArrowLeft, ArrowRight, Check, Clock3, Compass, Copy, FolderOpen, Image, MessageSquare, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { beginnerGlossary, beginnerGuides } from '../../lib/beginner-content'
-import { guideEvent, parseGuideStartParam, WARMUP_ID, type DiscoverySource } from '../../lib/discovery-events'
+import { guideEvent, isWarmupStartParam, parseGuideStartParam, WARMUP_ID, type DiscoverySource } from '../../lib/discovery-events'
 import { guideInteractions, guideJourneyKey, guideJourneyProgress } from '../../lib/guide-interactions'
 import { freeStartLink } from '../../lib/links'
 import { artifactKey, artifactStatus, readArtifact } from '../../lib/practice-artifact'
@@ -49,7 +49,9 @@ function FreeStartSession({path,go,user}:FreeStartProps & {user:number}) {
  const opened = useRef<string | null>(null), copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
  const doneRef = useRef(done), feedbackRef = useRef(feedback)
  const entry = parseGuideStartParam(startParam)
- const [initialSource] = useState<DiscoverySource>(()=>pendingNavigation && pendingNavigation.id===guideId?pendingNavigation.source:entry && entry.guideId===guideId?'telegram_guide':'free_start')
+ // A link to a guide or to the warmup (g_warmup) counts as an entry from Telegram, like before for the five guides.
+ const linked = (entry && entry.guideId===guideId) || (guideId===WARMUP_ID && isWarmupStartParam(startParam))
+ const [initialSource] = useState<DiscoverySource>(()=>pendingNavigation && pendingNavigation.id===guideId?pendingNavigation.source:linked?'telegram_guide':'free_start')
  const navigation = useRef<{id:string;source:DiscoverySource} | null>(null)
  const source = navigation.current && navigation.current.id === guideId ? navigation.current.source : initialSource
  const emit = (action:'open'|'copy'|'try'|'feedback',id:string,useful?:boolean) => {const event=guideEvent(action,id,source,useful);if(event)track(event.name,event.props)}
@@ -68,7 +70,7 @@ function FreeStartSession({path,go,user}:FreeStartProps & {user:number}) {
  const blog = () => useStore.getState().navigateTab('blog')
  const mark = (id:string) => {const current=doneRef.current,selected=!current.includes(id),next=selected?[...current,id]:current.filter(value=>value!==id);doneRef.current=next;setDone(next);try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}if(selected){emit('try',id);guideDoneEffect()}}
  const respond = (id:string,useful:boolean) => {if(feedbackRef.current[id]===useful)return;const next={...feedbackRef.current,[id]:useful};feedbackRef.current=next;setFeedback(next);emit('feedback',id,useful)}
- if(guideId===WARMUP_ID)return <Warmup scope={scope} go={go} openGuide={id=>openGuide(id,'free_start')}/>
+ if(guideId===WARMUP_ID)return <Warmup scope={scope} source={source} go={go} openGuide={id=>openGuide(id,'free_start')}/>
  if(guideId&&!guide)return <section className="free-start"><h1>Такого разбора нет</h1><p>Выбери тему в бесплатном старте.</p><Tap className="free-start-link" onClick={()=>go('/start')}><ArrowLeft size={17}/>К началу</Tap></section>
  if(guide){
   const index=beginnerGuides.indexOf(guide),next=beginnerGuides[index+1],tried=done.includes(guide.id)

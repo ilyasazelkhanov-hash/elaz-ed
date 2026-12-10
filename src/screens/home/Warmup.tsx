@@ -1,11 +1,12 @@
 import {ArrowLeft,ArrowRight,Check,RotateCcw,Share2,Sparkles,X,Zap} from 'lucide-react'
-import {useId,useRef,useState} from 'react'
+import {useEffect,useId,useRef,useState} from 'react'
 import {beginnerGuides} from '../../lib/beginner-content'
-import {WARMUP_ID} from '../../lib/discovery-events'
+import {WARMUP_ID,warmupEvent,type DiscoverySource} from '../../lib/discovery-events'
 import {evaluateGuideAnswer,guideAnswerPresent,initialGuideAnswer,type GuideAnswer} from '../../lib/guide-interactions'
 import {freeStartLink} from '../../lib/links'
 import {scoreAnswer,scoreFinish,sparkKey,sparksEnabled,sparksWord} from '../../lib/practice-sparks'
 import {warmupCard} from '../../lib/shareCard'
+import {track} from '../../lib/track'
 import {useSparks} from '../../lib/use-practice-sparks'
 import {readWarmup,saveWarmup,warmupSolution,warmupSummary,warmupTasks,WARMUP_TOTAL} from '../../lib/warmup'
 import {useStore} from '../../store'
@@ -14,13 +15,16 @@ import {GuideTaskInput} from './GuideTask'
 import {answerEffect,finishEffect,revealGuideNav} from './practice-effects'
 import './guide-journey.css'
 
-type Props={scope:string;go:(path:string)=>void;openGuide:(id:string)=>void}
+type Props={scope:string;source?:DiscoverySource;go:(path:string)=>void;openGuide:(id:string)=>void}
 type Run={step:number;answers:GuideAnswer[];marks:boolean[];checked:boolean;gained:number;last:{amount:number;combo:number}|null}
 const freshRun=():Run=>({step:0,answers:warmupTasks.map(task=>initialGuideAnswer(task.question)),marks:[],checked:false,gained:0,last:null})
 /** AI-разминка: one attempt per task, an honest count and a suggested first guide. Not an assessment. */
 export function Warmup(props:Props){return <WarmupSession key={props.scope} {...props}/>}
-function WarmupSession({scope,go,openGuide}:Props){
+function WarmupSession({scope,source='free_start',go,openGuide}:Props){
  const id=useId(),heading=useRef<HTMLHeadingElement>(null)
+ // The main hook of paid traffic: one open per visit and the finished score. Never the answers.
+ const opened=useRef(false)
+ useEffect(()=>{if(opened.current)return;opened.current=true;const event=warmupEvent('open',source);if(event)track(event.name,event.props)},[source])
  const [record,setRecord]=useState(()=>readWarmup(scope))
  const [run,setRun]=useState<Run|null>(null)
  // Sparks of the run that has just finished. A stored result from an earlier visit shows none.
@@ -40,7 +44,9 @@ function WarmupSession({scope,go,openGuide}:Props){
   const next=()=>{
    if(!final){setRun({...run,step:run.step+1,checked:false,last:null});focusTop();return}
    const bonus=run.marks.every(Boolean)?scoreFinish(scope,sparkKey(WARMUP_ID,warmupTasks,'finish')).gained:0
-   saveWarmup(scope,run.marks);setRecord({score:run.marks.filter(Boolean).length,total:WARMUP_TOTAL,marks:run.marks});setEarned(run.gained+bonus);setRun(null)
+   const score=run.marks.filter(Boolean).length,finished=warmupEvent('finish',source,{score,total:WARMUP_TOTAL})
+   if(finished)track(finished.name,finished.props)
+   saveWarmup(scope,run.marks);setRecord({score,total:WARMUP_TOTAL,marks:run.marks});setEarned(run.gained+bonus);setRun(null)
    finishEffect(heading.current);focusTop()
   }
   return <article className="free-start free-start-article" data-warmup="run">
@@ -82,7 +88,7 @@ function WarmupSession({scope,go,openGuide}:Props){
     <h2>Сравни с другом</h2><p>Отправь разминку: по ссылке он начнёт с тех же пяти заданий.</p>
     <Tap className="free-start-finale-secondary" onClick={()=>useStore.setState({share:warmupCard(summary.score,summary.total,freeStartLink(WARMUP_ID))})}><Share2 size={17} aria-hidden="true"/>Поделиться результатом</Tap>
     <Tap className="free-start-finale-secondary" onClick={start}><RotateCcw size={17} aria-hidden="true"/>Пройти ещё раз</Tap>
-    <small>Это разминка, не аттестация: она подсказывает, с чего начать, и не подтверждает навык. Результат хранится только в этом браузере.{sparksEnabled()?' За повтор решённых заданий искр нет.':''}</small>
+    <small>Это разминка, не аттестация: она подсказывает, с чего начать, и не подтверждает навык. Ответы хранятся только в этом браузере, в статистику приложения уходит только счёт.{sparksEnabled()?' За повтор решённых заданий искр нет.':''}</small>
    </div>
   </article>
  }
