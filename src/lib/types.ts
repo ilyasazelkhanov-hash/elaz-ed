@@ -482,6 +482,7 @@ export type ShareKind = ServerShareKind | 'guide' | 'warmup'
 
 export interface ClientEvent {
   name: 'share' | 'copy' | 'story_open' | 'theme' | 'lab' | 'catchup' | 'client_error' | 'guide_open' | 'guide_copy' | 'guide_try' | 'guide_feedback' | 'blog_save' | 'course_view' | 'course_preview' | 'checkout_start' | 'checkout_result' | 'discovery_open' | 'contact'
+    | 'warmup_open' | 'warmup_finish' | 'gate_view' | 'gate_subscribe_click' | 'gate_check' | 'news_read_end' | 'news_practice_click' | 'news_source_click' | 'course_card_view' | 'invite_sent' | 'reminder_optin' | 'shortcut_add' | 'perf_vitals'
   lesson_id?: number
   props?: Record<string, string | number | boolean>
 }
