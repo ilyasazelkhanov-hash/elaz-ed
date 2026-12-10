@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { practiceKeyForCourse } from '../src/lib/og-course-access.ts'
 import { ogPracticeCourses, practicePath } from '../src/lib/og-practice.ts'
 import { coursesPath, coursesUrl } from '../src/lib/learning-entry.ts'
+import { entryOverHome } from '../src/lib/app-navigation.ts'
 
 const compiled = {}
 for (const file of ['LegacyCourse', 'Courses']) {
@@ -51,7 +52,7 @@ function setup() {
  }
  const modules = {
   react, 'react/jsx-runtime': jsxRuntime, '../store': { useStore },
-  '../lib/app-navigation': { backWithinApp: fallback => fallback() },
+  '../lib/app-navigation': { backWithinApp: fallback => fallback(), entryOverHome },
   '../lib/og-course-access': { practiceKeyForCourse }, '../lib/learning-entry': { coursesPath, coursesUrl },
   '../ui': { Tap: 'button' },
   './home/OGPractice': { OGPractice: 'practice' }, './home/FreeStart': { FreeStart: 'free-start' },

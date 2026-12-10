@@ -7,7 +7,7 @@ import {rolldown} from 'rolldown'
 import {beginnerGuides} from '../src/lib/beginner-content.ts'
 import {guideStartParam,isWarmupStartParam,parseGuideStartParam,WARMUP_ID} from '../src/lib/discovery-events.ts'
 import {entryHashFromParam,outsideEntryLinks,publicEntryHash} from '../src/lib/outside-entry.ts'
-import {navigationFromHash} from '../src/lib/app-navigation.ts'
+import {initialNavigation,navigationFromHash} from '../src/lib/app-navigation.ts'
 import {evaluateGuideAnswer,guideAnswerPresent,initialGuideAnswer} from '../src/lib/guide-interactions.ts'
 import {fitTitle,guideCard,isServerShareKind,shareUploadKind,warmupCard} from '../src/lib/shareCard.ts'
 import {WARMUP_TOTAL,readWarmup,saveWarmup,warmupSolution,warmupSummary,warmupTasks} from '../src/lib/warmup.ts'
@@ -39,10 +39,11 @@ test('warm-up has its own entry parameter and public route, apart from the five 
 })
 test('application entry routes both parameters before the generic lesson and course links',async()=>{
  const app=await read('../src/App.tsx')
- assert.match(app,/const landingParam = hash \? '' : startParam/)
- assert.match(app,/const warmup = isWarmupStartParam\(landingParam\)/)
- assert.match(app,/else if \(warmup\) \{useStore\.getState\(\)\.setTab\('courses'\);useStore\.getState\(\)\.push\(\{type:'learning',path:'\/courses\/start\/'\+WARMUP_ID\}\)\}/)
- assert.match(app,/!freeGuide && !warmup\) \{/,'an invitation suffix must not be mistaken for a lesson or course id')
+ assert.match(app,/initialNavigation\(startParam, location\.hash/)
+ assert.match(app,/const landingParam = appRouteHash\(location\.hash\) \? '' : startParam/)
+ for(const param of ['g_warmup','g_warmup_r42','g_warmup_r1234567']) assert.deepEqual(initialNavigation(param,''),{tab:'home',stack:[{type:'learning',path:'/courses/start/'+WARMUP_ID}]},param)
+ for(const param of ['g_first-request_r42','g_first-request_r12']) assert.deepEqual(initialNavigation(param,''),{tab:'home',stack:[{type:'learning',path:'/courses/start/first-request'}]},'an invitation suffix must not be mistaken for a lesson or course id')
+ assert.deepEqual(initialNavigation('g_warmup_r42','#/blog'),{tab:'blog',stack:[]},'an explicit app route keeps priority')
 })
 
 async function links(state,isDemo){

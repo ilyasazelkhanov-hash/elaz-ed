@@ -2,7 +2,7 @@ import { ArrowLeft, BookOpen } from 'lucide-react'
 import { useEffect,useRef } from 'react'
 import { coursesPath,coursesUrl } from '../lib/learning-entry'
 import { useStore } from '../store'
-import { backWithinApp } from '../lib/app-navigation'
+import { backWithinApp, entryOverHome } from '../lib/app-navigation'
 import { Tap } from '../ui'
 import { OGPractice } from './home/OGPractice'
 import { FreeStart } from './home/FreeStart'
@@ -21,7 +21,9 @@ function CourseWindow({initialPath}:{initialPath?:string}){
  function go(next:string){if(next===path)return;useStore.setState(s=>({stack:s.stack.map((o,i)=>i===s.stack.length-1&&o.type==='learning'?{...o,path:coursesUrl(next)}:o)}))}
  function back(){backWithinApp(()=>{
   const parent=area==='start'?(parts[1]?'/start':null):area==='og-practice'?(parts[2]?`/og-practice/${parts[1]}`:parts[1]?'/og-practice':null):null
-  if(parent)go(parent)
+  // Экран из ссылки открыт поверх главной: «Назад» сразу ведёт на главную, как если бы его открыли с неё.
+  if(entryOverHome(useStore.getState()))useStore.getState().pop()
+  else if(parent)go(parent)
   else useStore.getState().pop()
  })}
  useEffect(()=>{const listener=()=>back();window.addEventListener('og:courses-back',listener);return()=>window.removeEventListener('og:courses-back',listener)})

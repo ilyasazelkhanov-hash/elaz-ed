@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { transformWithOxc } from 'vite'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { bindAppNavigation } from '../src/lib/app-navigation.ts'
+import { bindAppNavigation, initialNavigation } from '../src/lib/app-navigation.ts'
 
 const moduleUrl = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
 async function compile(path, imports = {}) {
@@ -212,7 +212,8 @@ test('explicit article links and archive cards retain the reader while metadata 
   const lesson = await readFile(new URL('../src/screens/Lesson.tsx', import.meta.url), 'utf8')
   const feed = await readFile(new URL('../src/screens/home/Feed.tsx', import.meta.url), 'utf8')
   const focus = await readFile(new URL('../src/FocusLayer.tsx', import.meta.url), 'utf8')
-  assert.match(app, /navigationFromHash\(entryHash\)/)
+  assert.match(app, /initialNavigation\(startParam, location\.hash/)
+  assert.deepEqual(initialNavigation('open_blog_42', '').stack, [{ type: 'lesson', id: 42, post: true }])
   const navigation = await readFile(new URL('../src/lib/app-navigation.ts', import.meta.url), 'utf8')
   assert.match(navigation, /type: 'lesson', id: Number\(post\[1\]\), post: true/)
   assert.match(app, /post=\{overlay\.post\}/)
