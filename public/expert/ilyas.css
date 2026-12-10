@@ -60,11 +60,6 @@ main>*{box-sizing:border-box}
 .xp-facts li{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:4px;align-content:start}
 .xp-facts b{font-family:var(--xp-display);font-weight:650;font-size:clamp(24px,6vw,34px);line-height:1;color:var(--violet)}
 .xp-facts span{font-size:13px;line-height:1.35;color:var(--mute)}
-.xp-demos{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.xp-demos a{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 16px;min-height:44px}
-.xp-demos b{color:var(--violet)}.xp-demos b:after{content:' →'}
-.xp-demos span{font-size:14px;color:var(--mute)}
-
 .xp-faq{display:grid;gap:8px}
 .xp-faq details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:0 18px}
 .xp-faq summary{cursor:pointer;list-style:none;font-weight:600;padding:16px 28px 16px 0;position:relative;min-height:44px}
@@ -82,16 +77,65 @@ main>*{box-sizing:border-box}
 .xp-learn a{font-weight:600}
 .note{margin-top:20px}
 
+/* Real screens of OG CRE8R² in phone frames. */
+.xp-phone{display:block;border-radius:30px;padding:6px;background:linear-gradient(160deg,#3a3650,#15141f 60%);box-shadow:0 30px 60px -24px rgb(0 0 0/.6),inset 0 0 0 1px rgb(255 255 255/.12)}
+.xp-phone img{display:block;width:100%;height:auto;border-radius:24px}
+.xp-stage{position:relative;height:clamp(330px,92vw,560px);margin:0 -20px;overflow:hidden}
+.xp-stage .xp-phone{position:absolute;width:clamp(150px,42vw,250px);top:4%;left:50%}
+.xp-p1{transform:translateX(-118%) rotate(-7deg) scale(.86);opacity:.85}
+.xp-p2{transform:translateX(-50%);z-index:2}
+.xp-p3{transform:translateX(18%) rotate(7deg) scale(.86);opacity:.85}
+.xp-stage:after{content:'';position:absolute;left:0;right:0;bottom:0;height:30%;background:linear-gradient(to top,var(--bg),transparent);z-index:3}
+
+.xp-marquee{overflow:hidden;border-block:1px solid var(--line);margin-top:8px;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.xp-marquee ul{list-style:none;margin:0;padding:14px 0;display:flex;gap:28px;width:max-content}
+.xp-marquee li{font-family:var(--xp-display);font-weight:600;font-size:15px;white-space:nowrap;color:var(--mute);display:flex;align-items:center;gap:28px}
+.xp-marquee li:after{content:'';width:8px;height:8px;border-radius:50%;background:var(--violet)}
+.xp-goal-sec{padding-top:36px}
+.xp-goal-sec .xp-plan{max-width:520px}
+
+.xp-screens{list-style:none;margin:22px -20px 0;padding:6px 20px 10px;display:grid;grid-auto-flow:column;grid-auto-columns:min(62%,240px);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.xp-screens::-webkit-scrollbar{display:none}
+.xp-screens li{scroll-snap-align:start;display:grid;gap:10px}
+.xp-screens span{font-size:14px;color:var(--mute);line-height:1.4}
+.xp-more{margin:16px 0 0}.xp-more a{font-weight:700}
+
+.xp-demos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.xp-demos a{display:grid;gap:6px;text-decoration:none;color:var(--ink);border-radius:22px;padding:8px 8px 14px;background:var(--card);border:1px solid var(--line);transition:transform .25s,border-color .25s;min-height:44px}
+.xp-demos a:hover{transform:translateY(-4px);border-color:var(--violet)}
+.xp-demos a:focus-visible{outline:2px solid var(--violet);outline-offset:3px}
+.xp-demos .xp-phone{padding:4px;border-radius:20px}.xp-demos .xp-phone img{border-radius:16px}
+.xp-demos b{color:var(--violet);font-size:14px;padding:0 6px;white-space:nowrap}.xp-demos b:after{content:' →'}
+.xp-demos span:not(.xp-phone){font-size:13px;color:var(--mute);line-height:1.35;padding:0 6px}
+
+/* Motion: only with the script and without a reduced-motion preference. */
+@keyframes xp-float{0%,100%{translate:0 0}50%{translate:0 -10px}}
+@keyframes xp-run{to{transform:translateX(-50%)}}
+@keyframes xp-glow{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+@keyframes xp-grow{from{width:0}}
+@media (prefers-reduced-motion:no-preference){
+ .xp-p2{animation:xp-float 6s ease-in-out infinite}
+ .xp-p1{animation:xp-float 7s ease-in-out -2s infinite}
+ .xp-p3{animation:xp-float 6.5s ease-in-out -4s infinite}
+ .xp-marquee ul{animation:xp-run 28s linear infinite}
+ .xp-hero:before{animation:xp-glow 9s ease-in-out infinite}
+}
+.xp-motion [data-xp-reveal]{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+.xp-motion [data-xp-reveal].xp-in{opacity:1;transform:none}
+.xp-motion .xp-in .xp-bar:after{animation:xp-grow 1.2s cubic-bezier(.2,.7,.2,1) .2s both}
+
 /* On a phone the one action stays under the thumb. */
 .xp-dock{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 60%,transparent);z-index:5}
 .xp-dock[hidden]{display:none}
 .xp-dock .btn{max-width:420px;margin:0 auto}
 
 @media (min-width:760px){
- .xp-hero{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;padding-top:56px;padding-bottom:56px;gap:48px}
+ .xp-hero{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;padding-top:48px;padding-bottom:24px;gap:32px}
+ .xp-stage{height:560px;margin:0}
+ .xp-stage .xp-phone{width:240px}
+ .xp-screens{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;margin:22px 0 0;padding:0}
  .xp-offers{grid-template-columns:repeat(3,minmax(0,1fr))}
  .xp-pains{grid-template-columns:repeat(3,minmax(0,1fr))}
- .xp-demos{grid-template-columns:repeat(3,minmax(0,1fr))}
  .xp-faq{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
  .xp-final{margin:64px auto 0;padding:40px}
  .xp-dock{display:none}

@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {runInNewContext} from 'node:vm'
-import {buildExpertPage, buildRobots, buildSitemap, checkExpert, EXPERT_CONTENT, EXPERT_PATH, prerenderExpert, publicPagePaths} from '../scripts/expert-prerender.mjs'
+import {buildExpertPage, buildRobots, buildSitemap, checkExpert, SHOTS, EXPERT_CONTENT, EXPERT_PATH, prerenderExpert, publicPagePaths} from '../scripts/expert-prerender.mjs'
 import {buildFreeStartPages} from '../scripts/free-start-prerender.mjs'
 import {scanText} from '../scripts/copy-slop.mjs'
 
@@ -40,7 +40,7 @@ test('the page works without JavaScript, links only to known addresses and follo
  assert.equal(scripts.length, 3)
  assert.match(scripts[0][1], /type="application\/ld\+json"/)
  assert.equal(scripts[1][1], ' defer src="/entry-source.js" data-default="me"'); assert.equal(scripts[1][2], '')
- assert.deepEqual(scripts.slice(2).map(script => script[1]), [' defer src="/expert/dock.js"'])
+ assert.deepEqual(scripts.slice(2).map(script => script[1]), [' defer src="/expert/ilyas.js"'])
  assert.doesNotMatch(html, /data-og-scene|data-og-brief/)
  const data = JSON.parse(scripts[0][2])
  assert.equal(data['@type'], 'ProfilePage'); assert.equal(data.mainEntity['@type'], 'Person'); assert.equal(data.mainEntity.name, content.name)
@@ -73,10 +73,12 @@ test('one action: the main button repeats in the hero, the final block and the p
  assert.equal((html.match(new RegExp(`href="${content.secondary.href}"`, 'g')) ?? []).length, 1)
  assert.match(html, /<div class="xp-dock" data-xp-dock hidden>/)
  assert.equal((html.match(/data-xp-cta/g) ?? []).length, 2)
- // The first screen: offer, explanation, button, then the example of a pilot goal, marked as an example.
+ // The first screen: offer, explanation, button, then real screens of the product. The pilot goal follows, marked as an example.
  const hero = html.slice(html.indexOf('<header class="xp-hero">'), html.indexOf('</header>'))
- assert.ok(hero.indexOf('<h1>') < hero.indexOf('data-xp-cta') && hero.indexOf('data-xp-cta') < hero.indexOf('xp-plan'))
- assert.match(hero, /Пример/)
+ assert.ok(hero.indexOf('<h1>') < hero.indexOf('data-xp-cta') && hero.indexOf('data-xp-cta') < hero.indexOf('xp-stage'))
+ assert.equal((hero.match(/<img src="\/expert\/shots\/[a-z]+\.webp"/g) ?? []).length, content.hero.shots.length)
+ assert.ok(html.indexOf('</header>') < html.indexOf('xp-plan'))
+ assert.match(html.slice(html.indexOf('xp-plan')), /Пример/)
  for (const offer of content.offers) assert.ok(html.includes(`<span class="xp-term">${offer.term}</span>`))
  assert.doesNotMatch(visible(html), /₸|\$|руб/, 'prices are discussed in person')
 })
@@ -229,13 +231,26 @@ test('clipboard failure offers selected text and an edit clears the stale manual
 })
 
 test('the phone dock hides while an in-page button is on screen and shows once both are gone', () => {
- const script = readFileSync(new URL('public/expert/dock.js', root), 'utf8')
+ const script = readFileSync(new URL('public/expert/ilyas.js', root), 'utf8')
  const dock = {hidden: true}, hero = {name: 'hero'}, final = {name: 'final'}
  let callback
  class IntersectionObserver { constructor(fn) { callback = fn } observe() {} }
  const document = {querySelector: () => dock, querySelectorAll: () => [hero, final]}
- runInNewContext(script, {document, window: {IntersectionObserver}, IntersectionObserver, Set})
+ // Reduced motion: only the dock logic runs, nothing is hidden for a reveal.
+ const window = {IntersectionObserver, matchMedia: () => ({matches: true})}
+ runInNewContext(script, {document: {...document, documentElement: {classList: {add() { throw new Error('no motion class under reduced motion') }}}}, window, IntersectionObserver, Set})
  callback([{target: hero, isIntersecting: true}, {target: final, isIntersecting: false}]); assert.equal(dock.hidden, true)
  callback([{target: hero, isIntersecting: false}]); assert.equal(dock.hidden, false)
  callback([{target: final, isIntersecting: true}]); assert.equal(dock.hidden, true)
+})
+
+test('every screenshot on the page exists, has its size and a text alternative where it is not decorative', () => {
+ for (const [, id, rest] of html.matchAll(/<img src="\/expert\/shots\/([a-z]+)\.webp"([^>]*)>/g)) {
+  assert.ok(SHOTS.has(id)); readFileSync(new URL(`public/expert/shots/${id}.webp`, root))
+  assert.match(rest, /width="585" height="1266"/)
+ }
+ const outside = html.slice(html.indexOf('</header>'))
+ for (const [, alt] of outside.matchAll(/<img [^>]*alt="([^"]*)"/g)) assert.ok(alt.length > 0)
+ assert.throws(() => checkExpert({...content, hero: {...content.hero, shots: ['../secret']}}), /known screenshot/)
+ assert.throws(() => checkExpert({...content, demos: [{...content.demos[0], shot: 'nope'}]}), /known screenshot/)
 })
