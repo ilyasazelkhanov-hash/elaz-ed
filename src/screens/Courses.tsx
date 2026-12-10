@@ -3,7 +3,7 @@ import { lazy,Suspense,useEffect,useRef } from 'react'
 import { LearningProvider } from '../lib/learning-scope'
 import { learningPath,learningUrl } from '../lib/learning-entry'
 import { useStore } from '../store'
-import { backWithinApp } from '../lib/app-navigation'
+import { backWithinApp, entryOverHome } from '../lib/app-navigation'
 import { Tap } from '../ui'
 import { OGPractice } from './home/OGPractice'
 import { FreeStart } from './home/FreeStart'
@@ -34,7 +34,9 @@ function CourseWindow({initialPath}:{initialPath?:string}){
  function back(){backWithinApp(()=>{
   const parent=area==='start'?(parts[1]?'/start':null):area==='og-practice'?(parts[2]?`/og-practice/${parts[1]}`:parts[1]?'/og-practice':null):null
   const course=/^(.+)-M\d+-L\d+/.exec(code)?.[1]
-  if(parent)go(parent)
+  // Экран из ссылки открыт поверх главной: «Назад» сразу ведёт на главную, как если бы его открыли с неё.
+  if(entryOverHome(useStore.getState()))useStore.getState().pop()
+  else if(parent)go(parent)
   else if((area==='lessons'||area==='assessments'||area==='read')&&course)go(`/courses/${course}`)
   else useStore.getState().pop()
  })}
