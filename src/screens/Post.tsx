@@ -1,7 +1,7 @@
 import { plainDashes } from '../lib/plain-dashes'
 import { CoverImage } from '../CoverImage'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, Heart, Send } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect } from 'react'
 import type { Card, Lesson } from '../lib/types'
 import { markPostRead } from '../lib/blog-read'
 import { toggleSavedPost, useSavedPosts } from '../lib/blog-library'
@@ -57,7 +57,6 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
   const practice = post ? newsPractice(post.editorial, courses) : null
   const recommendations = post && !practice ? newsCourseRecommendations(post, courses) : []
   const next = view ? nextNewsPost(id, queue, sectionReadingOrder(feed, section)) : null
-  const end = useRef<HTMLDivElement>(null)
   // Older bodies repeat the lead as their first paragraph.
   const authored = post ? (post.subtitle && post.body.startsWith(post.subtitle) ? post.body.slice(post.subtitle.length).trimStart() : post.body) : ''
   const body = post ? newsTextDates(newsArticleBody(authored, { sources: shownSources(post.editorial, news) }), articleYear) : ''
@@ -80,19 +79,21 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
   }
   useEffect(() => { if (post && me) markPostRead(me.id, post.id) }, [post?.id, me?.id])
   // Read to the end: the marker after the text came into view once while this article was open.
-  useEffect(() => {
-    const node = end.current
-    if (!post || !node || typeof IntersectionObserver === 'undefined') return
+  // Markdown mounts the marker only with the rendered text: next to the loading placeholder it was visible at once.
+  const postId = post?.id
+  const readEnd = useCallback((node: HTMLDivElement | null) => {
+    if (!node || !postId || typeof IntersectionObserver === 'undefined') return
     let sent = false
+    // A jump to the end (End key, a long fling) can carry the marker past the view between two frames: above the view counts too.
     const observer = new IntersectionObserver(entries => {
-      if (sent || !entries.some(entry => entry.isIntersecting)) return
+      if (sent || !entries.some(entry => entry.isIntersecting || (!!entry.rootBounds && entry.boundingClientRect.bottom <= entry.rootBounds.top))) return
       sent = true
       observer.disconnect()
-      track('news_read_complete', { source: 'post', section }, post.id)
+      track('news_read_complete', { source: 'post', section }, postId)
     }, { root: node.closest('article') })
     observer.observe(node)
     return () => observer.disconnect()
-  }, [post?.id, section])
+  }, [postId, section])
 
   return <section className="absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Новость">
     <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 pb-3" style={{ paddingTop: 'calc(var(--top) + 12px)' }}>
@@ -114,8 +115,7 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
       {error && <div role="alert" className="mt-6 rounded-2xl border border-line bg-card p-5"><p>Публикация не загрузилась. Попробуй ещё раз.</p><Cta className="mt-4" onClick={retry}>Повторить загрузку</Cta></div>}
       {post && <>
         {post.video_url && <div className="mt-5"><Video url={post.video_url}/></div>}
-        <div className="mt-6"><Markdown className="prose-ed prose-news" text={body}/></div>
-        <div ref={end} aria-hidden="true" className="h-px"/>
+        <div className="mt-6"><Markdown className="prose-ed prose-news" text={body}><div ref={readEnd} aria-hidden="true" className="h-px"/></Markdown></div>
         <EditorialMetadata metadata={post.editorial} section="sources" news showSources={!news}/>
         {practice ? <section aria-label="Практика по теме новости" className="news-practice mt-8">
           <p className="reader-eyebrow text-violet">Попробуй за 5 минут</p>

@@ -29,11 +29,11 @@ const navUrl = await compile('../src/MainNav.tsx', { './store': storeFacade, './
 const { MainNav } = await import(navUrl)
 const { NavigationFrame } = await import(await compile('../src/NavigationFrame.tsx', { './MainNav': navUrl, './lib/navigation-scroll': new URL('../src/lib/navigation-scroll.ts', import.meta.url).href }))
 const { PostScreen } = await import(await compile('../src/screens/Post.tsx', {
-  react: moduleUrl('export const useEffect=fn=>globalThis.__postNavigationHarness.effects.push(fn);export const useRef=value=>({current:value})'),
+  react: moduleUrl('export const useEffect=fn=>globalThis.__postNavigationHarness.effects.push(fn);export const useRef=value=>({current:value});export const useCallback=fn=>fn'),
   '../MainNav': navUrl, '../store': storeFacade, '../ui': ui,
   '../CoverImage': moduleUrl(`import {createElement} from ${JSON.stringify(import.meta.resolve('react'))};export const CoverImage=({caption})=>caption?createElement('figcaption',null,caption):null`),
   '../Video': moduleUrl('export const Video=()=>null'),
-  '../Markdown': moduleUrl('export const Markdown=({text})=>text'),
+  '../Markdown': moduleUrl('export const Markdown=({text,children})=>{globalThis.__postNavigationHarness.markdownChildren=children;return text}'),
   '../EditorialMetadata': moduleUrl('export const EditorialMetadata=({section,showSources})=>section==="sources"&&showSources!==false?"[Первоисточники]":null'),
   '../lib/blog-read': moduleUrl('export const markPostRead=()=>{}'),
   '../lib/blog-library': moduleUrl('export const useSavedPosts=()=>[];export const toggleSavedPost=()=>true'),
@@ -298,6 +298,42 @@ test('the next news continues the list the reader came from and is measured', ()
  assert.deepEqual(state.tracked.at(-1), { name: 'news_next_click', props: { source: 'post', next_id: 43, section: 'news' }, id: 42 })
  reset(); useStore.setState({ courses: [] }); state.queue = [queued(41), queued(42)]
  assert.doesNotMatch(renderPost({ post: newsPost() }), /Следующая новость/)
+})
+
+test('read to the end is measured once, from a marker that mounts only with the rendered text', () => {
+ reset()
+ useStore.setState({ courses: [] })
+ const html = renderPost({ post: newsPost() })
+ // The marker is a child of Markdown (inside its Suspense boundary), not a sibling next to the loading placeholder.
+ assert.doesNotMatch(html, /class="h-px"/)
+ const marker = state.markdownChildren
+ assert.equal(marker?.type, 'div')
+ const observers = []
+ const previous = globalThis.IntersectionObserver
+ globalThis.IntersectionObserver = class { constructor(callback, options) { this.callback = callback; this.options = options; this.nodes = []; this.disconnected = false; observers.push(this) } observe(node) { this.nodes.push(node) } disconnect() { this.disconnected = true } }
+ try {
+  const root = { id: 'article' }
+  const node = { closest: selector => selector === 'article' ? root : null }
+  const cleanup = marker.props.ref(node)
+  assert.equal(observers.length, 1)
+  assert.equal(observers[0].options.root, root)
+  assert.deepEqual(observers[0].nodes, [node])
+  // Below the view (the first observation of a long article) is not read yet.
+  observers[0].callback([{ isIntersecting: false, boundingClientRect: { bottom: 900 }, rootBounds: { top: 69 } }])
+  assert.equal(state.tracked.length, 0)
+  observers[0].callback([{ isIntersecting: true }])
+  observers[0].callback([{ isIntersecting: true }])
+  assert.deepEqual(state.tracked, [{ name: 'news_read_complete', props: { source: 'post', section: 'news' }, id: 42 }])
+  assert.equal(observers[0].disconnected, true)
+  assert.equal(typeof cleanup, 'function')
+  assert.equal(marker.props.ref(null), undefined, 'a detached marker observes nothing')
+  // A jump past the marker (End key, a long fling) still counts once.
+  state.tracked = []
+  const jumped = marker.props.ref(node)
+  observers[1].callback([{ isIntersecting: false, boundingClientRect: { bottom: 10 }, rootBounds: { top: 69 } }])
+  assert.deepEqual(state.tracked.map(event => event.name), ['news_read_complete'])
+  jumped()
+ } finally { globalThis.IntersectionObserver = previous }
 })
 
 test('assignment dirty guard tracks text, URL and files and clears only the successfully saved snapshot', async () => {

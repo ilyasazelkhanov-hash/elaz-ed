@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 
 // Разбор Markdown — самый тяжёлый кусок бандла, поэтому он грузится отдельно и заранее, пока человек на главной.
 const load = () => import('./MarkdownImpl')
@@ -6,7 +6,8 @@ const Impl = lazy(load)
 
 export const preloadMarkdown = () => void load()
 
-export function Markdown(props: { text: string; className?: string }) {
+/** children появляются только вместе с готовым текстом: пока грузится разбор Markdown, их нет на странице. */
+export function Markdown({ children, ...props }: { text: string; className?: string; children?: ReactNode }) {
   return (
     <Suspense
       fallback={
@@ -18,6 +19,7 @@ export function Markdown(props: { text: string; className?: string }) {
       }
     >
       <Impl {...props} />
+      {children}
     </Suspense>
   )
 }
