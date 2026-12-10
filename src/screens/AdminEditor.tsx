@@ -167,7 +167,7 @@ export function EditorScreen({ lesson, kind }: { lesson: Lesson | null; kind: Ki
         />
 
         <div className="px-5">
-          <p className="mt-4 text-sm leading-relaxed text-mute">{story?'Настройки сторис: слайды, оформление и награда за просмотр.':post?'Настройки блога: текст статьи, обложка, категория и продвижение.':'Материал старого курса. Актуальные программы и задания редактируются в разделе «Материалы курсов».'}</p>
+          <p className="mt-4 text-sm leading-relaxed text-mute">{story?'Настройки сторис: слайды, оформление и награда за просмотр.':post?'Настройки блога: текст статьи, обложка, категория и продвижение.':'Материал старого курса. Актуальные курсы OG перечислены в разделе «Курсы OG».'}</p>
           <details className="mt-4 rounded-2xl border border-line p-3"><summary tabIndex={0} className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Оформление и цвет</summary><div className="mt-3 flex items-center gap-3.5">
             <EmojiTile emoji={d.emoji || '✨'} gradient={d.gradient} size={68} radius={22} />
             <div className="min-w-0 flex-1">

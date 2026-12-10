@@ -7,7 +7,8 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {editorialReviewLabel,editorialReviewStatus} from '../src/lib/editorial.ts'
 import {starsEstimateText} from '../src/lib/stars-economy.ts'
 import * as accessGrant from '../src/lib/access-grant.ts'
-import {plural} from '../src/lib/game.ts'
+import {plural,lessonsWord} from '../src/lib/game.ts'
+import {ogPracticeCourses} from '../src/lib/og-practice.ts'
 let nonce=0
 const Tap=({children,feedback,onClick,...props})=>createElement('button',props,children)
 const state={push(){throw Error('render cannot navigate')},pop(){},stack:[],feed:[],guard(){},toast(){},boot(){}}
@@ -19,13 +20,13 @@ async function load(file, overrides={}, initial=[]){
  for(const name of ['react','react/jsx-runtime','motion/react','lucide-react'])code=code.replaceAll(`from "${name}"`,`from ${JSON.stringify(import.meta.resolve(name))}`)
  let index=0;globalThis.__adminState=value=>useState(index in initial?initial[index++]:((index++),value))
  code=code.replace(/useState\(/g,'globalThis.__adminState(')
- globalThis.__adminUX={useStore,Tap,Cta:Tap,EmojiTile:()=>null,Spinner:()=>null,CoverImage:()=>null,inTelegram:false,sheet:{},Header:({title,right})=>createElement('header',null,title,right),api:new Proxy({},{get(){throw Error('SSR cannot call API')}}),errorText:String,editorialReviewLabel,editorialReviewStatus,GRADIENT_NAMES:[],GRADIENTS:{},readMinutes:()=>1,newsCategories:()=>[],slidesOf:()=>[''],starsEstimateText,plural,...accessGrant,appLink:()=>null,confirmDialog:async()=>false,copyText:async()=>false,haptic:{},...overrides}
+ globalThis.__adminUX={useStore,Tap,Cta:Tap,EmojiTile:()=>null,Spinner:()=>null,CoverImage:()=>null,inTelegram:false,sheet:{},Header:({title,right})=>createElement('header',null,title,right),api:new Proxy({},{get(){throw Error('SSR cannot call API')}}),errorText:String,editorialReviewLabel,editorialReviewStatus,GRADIENT_NAMES:[],GRADIENTS:{},readMinutes:()=>1,newsCategories:()=>[],slidesOf:()=>[''],starsEstimateText,plural,lessonsWord,ogPracticeCourses,...accessGrant,appLink:()=>null,confirmDialog:async()=>false,copyText:async()=>false,haptic:{},...overrides}
  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}#${++nonce}`)
 }
 test('admin task hub prioritizes create and keeps statistics/archive folded',async()=>{
  const {AdminScreen}=await load('Admin')
  const html=renderToStaticMarkup(createElement(AdminScreen))
- assert.match(html,/Быстрые действия/);assert.match(html,/Материалы курсов/)
+ assert.match(html,/Быстрые действия/);assert.match(html,/Курсы OG/)
  assert.match(html,/<details[^>]*><summary[^>]*tabindex="0"[^>]*>Статистика приложения/)
  assert.match(html,/Архивные курсы и доступы/)
  assert.doesNotMatch(html,/<details[^>]*open/)
@@ -139,4 +140,24 @@ test('access results report each pair as the server answered and offer a retry o
  assert.match(html,/Не нашлись: @ghost_user\./);assert.match(html,/Скопировать ссылку на приложение/)
  assert.match(html,/Повторить для неоткрытых: 2/)
  assert.doesNotMatch(html,/Открыто 3 из 3/)
+})
+
+test('Academy studio is signed as a separate product and OG courses are read-only',async()=>{
+ const {AdminScreen}=await load('Admin')
+ state.me={id:1,is_admin:true}
+ const pushes=[];state.push=value=>pushes.push(value)
+ try{
+  const html=renderToStaticMarkup(createElement(AdminScreen))
+  assert.doesNotMatch(html,/Материалы курсов/)
+  const other=html.slice(html.indexOf('aria-label="Другие продукты"'))
+  assert.match(other,/Другие продукты/);assert.match(other,/AI Academy: студия/);assert.match(other,/Курсы OG здесь не меняются/)
+  assert.ok(html.indexOf('Курсы OG')<html.indexOf('Другие продукты'))
+  const og=html.slice(html.indexOf('data-og-courses'),html.indexOf('</details>',html.indexOf('data-og-courses')))
+  assert.equal((og.match(/<li>/g)||[]).length,ogPracticeCourses.length)
+  assert.match(og,/docs\/playbooks\/edit-og-lesson\.md/);assert.match(og,/content\/ai-practice-2026-10-25/)
+  assert.doesNotMatch(og,/<input|<textarea|Сохранить|Удалить/)
+  const source=await readFile(new URL('../src/screens/Admin.tsx',import.meta.url),'utf8')
+  assert.match(source,/push\(\{type:'academy',path:'\/academy\/admin'\}\)/)
+  assert.doesNotMatch(source,/type:'learning',path:'\/courses\/admin'/)
+ }finally{delete state.me;state.push=()=>{throw Error('render cannot navigate')}}
 })
