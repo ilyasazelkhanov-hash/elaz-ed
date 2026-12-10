@@ -218,6 +218,11 @@ test('search opens from the icon, filters loaded cards by title, lead and publis
  state.view = { ...defaults, searching: true, query: 'google' }
  html = render([], false)
  assert.match(html, /aria-label="Поиск в новостях"/)
+ // One clear button: the browser's own search cancel icon is hidden next to the 44 px «Очистить поиск».
+ assert.match(html, /type="search"[^>]*class="news-search /)
+ assert.match(html, /aria-label="Очистить поиск"/)
+ const css = await readFile(new URL('../src/screens/home/free-first.css', import.meta.url), 'utf8')
+ assert.match(css, /\.news-search::-webkit-search-cancel-button[^{]*\{ -webkit-appearance: none; appearance: none; \}/)
  assert.match(html, /Видео в Gemini/); assert.doesNotMatch(html, /Кошелёк в ChatGPT/)
  state.clicks.find(button => button['aria-label'] === 'Сбросить выбранные фильтры').onClick()
  assert.equal(state.view.query, '')
