@@ -249,6 +249,10 @@ test('клуб мастера на домене OG открывается тол
   assert.deepEqual(platformRoute(place('https://app.test/?platform'), false), { open: false, redirect: '/' })
   assert.deepEqual(platformRoute(place('https://app.test/?demo&platform='), false), { open: false, redirect: '/?demo=' })
   assert.deepEqual(platformRoute(place('https://app.test/?platform=&demo=&mode=club&industry=coffee'), false), { open: true, redirect: null })
+  for (const industry of ['coffee', 'fashion', 'construction', 'company', 'expert']) assert.equal(platformRoute(place(`https://app.test/space?demo&industry=${industry}`), false).open, true, industry)
+  // Неизвестная витрина открыла бы настоящий клуб мастера со входом в управление.
+  assert.deepEqual(platformRoute(place('https://app.test/space?demo&industry=other'), false), { open: false, redirect: '/?demo=&industry=other' })
+  assert.deepEqual(platformRoute(place('https://app.test/?platform&demo&industry=club#tgWebAppData=x'), false), { open: false, redirect: '/?demo=&industry=club#tgWebAppData=x' })
   assert.deepEqual(platformRoute(place('https://app.test/space'), true), { open: true, redirect: null })
   assert.deepEqual(platformRoute(place('https://app.test/?platform'), true), { open: true, redirect: null })
   assert.deepEqual(platformRoute(place('https://app.test/#/courses'), false), { open: false, redirect: null })
