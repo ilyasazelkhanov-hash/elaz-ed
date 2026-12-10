@@ -11,8 +11,10 @@ import {studioModules} from './expert-modules/studio.mjs'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 export const EXPERT_PATH = '/ilyas'
 export const EXPERT_CONTENT = 'content/expert/ilyas.json'
-/** Folders of dist that hold prerendered public pages. The app shell and demo pages are not listed. */
-export const PUBLIC_ROOTS = ['start', 'courses', 'ilyas']
+/** Folders of dist that hold prerendered public pages. The app shell and demo pages are not listed.
+ * The Academy catalog (/courses) is not listed either: it is a plan that is not released to learners,
+ * so its pages carry noindex and stay out of the sitemap. Decision of 10 December 2026, see the roadmap. */
+export const PUBLIC_ROOTS = ['start', 'ilyas']
 
 const TELEGRAM = /^https:\/\/t\.me\/(?:elazart_bot|OGCRE8R|elazart)(?:\?start=[\w-]{1,64})?$/
 const LOCAL = /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/

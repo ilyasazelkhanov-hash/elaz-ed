@@ -12,6 +12,7 @@ test('public curriculum prerender is crawlable metadata and honest outline witho
  const pages=buildAcademyPages(catalog,shell,{siteUrl:'https://academy.example'})
  assert.deepEqual([...pages.keys()],['/courses','/courses/directions/D','/courses/C'])
  const html=pages.get('/courses/C')
+ for(const page of pages.values()) assert.equal((page.match(/<meta name="robots" content="noindex, follow">/g)??[]).length,1)
  assert.match(html,/<h1>C<\/h1>/);assert.match(html,/Public outcome/);assert.match(html,/<li>L<\/li>/)
  assert.equal((html.match(/Программа формируется/g) ?? []).length, 1)
  assert.match(html,/<title>C · OG CRE8R²<\/title>/);assert.match(html,/<meta name="description" content="Public outcome">/);assert.match(html,/href="https:\/\/academy.example\/courses\/C"/)

@@ -35,12 +35,13 @@ test('the author page carries a complete link preview and one canonical address'
 
 test('the page works without JavaScript, links only to known addresses and follows the copy rules', () => {
  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
- assert.equal(scripts.length, 4)
+ // The scene module left the live page on 10 December 2026: the first screen speaks to teams, not to learners.
+ assert.equal(scripts.length, 3)
  assert.match(scripts[0][1], /type="application\/ld\+json"/)
  assert.equal(scripts[1][1], ' defer src="/entry-source.js" data-default="me"'); assert.equal(scripts[1][2], '')
- assert.deepEqual(scripts.slice(2).map(script => script[1]), [' defer src="/expert/scene.js"', ' defer src="/expert/brief.js"'])
+ assert.deepEqual(scripts.slice(2).map(script => script[1]), [' defer src="/expert/brief.js"'])
  assert.match(html, /<form class="card" data-og-brief[^>]+ hidden>/)
- assert.match(html, /<img src="\/og\/image-brief\.png"/)
+ assert.doesNotMatch(html, /data-og-scene/)
  const data = JSON.parse(scripts[0][2])
  assert.equal(data['@type'], 'ProfilePage'); assert.equal(data.mainEntity['@type'], 'Person'); assert.equal(data.mainEntity.name, content.name)
  for (const link of data.mainEntity.sameAs ?? []) assert.match(link, /^https:\/\/t\.me\/(?:OGCRE8R|elazart)$/)
@@ -116,13 +117,14 @@ test('the sitemap lists exactly the prerendered public pages of the build', asyn
   await writeFile(path.join(dist, folder, 'index.html'), '<!doctype html>')
  }
  await writeFile(path.join(dist, 'index.html'), '<!doctype html>')
- assert.deepEqual(await prerenderExpert({distDir: dist, siteUrl: SITE}), {pages: 1, sitemap: 5})
- const expected = ['/courses', '/courses/BI-101', '/ilyas', '/start', '/start/warmup']
+ assert.deepEqual(await prerenderExpert({distDir: dist, siteUrl: SITE}), {pages: 1, sitemap: 3})
+ // The Academy catalog is built but stays out of the sitemap: it carries noindex.
+ const expected = ['/ilyas', '/start', '/start/warmup']
  assert.deepEqual(await publicPagePaths(dist), expected)
  const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8')
  assert.equal(sitemap, buildSitemap(expected, SITE))
  assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), expected.map(pathname => SITE + pathname))
- assert.doesNotMatch(sitemap, /demo-qa|assets|<loc>https:\/\/elaz-ed\.vercel\.app\/?<\/loc>/)
+ assert.doesNotMatch(sitemap, /courses|demo-qa|assets|<loc>https:\/\/elaz-ed\.vercel\.app\/?<\/loc>/)
  assert.equal(await readFile(path.join(dist, 'robots.txt'), 'utf8'), buildRobots(SITE))
  assert.equal(buildRobots(SITE), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`)
  assert.equal(await readFile(path.join(dist, 'ilyas', 'index.html'), 'utf8'), html)
