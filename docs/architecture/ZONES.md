@@ -120,7 +120,7 @@ check-boundaries: 618 файлов, 1752 импортов, 68 заморожен
 | `Changed zones` | всегда | `scripts/ci-changes.mjs`: флаги `og`, `academy`, `master`, `platform_kit` по `git diff` базы и головы PR |
 | `Master platform and client templates` | при изменениях `Azelkhanov-master`, `src/platform-kit`, `src/PlatformSpace.tsx`, `server/platform-kit`, `az-master-api`, модулей мастера в `_shared`, миграций `*_az_*` | как раньше, плюс `node scripts/check-boundaries.mjs` (PR только в `Azelkhanov-master` не запускает `verify`) |
 | `AI Academy` (новая) | при изменениях зоны Academy, её тестов, файлов, которые Academy прямо импортирует или которые прямо импортируют Academy, и путей, которые читают тесты Academy | `node scripts/test-group.mjs academy` |
-| `verify` | при любых изменениях вне `Azelkhanov-master` | `test:all`, но в PR без групп Academy (их проверяет задача `AI Academy`) и без групп кита, если кит не менялся |
+| `verify` | при любых изменениях вне `Azelkhanov-master` | `test:all`, но в PR без групп Academy и без групп кита, если PR не касается их зоны и прямых связей. Если касается, группы Academy идут и здесь: пока обязательна `verify`, поломка Academy блокирует слияние, как раньше, и проверяется на Windows |
 | `Edge API and release tools`, `Edge API typecheck` | всегда | как раньше |
 | `Required checks` (новая) | всегда | падает, если любая запущенная задача упала или отменена; пропуск по фильтру не ошибка |
 
@@ -128,7 +128,7 @@ check-boundaries: 618 файлов, 1752 импортов, 68 заморожен
 
 Глубокие поломки (изменение OG через два импорта ломает тест Academy) фильтр в PR может не увидеть. Их ловят `tsc` по всему `src` в `verify`, полный прогон на main и ночной прогон.
 
-Защита ветки: старые имена обязательных проверок сохранены (`verify`, `Master platform and client templates`, `Edge API and release tools`, `Edge API typecheck`). GitHub считает задачу, пропущенную по условию `if`, успешной, поэтому PR не зависнет. Рекомендуемый следующий шаг владельца: сделать обязательной `Required checks`, а четыре старые проверки снять. Тогда упавшая задача `AI Academy` или `Changed zones` тоже блокирует слияние.
+Защита ветки: старые имена обязательных проверок сохранены (`verify`, `Master platform and client templates`, `Edge API and release tools`, `Edge API typecheck`). GitHub считает задачу, пропущенную по условию `if`, успешной, поэтому PR не зависнет. Рекомендуемый следующий шаг владельца: сделать обязательной `Required checks`, а четыре старые проверки снять. Тогда упавшая задача `AI Academy` или `Changed zones` тоже блокирует слияние, и группы Academy можно убрать из `verify` в PR (`skipZones` в `scripts/ci-changes.mjs`).
 
 ### Vercel: пропуск сборки (рекомендация, не включено)
 
