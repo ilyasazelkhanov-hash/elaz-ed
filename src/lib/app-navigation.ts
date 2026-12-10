@@ -1,4 +1,5 @@
 import type { Overlay, Tab } from '../store'
+import { academyRoute } from './academy-entry.ts'
 
 export type NavigationSnapshot = { tab: Tab; stack: Overlay[] }
 type NavigationStore = {
@@ -45,8 +46,10 @@ export function navigationFromHash(hash: string): NavigationSnapshot {
   if (tab) return { tab, stack: [] }
   const post = /^#\/blog\/([1-9]\d*)$/.exec(route)
   if (post && Number.isSafeInteger(Number(post[1]))) return { tab: 'blog', stack: [{ type: 'lesson', id: Number(post[1]), post: true }] }
+  // AI Academy открывается своим окном поверх главной: вкладка «Курсы» принадлежит курсам OG.
+  const academy = route === '#/academy' || route.startsWith('#/academy/') ? route.slice(1) : academyRoute(route)
+  if (academy) return { tab: 'home', stack: [{ type: 'academy', path: academy }] }
   if (route.startsWith('#/courses/')) return { tab: 'courses', stack: [{ type: 'learning', path: route.slice(1) }] }
-  if (route === '#/academy' || route.startsWith('#/academy/')) return { tab: 'profile', stack: [{ type: 'academy', path: route.slice(1) }] }
   return { tab: 'home', stack: [] }
 }
 

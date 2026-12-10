@@ -32,14 +32,19 @@ test('текущее дерево не добавляет новых наруш�
     assert.ok(typeof entry.reason === 'string' && entry.reason.length > 20 && !/^TODO/i.test(entry.reason), JSON.stringify(entry))
     assert.doesNotMatch(entry.reason, /[\u2013\u2014]/u)
   }
+  // Храповик P1-13: вкладка и окно «Курсы» OG не связаны с Academy, база не растёт выше 56 записей (было 68).
+  const entries = [...baseline.imports, ...baseline.data, ...baseline.migrations, ...baseline.demoLinks]
+  assert.ok(entries.length <= 56, `записей в базе: ${entries.length}`)
+  assert.ok(!baseline.imports.some(entry => entry.from === 'src/screens/Courses.tsx' || entry.from.startsWith('src/screens/courses/')), 'курсы OG снова тянут Academy')
 })
 
 test('зоны определяются по путям без переезда файлов', () => {
   const cases = {
     'src/App.tsx': 'og', 'src/screens/Courses.tsx': 'og', 'src/screens/home/OGPractice.tsx': 'og',
     'src/screens/academy/Admin.tsx': 'academy', 'src/screens/Academy.tsx': 'academy', 'src/AcademyPublic.tsx': 'academy',
-    'src/lib/academy-entry.ts': 'academy', 'src/academy.css': 'academy', 'src/screens/courses/Program.tsx': 'academy',
-    'src/screens/courses/CourseArtwork.tsx': 'og', 'content/ai-academy/catalog.public.json': 'academy',
+    'src/lib/academy-entry.ts': 'academy', 'src/academy.css': 'academy', 'src/screens/academy/catalog/Program.tsx': 'academy',
+    'src/lib/academy-scope.tsx': 'academy', 'src/lib/academy-materials.ts': 'academy', 'src/lib/learning-entry.ts': 'og',
+    'src/screens/courses/CoursePathway.tsx': 'og', 'src/screens/courses/course-window.css': 'og', 'content/ai-academy/catalog.public.json': 'academy',
     'supabase/functions/api/academy.ts': 'academy', 'supabase/migrations/20261018080000_ai_academy.sql': 'academy',
     'src/platform-kit/src/App.tsx': 'master', 'src/PlatformSpace.tsx': 'master', 'server/platform-kit/handler.ts': 'master',
     'Azelkhanov-master/package.json': 'master', 'supabase/functions/_shared/handler.ts': 'master', 'supabase/migrations/20261016195015_az_master.sql': 'master',
@@ -111,8 +116,9 @@ test('запрещённые связи во временной копии да�
     write(dir, 'supabase/functions/api/boundary-probe.ts', "export const probe = (db: any) => db.rpc('az_probe_limit', {})\n")
     write(dir, 'supabase/migrations/20261210000000_og_probe.sql', 'create table public.az_probe(id int);\ncreate table aa_probe(id int);\n')
     write(dir, 'supabase/migrations/20261210000001_az_probe.sql', 'create table public.og_probe(id int);\n')
-    const courses = path.join(dir, 'src/screens/Courses.tsx')
-    fs.appendFileSync(courses, "\nimport './courses/Catalog'\n")
+    // Замороженная ленивая связь (кнопка «Сбросить демо») стала статической.
+    const profile = path.join(dir, 'src/screens/Profile.tsx')
+    fs.appendFileSync(profile, "\nimport '../lib/mock'\n")
     const scripts = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
     scripts.scripts['test:news'] += ' tests/boundary-probe.test.mjs tests/boundary-read-probe.test.mjs'
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(scripts, null, 2))
@@ -133,7 +139,7 @@ test('запрещённые связи во временной копии да�
       'migration supabase/migrations/20261210000000_og_probe.sql az_probe ',
       'migration supabase/migrations/20261210000000_og_probe.sql aa_probe ',
       'migration supabase/migrations/20261210000001_az_probe.sql og_probe ',
-      'import src/screens/Courses.tsx src/screens/courses/Catalog.tsx lazy',
+      'import src/screens/Profile.tsx src/lib/mock.ts lazy',
       'test-og tests/boundary-probe.test.mjs src/lib/academy.ts ',
       'test-og tests/boundary-read-probe.test.mjs src/screens/academy/Learning.tsx ',
     ]) assert.ok(errors.includes(expected), `нет ошибки ${expected}\n${errors.join('\n')}`)
@@ -170,28 +176,29 @@ test('разрешённые двери, ветки isDemo и исчезнувш
       "export const all = [Academy, parseAcademyEntry, href] as unknown as Data",
     ].join('\n'))
     // Удалённая связь из базы: проверка подсказывает почистить базу, но не падает.
-    const courses = path.join(dir, 'src/screens/Courses.tsx')
-    fs.writeFileSync(courses, fs.readFileSync(courses, 'utf8').replace("import '../academy.css'\n", ''))
+    const card = path.join(dir, 'src/screens/academy/catalog/CourseCard.tsx')
+    fs.writeFileSync(card, fs.readFileSync(card, 'utf8').replace("import {courseGuide} from '../../../lib/knowledge'\n", ''))
     // Ослабленная связь (статическая стала типовой): не падает, но база должна запомнить новый уровень.
-    const scope = path.join(dir, 'src/lib/learning-scope.tsx'), scopeSource = fs.readFileSync(scope, 'utf8')
-    assert.match(scopeSource, /^import \{ academyRequest, academyDemoRequest \} from '\.\/academy'$/m)
-    fs.writeFileSync(scope, scopeSource.replace("import { academyRequest, academyDemoRequest } from './academy'", "import type { academyRequest, academyDemoRequest } from './academy'"))
+    const weak = "import {matchesCourseLevel,orderedPathwayCourses} from '../../../lib/course-pathways'"
+    const scope = path.join(dir, 'src/screens/academy/catalog/Catalog.tsx'), scopeSource = fs.readFileSync(scope, 'utf8')
+    assert.ok(scopeSource.includes(weak))
+    fs.writeFileSync(scope, scopeSource.replace(weak, weak.replace('import {', 'import type {')))
     const result = run(['--root', dir])
     assert.equal(result.status, 0, result.stdout + result.stderr)
     assert.match(result.stdout, / 0 новых нарушений, 0 предупреждений/)
-    assert.match(result.stdout, /ушло: import src\/screens\/Courses\.tsx src\/academy\.css/)
-    assert.match(result.stdout, /ослабла: import src\/lib\/learning-scope\.tsx src\/lib\/academy\.ts \(было статически, стало только типы\)/)
+    assert.match(result.stdout, /ушло: import src\/screens\/academy\/catalog\/CourseCard\.tsx src\/lib\/knowledge\.ts/)
+    assert.match(result.stdout, /ослабла: import src\/screens\/academy\/catalog\/Catalog\.tsx src\/lib\/course-pathways\.ts \(было статически, стало только типы\)/)
     assert.match(result.stdout, /--prune-baseline/)
     // Храповик: после --prune-baseline возврат к статическому импорту снова падает.
     assert.equal(run(['--root', dir, '--prune-baseline']).status, 0)
     const pruned = readBaseline(path.join(dir, 'scripts/boundaries.baseline.json'))
-    assert.equal(pruned.imports.find(item => item.from === 'src/lib/learning-scope.tsx' && item.to === 'src/lib/academy.ts').kind, 'type')
-    assert.ok(!pruned.imports.some(item => item.from === 'src/screens/Courses.tsx' && item.to === 'src/academy.css'))
+    assert.equal(pruned.imports.find(item => item.from === 'src/screens/academy/catalog/Catalog.tsx' && item.to === 'src/lib/course-pathways.ts').kind, 'type')
+    assert.ok(!pruned.imports.some(item => item.from === 'src/screens/academy/catalog/CourseCard.tsx' && item.to === 'src/lib/knowledge.ts'))
     fs.writeFileSync(scope, scopeSource)
     const restored = run(['--root', dir, '--json'])
     assert.equal(restored.status, 1)
-    assert.ok(json(restored).errors.some(item => item.from === 'src/lib/learning-scope.tsx' && item.stronger === 'type'))
-    fs.writeFileSync(scope, scopeSource.replace("import { academyRequest, academyDemoRequest } from './academy'", "import type { academyRequest, academyDemoRequest } from './academy'"))
+    assert.ok(json(restored).errors.some(item => item.from === 'src/screens/academy/catalog/Catalog.tsx' && item.stronger === 'type'))
+    fs.writeFileSync(scope, scopeSource.replace(weak, weak.replace('import {', 'import type {')))
 
     write(dir, 'src/screens/BoundaryDemo.tsx', "export const Try = () => <a href=\"/?demo#/courses\">Попробовать</a>\n")
     const warned = run(['--root', dir])

@@ -1,12 +1,12 @@
 import { Search, X } from 'lucide-react'
 import { useState } from 'react'
-import { useStore } from '../../store'
-import { Tap } from '../../ui'
-import { useAcademy, FetchState } from '../academy/shared'
-import type { AcademyEntity } from '../../lib/academy-types'
+import { useStore } from '../../../store'
+import { Tap } from '../../../ui'
+import { useAcademy, FetchState } from '../shared'
+import type { AcademyEntity } from '../../../lib/academy-types'
 import { LearningCourseCard,courseTopic } from './CourseCard'
-import {CoursePathway} from './CoursePathway'
-import {matchesCourseLevel,orderedPathwayCourses} from '../../lib/course-pathways'
+import {CoursePathway} from '../../courses/CoursePathway'
+import {matchesCourseLevel,orderedPathwayCourses} from '../../../lib/course-pathways'
 
 export function CourseCatalog({directionCode,go}:{directionCode?:string;go:(path:string)=>void}){
  const resource=useAcademy('catalog',{limit:100}),user=useStore(s=>s.me?.id??0)
@@ -17,7 +17,7 @@ export function CourseCatalog({directionCode,go}:{directionCode?:string;go:(path
  const topics=['Все',...new Set(courses.map(c=>courseTopic(c.code)))]
  const found=courses.filter(c=>(topic==='Все'||courseTopic(c.code)===topic)&&matchesCourseLevel(c,level)&&`${c.title} ${c.code} ${c.data.outcome||''}`.toLowerCase().includes(q.trim().toLowerCase()))
  return <section data-course-catalog>
-  <div className="flex items-center justify-between gap-3"><h1 className="font-display text-[28px] font-semibold">Курсы</h1><Tap onClick={()=>go('/my-learning')} className="min-h-11 rounded-full border border-line bg-card px-4 text-xs font-semibold text-violet">Моё обучение</Tap></div>
+  <div className="flex items-center justify-between gap-3"><h1 className="font-display text-[28px] font-semibold">Программы</h1><Tap onClick={()=>go('/my-learning')} className="min-h-11 rounded-full border border-line bg-card px-4 text-xs font-semibold text-violet">Моё обучение</Tap></div>
   <p className="mb-5 mt-2 text-sm leading-relaxed text-mute">Подбери порядок под свой опыт или выбери курс из полного списка.</p>
   {resource.data&&!resource.loading&&!resource.error&&<CoursePathway key={`academy:${user}:${directionCode||''}`} scope={`academy:${user}:${directionCode||''}`} mode="academy" courses={allCourses} directions={directions} directionCode={directionCode} go={go}/>}
   <h2 className="mb-3 font-display text-lg font-semibold">Все программы{directionCode?' направления':''}</h2>

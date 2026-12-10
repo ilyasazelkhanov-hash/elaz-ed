@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { outsideEntryLinks, entryHashFromParam, publicEntryHash } from '../src/lib/outside-entry.ts'
 import directory from '../content/ai-practice-2026-10-25/course-directory.json' with {type:'json'}
 import { appRouteHash, bindAppNavigation, backWithinApp, navigationFromHash, navigationHash } from '../src/lib/app-navigation.ts'
+import { platformRoute } from '../src/lib/platform-route.ts'
 
 function harness(initial = { tab: 'home', stack: [] }, href = 'https://app.test/?demo') {
   let value = initial, index = 0
@@ -228,4 +229,34 @@ test('an asynchronously loaded screen has a local pending and recovery state', a
   assert.match(boundary, /onClick=\{this.retry\}.*Повторить/)
   assert.match(boundary, /onClick=\{this.props.onBack\}.*Назад/)
   assert.match(root, /<Boundary>/)
+})
+
+test('старые ссылки Academy под /courses открывают окно AI Academy, курсы OG остаются во вкладке «Курсы»', () => {
+  for (const [hash, path] of [['#/courses/VC-101', '/academy/courses/VC-101'], ['#/courses/catalog', '/academy'], ['#/courses/courses/VC-101', '/academy/courses/VC-101'], ['#/courses/lessons/CORE-000-M1-L1', '/academy/lessons/CORE-000-M1-L1'], ['#/courses/my-learning', '/academy/my-learning'], ['#/courses/admin', '/academy/admin'], ['#/academy', '/academy'], ['#/academy/demo', '/academy/demo']]) {
+    const route = navigationFromHash(hash)
+    assert.deepEqual(route, { tab: 'home', stack: [{ type: 'academy', path }] }, hash)
+    // Адрес окна после перезагрузки остаётся адресом Academy.
+    assert.deepEqual(navigationFromHash(navigationHash(route)), route, hash)
+  }
+  for (const hash of ['#/courses/og-practice/foundations', '#/courses/start/first-request', '#/courses/unknown']) assert.deepEqual(navigationFromHash(hash), { tab: 'courses', stack: [{ type: 'learning', path: hash.slice(1) }] }, hash)
+  assert.deepEqual(navigationFromHash('#/courses'), { tab: 'courses', stack: [] })
+})
+
+test('клуб мастера на домене OG открывается только с флагом сборки или как витрина «Для бизнеса»', () => {
+  const place = url => { const value = new URL(url); return { pathname: value.pathname, search: value.search, hash: value.hash } }
+  assert.deepEqual(platformRoute(place('https://app.test/space'), false), { open: false, redirect: '/' })
+  assert.deepEqual(platformRoute(place('https://app.test/space/admin#tgWebAppData=x'), false), { open: false, redirect: '/#tgWebAppData=x' })
+  assert.deepEqual(platformRoute(place('https://app.test/?platform'), false), { open: false, redirect: '/' })
+  assert.deepEqual(platformRoute(place('https://app.test/?demo&platform='), false), { open: false, redirect: '/?demo=' })
+  assert.deepEqual(platformRoute(place('https://app.test/?platform=&demo=&mode=club&industry=coffee'), false), { open: true, redirect: null })
+  assert.deepEqual(platformRoute(place('https://app.test/space'), true), { open: true, redirect: null })
+  assert.deepEqual(platformRoute(place('https://app.test/?platform'), true), { open: true, redirect: null })
+  assert.deepEqual(platformRoute(place('https://app.test/#/courses'), false), { open: false, redirect: null })
+})
+
+test('main.tsx подключает кит только через platformRoute и флаг сборки', async () => {
+  const main = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8')
+  assert.match(main, /platformRoute\(location, import\.meta\.env\.VITE_PLATFORM_ENABLED === 'true'\)/)
+  assert.match(main, /history\.replaceState\(history\.state, '', platformEntry\.redirect\)/)
+  assert.doesNotMatch(main, /\.has\('platform'\)|startsWith\('\/space'\)/)
 })

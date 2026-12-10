@@ -1,11 +1,11 @@
 import {ArrowLeft,ArrowRight} from 'lucide-react'
-import {useCourseMaterials} from '../../lib/course-materials'
-import {Cta,Tap} from '../../ui'
-import {LessonReading} from '../academy/LessonReading'
-import {LessonVisuals} from '../academy/LessonVisuals'
-import {LessonStudyNav,StudyHeading,StudyExample,LessonTask,LessonChecks,LessonResources,studySections,type StudyCase} from '../academy/LessonStudy'
-import {Empty,External,SourceFragment} from '../academy/shared'
-import {safeAcademyUrl} from '../../lib/academy-types'
+import {useCourseMaterials} from '../../../lib/academy-materials'
+import {Cta,Tap} from '../../../ui'
+import {LessonReading} from '../LessonReading'
+import {LessonVisuals} from '../LessonVisuals'
+import {LessonStudyNav,StudyHeading,StudyExample,LessonTask,LessonChecks,LessonResources,studySections,type StudyCase} from '../LessonStudy'
+import {Empty,External,SourceFragment} from '../shared'
+import {safeAcademyUrl} from '../../../lib/academy-types'
 
 /** The public teaching edition is actual material, never a fake enrollment or grade. */
 export function CourseMaterial({code,go}:{code:string;go:(path:string)=>void}){

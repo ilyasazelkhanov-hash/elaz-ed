@@ -105,7 +105,10 @@ test('keyboard, editable focus and nav focus reveal and pin the menu; pointer sc
 
 test('all app overlays have a primary section and editors require safe exit', () => {
  assert.equal(navigationTab('home'), 'home')
- for (const type of ['learning', 'academy', 'course', 'certifications']) assert.equal(navigationTab('home', { type }), 'courses')
+ for (const type of ['learning', 'course', 'certifications']) assert.equal(navigationTab('home', { type }), 'courses')
+ // AI Academy отдельный продукт: её окно не подсвечивает вкладку «Курсы» OG.
+ for (const tab of ['home', 'blog', 'courses', 'profile']) assert.notEqual(navigationTab(tab, { type: 'academy', path: '/academy/courses/VC-101' }), 'courses', tab)
+ assert.equal(navigationTab('home', { type: 'academy' }), 'home'); assert.equal(navigationTab('profile', { type: 'academy' }), 'profile')
  assert.equal(navigationTab('home', { type: 'lesson', id: 5 }), 'courses')
  assert.equal(navigationTab('home', { type: 'lesson', id: 5, post: true }), 'blog')
  assert.equal(navigationTab('home', { type: 'lesson', id: 5 }, [{ id: 5, kind: 'lesson', course_id: null }]), 'blog')
@@ -140,7 +143,7 @@ test('one active dock lives inside each focus scope, with safe area, animation a
 
 test('custom story and Dots scrolling and all mutable screen surfaces expose navigation guards', async () => {
  const source = name => readFile(new URL(`../src/${name}`, import.meta.url), 'utf8')
- const [stories,dots,dotsCss,program,lesson,door,files,quiz,shared,ui,assignment] = await Promise.all(['screens/Stories.tsx','screens/home/Companion.tsx','screens/home/companion.css','screens/courses/Program.tsx','screens/LessonQuiz.tsx','screens/advent/Door.tsx','screens/academy/Files.tsx','screens/academy/Quiz.tsx','screens/academy/shared.tsx','ui.tsx','screens/academy/Learning.tsx'].map(source))
+ const [stories,dots,dotsCss,program,lesson,door,files,quiz,shared,ui,assignment] = await Promise.all(['screens/Stories.tsx','screens/home/Companion.tsx','screens/home/companion.css','screens/academy/catalog/Program.tsx','screens/LessonQuiz.tsx','screens/advent/Door.tsx','screens/academy/Files.tsx','screens/academy/Quiz.tsx','screens/academy/shared.tsx','ui.tsx','screens/academy/Learning.tsx'].map(source))
  assert.match(stories,/ref=\{contentRef\} data-navigation-scroll/)
  assert.match(dots,/<form data-navigation-scroll/)
  assert.match(dots,/data-navigation-dirty=\{JSON.stringify\(draft\) !== initialDraft.current/)

@@ -46,7 +46,7 @@ test('module maps and matching screenshots show teaching examples while unknown 
 test('the Academy book index links to public programs and distinguishes the introductory demo',async()=>{
  const index=courseBookFiles(base,packs).get('README.md')
  assert.match(index,/\[Открыть публичные программы курсов\]\(https:\/\/elaz-ed\.vercel\.app\/courses\)/)
- assert.match(index,/\[Демо первого модуля\]\(https:\/\/elaz-ed\.vercel\.app\/\?demo#\/academy\)/)
+ assert.match(index,/\[Демо первого модуля\]\(https:\/\/elaz-ed\.vercel\.app\/\?demo#\/academy\/demo\)/)
  assert.doesNotMatch(index,/learning\/academy\/videos|Файлы MP4/)
  // Windows checkouts can convert the tracked Markdown to CRLF.
  const checkedIn=await readFile(new URL('../docs/ai-academy/README.md',import.meta.url),'utf8')

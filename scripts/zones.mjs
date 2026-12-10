@@ -37,11 +37,9 @@ export const ZONES = [
       /^src\/screens\/academy\//,
       /^src\/screens\/Academy\.tsx$/,
       /^src\/AcademyPublic\.tsx$/,
-      /^src\/lib\/academy[^/]*\.ts$/,
+      // academy-entry.ts, academy-scope.tsx, academy-materials.ts и остальной код Academy в src/lib.
+      /^src\/lib\/academy[^/]*\.tsx?$/,
       /^src\/academy\.css$/,
-      // Каталог, программа и книга Academy пока лежат рядом с файлами курсов OG (SEPARATION-3).
-      /^src\/screens\/courses\/(Catalog|CourseCard|Program|Material)\.tsx$/,
-      /^src\/lib\/course-materials\.ts$/,
       /^content\/ai-academy\//,
       /^public\/learning\/(academy|courses)\//,
       /^supabase\/functions\/api\/academy[^/]*\.ts$/,
@@ -95,15 +93,13 @@ export const ACADEMY_KERNEL = [
   'src/Markdown.tsx',
   'src/lib/types.ts',
   'src/lib/app-navigation.ts',
-  'src/lib/learning-scope.tsx',
-  'src/lib/learning-entry.ts',
   'src/lib/learning-drafts.ts',
 ]
 
 // Именованные двери между зонами. from: зона или файл; to: файл.
 // lazy: только динамический import(); typeOnly: только import type.
 export const DOORS = [
-  { from: 'og', to: 'src/lib/academy-entry.ts', why: 'разбор входа ?startapp=academy_*' },
+  { from: 'og', to: 'src/lib/academy-entry.ts', why: 'разбор входа ?startapp=academy_*, course_* и старых ссылок #/courses/<раздел Academy>' },
   { from: 'og', to: 'src/screens/Academy.tsx', lazy: true, why: 'оверлей Academy открывается лениво' },
   { from: 'og', to: 'src/AcademyPublic.tsx', lazy: true, why: 'публичные проверки Academy, точка входа main.tsx' },
   { from: 'og', to: 'src/PlatformSpace.tsx', lazy: true, why: 'клуб мастера, точка входа main.tsx' },

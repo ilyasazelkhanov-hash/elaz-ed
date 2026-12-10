@@ -1,10 +1,10 @@
-import {courseGuide} from '../../lib/knowledge'
+import {courseGuide} from '../../../lib/knowledge'
 import { ArrowRight } from 'lucide-react'
-import { GRADIENTS } from '../../lib/game'
-import type { AcademyEntity } from '../../lib/academy-types'
-import type { GradientName } from '../../lib/types'
+import { GRADIENTS } from '../../../lib/game'
+import type { AcademyEntity } from '../../../lib/academy-types'
+import type { GradientName } from '../../../lib/types'
 import { CourseArtwork } from './CourseArtwork'
-import { Tap } from '../../ui'
+import { Tap } from '../../../ui'
 const themes:Record<string,GradientName>={CORE:'aurora',VC:'ocean',ENG:'mint',AU:'sunset',AG:'candy',CR:'candy',DS:'mint',MK:'sunset',DT:'ocean',BI:'lime'}
 export const courseGradient=(code:string)=>({...GRADIENTS[themes[code.split('-')[0]]||'aurora'],ink:'#16122b'})
 export const courseTopic=(code:string)=>({CORE:'С чего начать',VC:'Создание приложений',ENG:'Разработка',AU:'Автоматизация',AG:'AI-помощники',CR:'Контент',DS:'Дизайн',MK:'Маркетинг',DT:'Данные',BI:'Бизнес'} as Record<string,string>)[code.split('-')[0]]||'Обучение'

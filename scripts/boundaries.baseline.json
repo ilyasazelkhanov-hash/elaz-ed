@@ -24,13 +24,6 @@
   },
   {
    "rule": "import",
-   "from": "src/lib/learning-scope.tsx",
-   "to": "src/lib/academy.ts",
-   "kind": "static",
-   "reason": "Провайдер обучения OG статически тянет движок Academy (SEPARATION-3, SEPARATION-10). Цель: переименовать в academy-scope и подключать лениво только для экранов Academy."
-  },
-  {
-   "rule": "import",
    "from": "src/platform-kit/src/screens/Detail.tsx",
    "to": "src/lib/plain-dashes.ts",
    "kind": "static",
@@ -45,101 +38,31 @@
   },
   {
    "rule": "import",
-   "from": "src/screens/Courses.tsx",
-   "to": "src/academy.css",
-   "kind": "static",
-   "reason": "Вкладка «Курсы» OG статически грузит стили и общий модуль Academy, около 25 КБ gzip лишнего на платном экране (SEPARATION-10). Цель: CourseWindow в ленивом модуле Academy, MainCoursesTab без Academy."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/Courses.tsx",
-   "to": "src/screens/academy/Admin.tsx",
-   "kind": "lazy",
-   "reason": "Оверлей learning OG открывает экраны Academy под заголовком «Курсы» (SEPARATION-6). Связь ленивая. Цель: открывать Academy только через оверлей academy и дверь src/screens/Academy.tsx."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/Courses.tsx",
-   "to": "src/screens/academy/Catalog.tsx",
-   "kind": "lazy",
-   "reason": "Оверлей learning OG открывает экраны Academy под заголовком «Курсы» (SEPARATION-6). Связь ленивая. Цель: открывать Academy только через оверлей academy и дверь src/screens/Academy.tsx."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/Courses.tsx",
-   "to": "src/screens/academy/Learning.tsx",
-   "kind": "lazy",
-   "reason": "Оверлей learning OG открывает экраны Academy под заголовком «Курсы» (SEPARATION-6). Связь ленивая. Цель: открывать Academy только через оверлей academy и дверь src/screens/Academy.tsx."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/Courses.tsx",
-   "to": "src/screens/academy/shared.tsx",
-   "kind": "static",
-   "reason": "Вкладка «Курсы» OG статически грузит стили и общий модуль Academy, около 25 КБ gzip лишнего на платном экране (SEPARATION-10). Цель: CourseWindow в ленивом модуле Academy, MainCoursesTab без Academy."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/Courses.tsx",
-   "to": "src/screens/courses/Catalog.tsx",
-   "kind": "lazy",
-   "reason": "Оверлей learning OG открывает экраны Academy под заголовком «Курсы» (SEPARATION-6). Связь ленивая. Цель: открывать Academy только через оверлей academy и дверь src/screens/Academy.tsx."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/Courses.tsx",
-   "to": "src/screens/courses/Material.tsx",
-   "kind": "lazy",
-   "reason": "Оверлей learning OG открывает экраны Academy под заголовком «Курсы» (SEPARATION-6). Связь ленивая. Цель: открывать Academy только через оверлей academy и дверь src/screens/Academy.tsx."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/Courses.tsx",
-   "to": "src/screens/courses/Program.tsx",
-   "kind": "lazy",
-   "reason": "Оверлей learning OG открывает экраны Academy под заголовком «Курсы» (SEPARATION-6). Связь ленивая. Цель: открывать Academy только через оверлей academy и дверь src/screens/Academy.tsx."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/courses/Catalog.tsx",
+   "from": "src/screens/academy/catalog/Catalog.tsx",
    "to": "src/lib/course-pathways.ts",
    "kind": "static",
-   "reason": "Каталог, программа и карточка Academy лежат в src/screens/courses рядом с файлами курсов OG и берут их оформление (SEPARATION-3). Цель: переезд в src/academy, общее оформление в shared."
+   "reason": "Каталог, программа и карточка Academy переехали из src/screens/courses в src/screens/academy/catalog (P1-13), связь та же, что была заморожена на 5637788: выбор маршрута и простые описания курсов берутся из кода OG (SEPARATION-3). Цель: своя копия описаний и маршрута в Academy или общий модуль в shared."
   },
   {
    "rule": "import",
-   "from": "src/screens/courses/Catalog.tsx",
+   "from": "src/screens/academy/catalog/Catalog.tsx",
    "to": "src/screens/courses/CoursePathway.tsx",
    "kind": "static",
-   "reason": "Каталог, программа и карточка Academy лежат в src/screens/courses рядом с файлами курсов OG и берут их оформление (SEPARATION-3). Цель: переезд в src/academy, общее оформление в shared."
+   "reason": "Каталог, программа и карточка Academy переехали из src/screens/courses в src/screens/academy/catalog (P1-13), связь та же, что была заморожена на 5637788: выбор маршрута и простые описания курсов берутся из кода OG (SEPARATION-3). Цель: своя копия описаний и маршрута в Academy или общий модуль в shared."
   },
   {
    "rule": "import",
-   "from": "src/screens/courses/CourseCard.tsx",
+   "from": "src/screens/academy/catalog/CourseCard.tsx",
    "to": "src/lib/knowledge.ts",
    "kind": "static",
-   "reason": "Каталог, программа и карточка Academy лежат в src/screens/courses рядом с файлами курсов OG и берут их оформление (SEPARATION-3). Цель: переезд в src/academy, общее оформление в shared."
+   "reason": "Каталог, программа и карточка Academy переехали из src/screens/courses в src/screens/academy/catalog (P1-13), связь та же, что была заморожена на 5637788: выбор маршрута и простые описания курсов берутся из кода OG (SEPARATION-3). Цель: своя копия описаний и маршрута в Academy или общий модуль в shared."
   },
   {
    "rule": "import",
-   "from": "src/screens/courses/CourseCard.tsx",
-   "to": "src/screens/courses/CourseArtwork.tsx",
-   "kind": "static",
-   "reason": "Каталог, программа и карточка Academy лежат в src/screens/courses рядом с файлами курсов OG и берут их оформление (SEPARATION-3). Цель: переезд в src/academy, общее оформление в shared."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/courses/Program.tsx",
+   "from": "src/screens/academy/catalog/Program.tsx",
    "to": "src/lib/knowledge.ts",
    "kind": "static",
-   "reason": "Каталог, программа и карточка Academy лежат в src/screens/courses рядом с файлами курсов OG и берут их оформление (SEPARATION-3). Цель: переезд в src/academy, общее оформление в shared."
-  },
-  {
-   "rule": "import",
-   "from": "src/screens/courses/Program.tsx",
-   "to": "src/screens/courses/CourseArtwork.tsx",
-   "kind": "static",
-   "reason": "Каталог, программа и карточка Academy лежат в src/screens/courses рядом с файлами курсов OG и берут их оформление (SEPARATION-3). Цель: переезд в src/academy, общее оформление в shared."
+   "reason": "Каталог, программа и карточка Academy переехали из src/screens/courses в src/screens/academy/catalog (P1-13), связь та же, что была заморожена на 5637788: выбор маршрута и простые описания курсов берутся из кода OG (SEPARATION-3). Цель: своя копия описаний и маршрута в Academy или общий модуль в shared."
   },
   {
    "rule": "import",
@@ -231,13 +154,6 @@
    "to": "content/ai-academy/catalog.public.json",
    "kind": "static",
    "reason": "Тест маршрутов курсов проверяет каталог Academy рядом с маршрутами OG (SEPARATION-3). Цель: разделить тест после переезда каталога Academy."
-  },
-  {
-   "rule": "test-og",
-   "from": "tests/course-pathways.test.mjs",
-   "to": "src/screens/courses/Catalog.tsx",
-   "kind": "static",
-   "reason": "Тест маршрутов курсов читает экран каталога Academy (SEPARATION-3). Цель: разделить тест после переезда каталога Academy."
   },
   {
    "rule": "test-og",
@@ -399,7 +315,7 @@
  "demoLinks": [
   {
    "file": "scripts/academy-prerender.mjs",
-   "text": "/?demo#/academy",
+   "text": "/?demo#/academy/demo",
    "reason": "Публичные страницы Academy ведут в демо: «Курсы OG» и «Демо Академии» (SEPARATION-1). Цель: убрать ссылки в демо с публичных страниц."
   },
   {

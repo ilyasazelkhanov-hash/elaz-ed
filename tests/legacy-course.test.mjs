@@ -7,7 +7,7 @@ import * as jsxRuntime from 'react/jsx-runtime'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { practiceKeyForCourse } from '../src/lib/og-course-access.ts'
 import { ogPracticeCourses, practicePath } from '../src/lib/og-practice.ts'
-import { learningPath, learningUrl } from '../src/lib/learning-entry.ts'
+import { coursesPath, coursesUrl } from '../src/lib/learning-entry.ts'
 
 const compiled = {}
 for (const file of ['LegacyCourse', 'Courses']) {
@@ -52,11 +52,10 @@ function setup() {
  const modules = {
   react, 'react/jsx-runtime': jsxRuntime, '../store': { useStore },
   '../lib/app-navigation': { backWithinApp: fallback => fallback() },
-  '../lib/og-course-access': { practiceKeyForCourse }, '../lib/learning-entry': { learningPath, learningUrl },
-  '../lib/learning-scope': { LearningProvider: 'provider' }, '../ui': { Tap: 'button' },
+  '../lib/og-course-access': { practiceKeyForCourse }, '../lib/learning-entry': { coursesPath, coursesUrl },
+  '../ui': { Tap: 'button' },
   './home/OGPractice': { OGPractice: 'practice' }, './home/FreeStart': { FreeStart: 'free-start' },
-  './academy/shared': { useAcademy: () => ({ data: null }), Empty: 'empty' },
-  'lucide-react': { ArrowLeft: 'arrow', BookOpen: 'book' }, '../academy.css': {},
+  'lucide-react': { ArrowLeft: 'arrow', BookOpen: 'book' }, './courses/course-window.css': {},
  }
  function load(file) {
   const module = { exports: {} }
@@ -210,8 +209,8 @@ test('dismissal before effect cleanup does not reopen or replace a later overlay
 test('redirect preserves existing OG Back behavior: catalog first, then dismiss to the source', async () => {
  const h = setup(), legacy = h.legacy(); legacy.render()
  h.requests[0].resolve(practiceModule); await settle(); legacy.unmount()
- const wrapper = h.load('Courses').CoursesScreen({ path: h.state.stack[1].path })
- const child = wrapper.props.children, screen = h.mount(child.type, child.props)
+ // Окно курсов OG без провайдера Academy: CoursesScreen сразу отдаёт CourseWindow.
+ const child = h.load('Courses').CoursesScreen({ path: h.state.stack[1].path }), screen = h.mount(child.type, child.props)
  let tree = screen.render()
  assert.equal(find(tree, node => node.type === 'practice').props.path, '/og-practice/foundations')
  find(tree, node => node.props?.['aria-label'] === 'Назад').props.onClick()

@@ -44,7 +44,7 @@ test('learner catalog no longer sends learners to the private repository',async(
   const Element=({children})=>React.createElement('div',null,children)
   const modules={
     react:React,'lucide-react':{ArrowRight:Element,ChevronRight:Element,Search:Element},
-    '../../lib/learning-scope':{useLearningDemo:()=>false},
+    '../../lib/academy-scope':{useLearningDemo:()=>false},
     '../../lib/academy-i18n':{useAcademyTranslation:()=>x=>x,useAcademyLocale:()=> 'ru',localizedEntity:x=>x},
     '../../ui':{Tap:Element,Cta:Element},
     './shared':{useAcademy:()=>({data:{courses:[],directions:[],preview_only:true},loading:false,error:null,refresh(){}}),ProgramNotice:()=>React.createElement('p',null,'Учебные материалы временно недоступны'),FetchState:()=>null,Empty:Element,More:()=>null},
@@ -54,4 +54,18 @@ test('learner catalog no longer sends learners to the private repository',async(
   assert.doesNotMatch(html,/github\.com|Читать модули/)
   assert.match(html,/Учебные материалы временно недоступны/)
   assert.match(html,/Поиск курсов/)
+})
+
+test('вкладка «Курсы» OG держит видимый фокус клавиатуры без стилей Academy',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const source=await readFile(new URL('../src/screens/Courses.tsx',import.meta.url),'utf8')
+  const css=await readFile(new URL('../src/screens/courses/course-window.css',import.meta.url),'utf8')
+  // Курсы OG не тянут код и стили Academy: правило фокуса живёт в CSS OG.
+  assert.doesNotMatch(source,/from ['"][^'"]*academy[^'"]*['"]|import ['"][^'"]*academy[^'"]*['"]/)
+  assert.match(source,/import '\.\/courses\/course-window\.css'/)
+  assert.match(css,/:is\(\.og-courses-tab, \.og-course-screen\) :is\(button, a, input, textarea, select, summary\):focus-visible \{\s*outline: 2px solid var\(--color-violet\);\s*outline-offset: 4px;/)
+  const {MainCoursesTab}=await load('screens/Courses.tsx',{},{react:React,'../store':{useStore:select=>select({push(){}})},'./home/OGPractice':{OGPractice:()=>React.createElement('button',null,'Курс')}})
+  const html=renderToStaticMarkup(React.createElement(MainCoursesTab))
+  assert.match(html,/<main class="og-courses-tab [^"]*"/)
+  assert.match(html,/<button>Курс<\/button>/)
 })
