@@ -10,7 +10,8 @@ import { processRefundJobs } from './payments.ts'
 import { OG_CATALOG_REVISION } from './release-revision.ts'
 import { observeCoursePayments } from './course-payment-monitor.ts'
 import { telegramRequest, withDeadline, CHECKOUT_TIMEOUT_MS } from './telegram.ts'
-import { cleanDiscoveryEvent, isDiscoveryEvent } from './discovery-events.ts'
+import { cleanDiscoveryEvent, cleanLockedEvent, isDiscoveryEvent } from './discovery-events.ts'
+import { cleanEntryCode, cleanEntryRoute, cleanEntryTag, ENTRY_CODE, entryRouteKind, splitEntrySource } from '../_shared/entry-sources.ts'
 import { cleanClientError } from './client-error-event.ts'
 import { levelOf } from '../_shared/game.ts'
 import { normalizeEditorial } from '../_shared/editorial.ts'
@@ -189,7 +190,24 @@ function dayDiff(a: string, b: string) {
   return Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000)
 }
 
-async function loadUser(tu: TgUser, sp?: string): Promise<Row> {
+// ---------- Первое касание и воронка до замка ----------
+
+// The Edge writes acquisition data only after the migration has left its marker, so an Edge released
+// first keeps the old behaviour instead of logging errors on every boot.
+const acquisitionReady = (s: Settings) => s['schema:og-acquisition-v1'] === true
+type EntryMark = { tag: string | null; code: string | null }
+/** Tag and code that the client sent to boot. The server never receives or stores the raw parameter. */
+function bootEntry(body: Row): EntryMark {
+  return { tag: cleanEntryTag(body.src), code: cleanEntryCode(body.k) }
+}
+// Analytics never breaks the request: a failed write is logged and the user goes on.
+async function acquisitionRpc(name: string, args: Row) {
+  const { data, error } = await db.rpc(name, args)
+  if (error) console.error('acquisition', name, error.message)
+  return error ? null : data
+}
+
+async function loadUser(tu: TgUser, sp?: string, first: EntryMark | null = null): Promise<Row> {
   const profile = {
     first_name: String(tu.first_name ?? '').slice(0, 64),
     username: tu.username ? String(tu.username).slice(0, 64) : null,
@@ -208,7 +226,14 @@ async function loadUser(tu: TgUser, sp?: string): Promise<Row> {
     if (r) referred_by = ref
   }
   const { data: created } = await db.from('users').insert({ id: tu.id, ...profile, referred_by }).select('*').single()
-  if (created) return created
+  if (created) {
+    // First touch, once: a later boot from another link never reaches this branch.
+    if (first) {
+      const route = entryRouteKind(sp ?? '') === 'other' ? null : cleanEntryRoute(sp ?? '')
+      await acquisitionRpc('og_acquisition_first_touch', { p_user: tu.id, p_tag: first.tag, p_code: first.code, p_route: route })
+    }
+    return created
+  }
   const { data: again } = await db.from('users').select('*').eq('id', tu.id).single()
   if (!again) throw new HttpError(500, 'db')
   return again
@@ -471,7 +496,8 @@ async function buildFeed(userId: number) {
 async function boot(body: Row) {
   const tu = await verifyInitData(body.auth)
   const s = await getSettings()
-  let row = await loadUser(tu, typeof body.sp === 'string' ? body.sp : undefined)
+  const entry = bootEntry(body), tracked = acquisitionReady(s)
+  let row = await loadUser(tu, typeof body.sp === 'string' ? body.sp : undefined, tracked ? entry : null)
   const meta = {
     channel: { title: s.channel?.title ?? null, invite: s.channel_invite ?? null },
     bot: { username: s.bot?.username ?? null, main_app: !!s.bot?.main_app },
@@ -484,7 +510,9 @@ async function boot(body: Row) {
   if (!s.channel?.id) return { status: 'setup', ...meta }
   row = await refreshSub(row, s, !!body.force)
   if (!row.subscribed) {
-    await logEvent(row.id, 'gate')
+    // At most once a day per person, with the tag and the code of this visit; the lock date goes to acquisition.
+    if (tracked) await acquisitionRpc('og_gate_seen', { p_user: row.id, p_tag: entry.tag, p_code: entry.code })
+    else await logEvent(row.id, 'gate', null, { tag: entry.tag, code: entry.code })
     return { status: 'locked', ...meta }
   }
   row = await syncTz(row, body.tz)
@@ -508,6 +536,8 @@ async function boot(body: Row) {
     buildCourses(row, feed),
     adventSummary(row, s),
     logEvent(row.id, 'open', null, { platform: str(body.platform, 20), theme: str(body.theme, 10) }),
+    // The first open: subscribed_at, and gate_pass if the person saw the lock before.
+    tracked ? acquisitionRpc('og_gate_pass', { p_user: row.id, p_tag: entry.tag, p_code: entry.code }) : null,
   ])
   return { status: 'ok', me, feed, courses, advent, new_achievements: fresh, ...meta }
 }
@@ -784,6 +814,25 @@ async function track(body: Row) {
     const {error}=await db.from('events').insert(events)
     if(error) throw new HttpError(500,'db')
   }
+  return { ok: true }
+}
+
+// The lock screen cannot use track: member() answers 403 to a person without the subscription.
+// This route checks the Telegram signature, has its own quota and takes only the three lock events.
+const LOCKED_TRACK_LIMIT = 30
+const LOCKED_TRACK_BODY_LIMIT = 8 * 1024
+async function trackLocked(body: Row) {
+  const tu = await verifyInitData(body.auth)
+  await rateLimit(db, `api:locked:${tu.id}`, LOCKED_TRACK_LIMIT)
+  const events = (Array.isArray(body.events) ? body.events : []).slice(0, 10).map(cleanLockedEvent)
+    .filter((e): e is NonNullable<typeof e> => e !== null).map((e) => ({ user_id: tu.id, ...e }))
+  if (!events.length) return { ok: true }
+  // events.user_id references users: the row appears at the first boot, before the lock is shown.
+  const { data, error } = await db.from('users').select('id').eq('id', tu.id).maybeSingle()
+  if (error) throw new HttpError(500, 'db')
+  if (!data) throw new HttpError(401, 'no_user')
+  const { error: insertError } = await db.from('events').insert(events)
+  if (insertError) throw new HttpError(500, 'db')
   return { ok: true }
 }
 
@@ -1431,6 +1480,12 @@ async function webhook(req: Request) {
           },
         })
       }
+      // The step «reached the bot» exists before the users row: only the tag, the code and the route kind are kept.
+      const starter = botSender(msg)
+      if (starter && acquisitionReady(s)) {
+        const mark = splitEntrySource(payload)
+        await acquisitionRpc('og_bot_start', { p_user: starter, p_tag: mark.tag ?? (mark.source ? 'unknown' : null), p_code: mark.code, p_route_kind: entryRouteKind(mark.param) })
+      }
     }
 
     if (cmd === '/paysupport') {
@@ -1518,11 +1573,20 @@ async function webhook(req: Request) {
       const st = cm.new_chat_member?.status
       const uid = cm.new_chat_member?.user?.id
       const isMember = ['creator', 'administrator', 'member'].includes(st) || (st === 'restricted' && cm.new_chat_member?.is_member === true)
+      const old = cm.old_chat_member
+      const wasMember = ['creator', 'administrator', 'member'].includes(old?.status) || (old?.status === 'restricted' && old?.is_member === true)
       if (uid) {
-        await db
+        const { data: known } = await db
           .from('users')
           .update({ subscribed: isMember, sub_checked_at: new Date().toISOString() })
           .eq('id', uid)
+          .select('id')
+        // Joining the channel, only for people who have opened the app (events need the users row).
+        // A named invite link whose name is a campaign code tells which campaign brought the subscriber.
+        if (isMember && !wasMember && known?.length) {
+          const name = cm.invite_link?.name
+          await logEvent(uid, 'channel_join', null, typeof name === 'string' && ENTRY_CODE.test(name) ? { code: name } : {})
+        }
       }
     }
   } catch (e) {
@@ -1582,7 +1646,7 @@ async function health() {
   const receipt = catalog?.error ? null : catalog?.data
   return json({ ok: !error, token: !!BOT_TOKEN, db: !error, channel: s.channel?.title ?? null, app_url: s.app_url ?? null,
     release:{api:'og-roadmap-v1',content_revision:receipt?.receipt_present === true && receipt?.verified === true ? OG_CATALOG_REVISION : null,receipt_present:receipt?.receipt_present === true,schema_ready:schemaReady,
-      capabilities:['blog_newest','practice_outline','discovery_events',...(schemaReady?['editorial_metadata','discovery_analytics']:[]),...(s['schema:og-birthday-campaign-v1']===true?['course_birthday_offer_v1']:[])]} })
+      capabilities:['blog_newest','practice_outline','discovery_events',...(schemaReady?['editorial_metadata','discovery_analytics']:[]),...(s['schema:og-birthday-campaign-v1']===true?['course_birthday_offer_v1']:[]),...(acquisitionReady(s)?['acquisition_v1']:[])]} })
 }
 
 // ---------- Адвент-календарь ----------
@@ -2717,6 +2781,7 @@ const routes: Record<string, (body: Row) => Promise<unknown>> = {
   like,
   top,
   track,
+  track_locked: trackLocked,
   share_upload: shareUpload,
   share_message: shareMessage,
   course_request: courseRequest,
@@ -2781,7 +2846,7 @@ Deno.serve(async (req) => {
     // Signed-in routes are limited per verified Telegram user in verifyInitData. There is
     // no shared pre-login quota: one anonymous flood must not lock everyone out. Requests
     // without a valid signature stop at the HMAC check without touching the database.
-    const limit = route === 'share_upload' ? SHARE_BODY_LIMIT : route === 'academy' ? ACADEMY_BODY_LIMIT : CASHIER_ROUTES.has(route) ? PUBLIC_BODY_LIMIT : JSON_BODY_LIMIT
+    const limit = route === 'share_upload' ? SHARE_BODY_LIMIT : route === 'academy' ? ACADEMY_BODY_LIMIT : CASHIER_ROUTES.has(route) ? PUBLIC_BODY_LIMIT : route === 'track_locked' ? LOCKED_TRACK_BODY_LIMIT : JSON_BODY_LIMIT
     const body = await readJson(req, limit)
     return json(await handler(body))
   } catch (e) {
