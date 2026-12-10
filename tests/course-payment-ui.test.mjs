@@ -12,7 +12,7 @@ doc.visibilityState='visible'
 globalThis.window=win;globalThis.document=doc
 globalThis.__paymentEffects=effects
 const fixtureUrl=moduleUrl(`
-export const fixture={invoices:0,reads:0,callbacks:[],events:[],notes:[],boot:async()=> 'ok',openInvoice:async()=> 'pending'};
+export const fixture={invoices:0,reads:0,callbacks:[],events:[],notes:[],links:[],boot:async()=> 'ok',openInvoice:async()=> 'pending'};
 const listeners=new Set();
 export const state={phase:'ok',me:{id:1},courses:[],refreshErrorCode:null,errorCode:null,
  boot:async()=>{fixture.reads++;return fixture.boot()},toast:(text)=>fixture.notes.push(text),guard:()=>{}};
@@ -21,7 +21,7 @@ export const useStore=selector=>selector(state);useStore.getState=()=>state;useS
 export class ApiError extends Error {constructor(code,status){super(code);this.code=code;this.status=status}}
 export const errorText=error=>error.message;export const isDemo=false;
 export const api={courseInvoice:async()=>{fixture.invoices++;return 'https://t.me/$fixture'},courseRequest:async()=>{throw Error('unexpected write')}};
-export const canPayStars=true,confirmDialog=async()=>true,openInvoice=link=>fixture.openInvoice(link),haptic={success(){}};
+export const canPayStars=true,confirmDialog=async()=>true,openInvoice=link=>fixture.openInvoice(link),openLink=url=>fixture.links.push(url),haptic={success(){}};
 export const telegram={onEvent:(name,fn)=>fixture.callbacks.push([name,fn]),offEvent:(name,fn)=>{fixture.callbacks=fixture.callbacks.filter(item=>item[1]!==fn)}};
 export const sfx={levelUp(){}},track=(...args)=>fixture.events.push(args),celebrate=()=>{},Tap='button';
 `)
@@ -31,7 +31,7 @@ const path=new URL('../src/screens/home/CoursePayment.tsx',import.meta.url)
 let {code}=await transformWithOxc(await readFile(path,'utf8'),path.pathname,{lang:'tsx'})
 const imports={react:reactUrl,'../../lib/api':fixtureUrl,'../../store':fixtureUrl,'../../lib/tg':fixtureUrl,'../../lib/sfx':fixtureUrl,'../../lib/track':fixtureUrl,'../../ui':fixtureUrl}
 code=code.replace(/from (["'])([^"']+)\1/g,(_,quote,name)=>`from ${JSON.stringify(imports[name]??(name.startsWith('.')?new URL(name+'.ts',path).href:import.meta.resolve(name)))}`)
-const {CoursePaymentAction,useCoursePaymentRecovery}=await import(moduleUrl(code))
+const {CoursePaymentAction,CoursePrice,useCoursePaymentRecovery}=await import(moduleUrl(code))
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
 const nodes=value=>!value?[]:Array.isArray(value)?value.flatMap(nodes):typeof value==='object'?[value,...nodes(value.props?.children)]:[]
 const labels=node=>nodes(node).filter(item=>item.type==='button').map(item=>[item, nodesText(item.props.children)])
@@ -158,4 +158,40 @@ test('late callback cannot restore a payment hint after server-confirmed access'
  assert.equal(fake.fixture.reads,1);assert.equal(fake.fixture.invoices,1)
  fake.state.courses=[{...course}]
  assert.equal(render().props['data-course-payment'],'idle')
+})
+
+test('the purchase button carries a tenge estimate from starsEstimate and no offer link until the offer is published',async()=>{
+ const {starsEstimate}=await import('../src/lib/stars-economy.ts')
+ const {legalLink}=await import('../src/lib/legal.ts')
+ const render=setup(),tree=render()
+ const note=nodes(tree).find(item=>typeof item.type==='function'&&item.type.name==='PriceNote')
+ assert.ok(note,'estimate sits under the purchase button')
+ const line=note.type(note.props)
+ assert.equal(line.props['data-price-note'],true)
+ const kzt=starsEstimate(250).buyerKzt
+ assert.equal(nodesText(line),`Около ${kzt.toLocaleString('ru-RU')} ₸ при покупке звёзд в Telegram`)
+ assert.equal(legalLink('offer'),null)
+ assert.equal(nodes(line).some(item=>item.type==='a'),false,'a draft offer is never linked')
+ const index=tree.props.children.indexOf(note)
+ assert.ok(index>0&&/Открыть курс/.test(nodesText(tree.props.children[index-1])),'the estimate follows the button')
+ const free=CoursePaymentAction({course:{...course,price_stars:0}})
+ const freeNote=nodes(free).find(item=>typeof item?.type==='function'&&item.type.name==='PriceNote')
+ assert.equal(freeNote.type(freeNote.props),null)
+})
+
+test('the price plaque strikes out the regular price and names the end of any discount',()=>{
+ const nodesText=value=>Array.isArray(value)?value.map(nodesText).join(''):typeof value==='object'&&value?nodesText(value.props?.children):typeof value==='string'||typeof value==='number'?String(value):''
+ const sale={...course,price_stars:200,invite_unlock:3,birthday_offer:{server_now:'2031-01-08T13:00:00Z',next_at:'2031-01-12T13:00:00Z',temporary:false,discount_percent:20,regular_stars:250}}
+ const tag=CoursePrice({course:sale})
+ assert.equal(tag.props['data-course-price'],'discount')
+ const struck=nodes(tag).find(item=>item.type==='s')
+ assert.equal(nodesText(struck),'250 ⭐')
+ assert.match(nodesText(tag),/200 ⭐/)
+ assert.match(nodesText(tag),/до \d{1,2} января, \d\d:\d\d/)
+ assert.match(nodesText(tag),/или 3 друга/)
+ const plain=CoursePrice({course:{...course,invite_unlock:3}})
+ assert.equal(plain.props['data-course-price'],'regular')
+ assert.equal(nodesText(plain),'250 ⭐или 3 друга')
+ assert.equal(CoursePrice({course:{...course,access:true}}),null)
+ assert.equal(CoursePrice({course:null}),null)
 })

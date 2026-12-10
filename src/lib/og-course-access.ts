@@ -51,12 +51,45 @@ export function friendUnlock(course: Pick<Course, 'access' | 'invite_unlock'> | 
  return {need: course.invite_unlock, have, left: course.invite_unlock - have, ready: have >= course.invite_unlock}
 }
 
-export function practiceOffer(course: Course | null): {label: string; action: string; available: boolean} {
- if (!course) return {label: 'Пока недоступен', action: 'Продажи пока не открыты', available: false}
- if (course.access) return {label: course.birthday_offer?.temporary ? 'Бесплатно в честь дня рождения' : 'Доступ открыт', action: 'Продолжить обучение', available: true}
- const friends = friendUnlock(course, 0)
- if (Number.isFinite(course.price_stars) && course.price_stars > 0) return {label: `${course.price_stars} ⭐${course.birthday_offer?.discount_percent === 71 ? ' · скидка 71%' : ''}${friends ? ` или ${friendsWord(friends.need)}` : ''}`, action: `Открыть курс за ${course.price_stars} ⭐`, available: true}
- return {label: course.request === 'pending' ? 'Заявка отправлена' : friends ? `Заявка или ${friendsWord(friends.need)}` : 'Доступ по заявке', action: 'Условия доступа', available: true}
+/** A temporary price below the regular one: the old price and the moment it ends come from the server. */
+export type PriceDiscount = {regular: number; percent: number; until: string | null}
+
+const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+
+/** «12 января, 18:00» in the learner's time zone; null for an unreadable date. */
+export function offerDeadline(iso: string | undefined, timeZone?: string): string | null {
+ const time = iso ? Date.parse(iso) : NaN
+ if (!Number.isFinite(time)) return null
+ try {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone}).formatToParts(new Date(time)).map(part => [part.type, part.value]))
+  const month = months[Number(parts.month) - 1]
+  return month ? `${Number(parts.day)} ${month}, ${parts.hour}:${parts.minute}` : null
+ } catch { return null }
+}
+
+/**
+ * Any discount the server quotes, not only the birthday 71%: the percent is computed from the two prices,
+ * so the label never claims a cut that the regular price does not show.
+ */
+export function priceDiscount(course: Pick<Course, 'price_stars' | 'birthday_offer'> | null, timeZone?: string): PriceDiscount | null {
+ const offer = course?.birthday_offer, price = course?.price_stars, regular = offer?.regular_stars
+ if (!offer || !Number.isSafeInteger(price) || !Number.isSafeInteger(regular) || !(price! > 0) || !(regular! > price!)) return null
+ return {regular: regular!, percent: Math.round((1 - price! / regular!) * 100), until: offerDeadline(offer.next_at, timeZone)}
+}
+
+export type PracticeOffer = {label: string; action: string; available: boolean; stars: number | null; discount: PriceDiscount | null; friends: string | null}
+
+export function practiceOffer(course: Course | null, timeZone?: string): PracticeOffer {
+ const none = {stars: null, discount: null, friends: null}
+ if (!course) return {label: 'Пока недоступен', action: 'Продажи пока не открыты', available: false, ...none}
+ if (course.access) return {label: course.birthday_offer?.temporary ? 'Бесплатно в честь дня рождения' : 'Доступ открыт', action: 'Продолжить обучение', available: true, ...none}
+ const unlock = friendUnlock(course, 0), friends = unlock ? friendsWord(unlock.need) : null
+ if (Number.isFinite(course.price_stars) && course.price_stars > 0) {
+  const discount = priceDiscount(course, timeZone)
+  const sale = discount ? ` вместо ${discount.regular} ⭐${discount.until ? ` до ${discount.until}` : ''}` : ''
+  return {label: `${course.price_stars} ⭐${sale}${friends ? ` или ${friends}` : ''}`, action: `Открыть курс за ${course.price_stars} ⭐`, available: true, stars: course.price_stars, discount, friends}
+ }
+ return {label: course.request === 'pending' ? 'Заявка отправлена' : friends ? `Заявка или ${friends}` : 'Доступ по заявке', action: 'Условия доступа', available: true, ...none, friends}
 }
 
 export type AccessTiers = {

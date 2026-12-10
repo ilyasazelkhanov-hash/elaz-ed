@@ -3,8 +3,10 @@ import {ArrowRight, RefreshCw} from 'lucide-react'
 import {api, ApiError, errorText, isDemo} from '../../lib/api'
 import {checkCourseAccess, openCourseAccess, type CourseAccessDeps} from '../../lib/course-checkout'
 import {COURSE_PAYMENT_RETRY_MS, createCoursePaymentStore, isUnresolvedPayment, paymentActionStatus, paymentMessage} from '../../lib/course-payment-state'
+import {legalLink} from '../../lib/legal'
 import {practiceOffer} from '../../lib/og-course-access'
-import {canPayStars, confirmDialog, haptic, openInvoice, telegram} from '../../lib/tg'
+import {starsEstimate} from '../../lib/stars-economy'
+import {canPayStars, confirmDialog, haptic, openInvoice, openLink, telegram} from '../../lib/tg'
 import {sfx} from '../../lib/sfx'
 import {track} from '../../lib/track'
 import type {Course} from '../../lib/types'
@@ -104,7 +106,32 @@ export function CoursePaymentAction({course, compact = false}: {course: Course; 
   {state?.error && <p role="alert" className="mt-2 text-xs leading-relaxed text-mute">{state.error}</p>}
   {state && <Tap disabled={!!busy} onClick={() => void checkAccess(scope, course.id)} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-violet/35 px-3 text-sm font-semibold text-violet disabled:opacity-60"><RefreshCw size={16} className={state.checking ? 'animate-spin' : ''}/>{state.checking ? 'Проверяем доступ…' : 'Проверить доступ'}</Tap>}
   {!unresolved && <Tap onClick={purchase} disabled={!!busy} className={'mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-3 text-sm font-semibold disabled:opacity-60 '+(compact ? 'border border-violet/35 text-violet' : 'bg-violet text-on-violet')}>{practiceOffer(course).action}<ArrowRight size={17}/></Tap>}
+  {!unresolved && <PriceNote stars={course.price_stars}/>}
  </div>
+}
+
+/** What the Stars price means in tenge, plus the offer once it is published. An estimate, not a quote. */
+export function PriceNote({stars}: {stars: number}) {
+ const estimate = starsEstimate(stars), offer = legalLink('offer')
+ if (!estimate && !offer) return null
+ return <p className="mt-2 text-center text-xs leading-relaxed text-mute" data-price-note>
+  {estimate && `Около ${estimate.buyerKzt.toLocaleString('ru-RU')} ₸ при покупке звёзд в Telegram`}
+  {estimate && offer && '. '}
+  {offer && <a href={offer} onClick={event => {event.preventDefault(); openLink(offer)}} className="inline-flex min-h-11 items-center font-semibold text-violet underline-offset-2 hover:underline">Условия покупки (оферта)</a>}
+ </p>
+}
+
+/** Price plaque for course cards and the program header: the current price, the regular one struck out during a discount, and the friends option. */
+export function CoursePrice({course, className = ''}: {course: Course | null; className?: string}) {
+ const offer = practiceOffer(course)
+ if (!course || course.access || offer.stars === null) return offer.available && !course?.access ? <span className={'inline-flex rounded-full bg-card2 px-3 py-1 text-sm font-semibold text-ink '+className} data-course-price>{offer.label}</span> : null
+ const {discount} = offer
+ return <span className={'inline-flex flex-wrap items-baseline gap-x-1.5 rounded-full bg-card2 px-3 py-1 text-sm font-semibold text-ink '+className} data-course-price={discount ? 'discount' : 'regular'}>
+  {discount && <><span className="sr-only">Обычная цена </span><s className="font-normal text-mute">{discount.regular} ⭐</s><span className="sr-only">, сейчас </span></>}
+  <span className="whitespace-nowrap">{offer.stars} ⭐</span>
+  {discount?.until && <span className="font-normal text-mute">до {discount.until}</span>}
+  {offer.friends && <span className="whitespace-nowrap font-normal text-mute">или {offer.friends}</span>}
+ </span>
 }
 
 /** Fresh server access wins. Returning/reloading only reads access; never starts another payment. */

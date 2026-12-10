@@ -96,7 +96,7 @@ export interface Course {
   practice_key?: string
   /** Public outline only. Lesson bodies still require the authenticated lesson API. */
   practice_lessons?: PracticeLessonOutline[]
-  birthday_offer?: {server_now: string; next_at: string; temporary: boolean; discount_percent?: 71; regular_stars?: number}
+  birthday_offer?: {server_now: string; next_at: string; temporary: boolean; discount_percent?: number; regular_stars?: number}
   title: string
   subtitle: string
   description: string
