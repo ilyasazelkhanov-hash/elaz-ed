@@ -19,7 +19,7 @@ const errorsUrl = await compile('../src/lib/errors.ts')
 const apiUrl = await compile('../src/lib/api.ts', {
   './errors': errorsUrl,
   './request-deadline.ts': new URL('../src/lib/request-deadline.ts', import.meta.url).href,
-  './tg': stub('export const initData = "test-auth", inTelegram = true, platform = "test", startParam = ""'),
+  './tg': stub('export const initData = "test-auth", inTelegram = true, platform = "test", startParam = "", entryTag = null, entryCampaign = null'),
   './discovery': new URL('../src/lib/discovery.ts', import.meta.url).href,
 })
 const { api, ApiError, errorText } = await import(apiUrl)
