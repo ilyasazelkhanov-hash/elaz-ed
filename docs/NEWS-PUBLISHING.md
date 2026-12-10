@@ -28,7 +28,7 @@
 3. Защищённый запрос `{"mode":"inspect"}` к worker проверяет `getChat(@OGCRE8R)` и `getChatMember` бота, не отправляя сообщений. Сохранить подтверждённый числовой `chat_id` в настройку `news_publishing` с `enabled=true`.
 4. Выполнить `scripts/news-publishing-schedule.sql`. Cron-команда читает секрет из `settings`; в тексте задания секрета нет. Для паузы установить `news_publishing.enabled=false`, при необходимости деактивировать `og-news-autopublish`.
 5. Опубликовать frontend через GitHub/Vercel, чтобы обновить пользовательский шаринг и текст уведомления редактора.
-6. Новый вид поста (NEWS v2) появляется в канале только после выпуска `news-publisher` и `api` с обновлёнными `_shared/news.ts`, `_shared/news-format.ts` и `_shared/editorial.ts`. До выпуска сервер продолжает отправлять посты старого вида. Миграция не нужна.
+6. Новый вид поста (NEWS v2) появляется в канале только после выпуска `news-publisher` и `api` с обновлёнными `_shared/news.ts`, `_shared/news-text.ts`, `_shared/newsRefresh.ts` и `_shared/editorial.ts`. Валидатор `_shared/news-format.ts` в Edge не нужен: его используют скрипт публикации и редактор. До выпуска сервер продолжает отправлять посты старого вида. Миграция не нужна.
 
 ## Проверки
 
