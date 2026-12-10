@@ -77,7 +77,12 @@ test('routes survive the full matrix of tags, codes and unknown labels', () => {
   assert.equal(split.tag, label && label in ENTRY_SOURCES ? label : null, param)
   assert.equal(split.source, label ? (ENTRY_SOURCES[label] ?? 'unknown') : null, param)
  }
- for (const param of ['g_warmup_srcfb', 'g_warmup_srcxx', 'g_warmup_k3fa1', 'g_warmup_srcig_k3fa1']) assert.equal(isWarmupStartParam(splitEntrySource(param).param), true, param)
+ for (const param of ['g_warmup_srcfb', 'g_warmup_srcxx', 'g_warmup_k3fa1', 'g_warmup_srcig_k3fa1', 'g_warmup_r42_srcfb_k3fa1']) {
+  assert.equal(isWarmupStartParam(splitEntrySource(param).param), true, param)
+  assert.equal(entryHashFromParam(splitEntrySource(param).param), '#/courses/start/warmup', param)
+ }
+ assert.equal(entryHashFromParam(splitEntrySource('g_first-request_r7_srcxx').param), '#/courses/start/first-request')
+ for (const param of ['g_warmup_srcfb', 'open_courses_start_srcxx', 'g_first-request_srcig_k3fa1']) assert.equal(entryHashFromParam(param), null, `${param}: the raw parameter is never a route`)
  for (const param of ['open_courses_start_srcxx', 'open_courses_start_srcfb', 'open_courses_start_k3fa1', 'open_courses_start_srcta_k3fa1']) assert.equal(entryHashFromParam(splitEntrySource(param).param), '#/courses/start', param)
 })
 
