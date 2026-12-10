@@ -54,6 +54,14 @@ const table = (name) => {
   return rows
 }
 
+// PostgREST JSON path «editorial->>kind»: text of a top-level key, null when the column or key is absent.
+const field = (row, key) => {
+  const path = /^(\w+)->>(\w+)$/.exec(key)
+  if (!path) return row[key]
+  const value = row[path[1]]?.[path[2]]
+  return value == null ? null : typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
 function likeToRegex(pattern) {
   let out = ''
   for (let i = 0; i < pattern.length; i++) {
@@ -102,11 +110,11 @@ class Query {
     return this
   }
   eq(k, v) {
-    this.filters.push((r) => r[k] === v)
+    this.filters.push((r) => field(r, k) === v)
     return this
   }
   neq(k, v) {
-    this.filters.push((r) => r[k] !== v)
+    this.filters.push((r) => field(r, k) !== v)
     return this
   }
   gt(k, v) {
@@ -144,9 +152,11 @@ class Query {
     const split=value=>{let depth=0,start=0,parts=[];for(let i=0;i<value.length;i++){if(value[i]==='(')depth++;if(value[i]===')')depth--;if(value[i]===','&&depth===0){parts.push(value.slice(start,i));start=i+1}}parts.push(value.slice(start));return parts}
     const predicate=text=>{
       if(text.startsWith('and(')) {const children=split(text.slice(4,-1)).map(predicate);return row=>children.every(fn=>fn(row))}
-      const [,key,operator,value]=/^([\w]+)\.(lt|gt|eq|is|ilike)\.(.*)$/.exec(text)??[]
+      const [,key,operator,value]=/^([\w]+(?:->>[\w]+)?)\.(lt|gt|eq|neq|is|ilike)\.(.*)$/.exec(text)??[]
       if(!key)throw Error(`Unsupported fake filter: ${text}`)
-      return row=>operator==='is'?row[key]==null:operator==='ilike'?typeof row[key]==='string'&&likeToRegex(value).test(row[key]):operator==='lt'?row[key]<(typeof row[key]==='number'?Number(value):value):operator==='gt'?row[key]>(typeof row[key]==='number'?Number(value):value):String(row[key])===value
+      // SQL semantics: a comparison with null is not true, so neq skips rows without the key.
+      if(key.includes('->>'))return row=>operator==='is'?field(row,key)==null:operator==='neq'?field(row,key)!=null&&field(row,key)!==value:field(row,key)===value
+      return row=>operator==='is'?row[key]==null:operator==='neq'?row[key]!=null&&String(row[key])!==value:operator==='ilike'?typeof row[key]==='string'&&likeToRegex(value).test(row[key]):operator==='lt'?row[key]<(typeof row[key]==='number'?Number(value):value):operator==='gt'?row[key]>(typeof row[key]==='number'?Number(value):value):String(row[key])===value
     }
     const children=split(expression).map(predicate);this.filters.push(row=>children.some(fn=>fn(row)));return this
   }

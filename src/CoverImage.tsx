@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useGifAutoplay } from './lib/gif-preference'
 import { isGifCoverUrl } from '../supabase/functions/_shared/cover-media'
 
@@ -10,14 +10,18 @@ const subscribe = (notify: () => void) => {
 }
 const reducedMotion = () => window.matchMedia(motionQuery).matches
 
-type CoverProps = { src: string; className?: string; loading?: 'lazy' | 'eager'; onOpen?: () => void; openLabel?: string }
+/**
+ * fallback: shown instead of a cover that failed to load (a broken image icon is never shown).
+ * null hides the cover; undefined keeps the former text placeholder. caption wraps the cover in figure/figcaption.
+ */
+type CoverProps = { src: string; className?: string; loading?: 'lazy' | 'eager'; onOpen?: () => void; openLabel?: string; fallback?: ReactNode; caption?: string; figureClassName?: string }
 
 /** GIFs remain animated files. A canvas holds a still frame without re-encoding or CORS reads. */
-export function CoverImage({ src, className = '', loading = 'lazy', onOpen, openLabel }: CoverProps) {
-  return <CoverImageContent key={src} src={src} className={className} loading={loading} onOpen={onOpen} openLabel={openLabel}/>
+export function CoverImage(props: CoverProps) {
+  return <CoverImageContent key={props.src} {...props}/>
 }
 
-function CoverImageContent({ src, className, loading, onOpen, openLabel }: CoverProps) {
+function CoverImageContent({ src, className, loading = 'lazy', onOpen, openLabel, fallback, caption, figureClassName }: CoverProps) {
   const reduce = useSyncExternalStore(subscribe, reducedMotion, () => true)
   const autoplay = useGifAutoplay()
   const [poster, setPoster] = useState(false)
@@ -37,14 +41,16 @@ function CoverImageContent({ src, className, loading, onOpen, openLabel }: Cover
     try { context.drawImage(source, 0, 0, target.width, target.height); setPoster(true) } catch { /* Keep the still placeholder. */ }
   }
   useEffect(() => { if (!playing && image.current) capture(image.current) }, [playing])
+  if (failed && fallback !== undefined) return <>{fallback}</>
+  const figure = (media: ReactNode) => caption ? <figure className={figureClassName}>{media}<figcaption className="mt-2 text-xs leading-relaxed text-mute">{caption}</figcaption></figure> : media
   if (!gif) {
-    const still = <img src={src} alt="" loading={loading} decoding="async" className={className}/>
-    return onOpen ? <button type="button" onClick={onOpen} aria-label={openLabel ?? 'Открыть публикацию'} className="block w-full">{still}</button> : still
+    const still = <img src={src} alt="" loading={loading} decoding="async" onError={() => setFailed(true)} className={className}/>
+    return figure(onOpen ? <button type="button" onClick={onOpen} aria-label={openLabel ?? 'Открыть публикацию'} className="block w-full">{still}</button> : still)
   }
-  return <div className={`relative overflow-hidden bg-card ${className}`} data-gif-cover="true">
+  return figure(<div className={`relative overflow-hidden bg-card ${className}`} data-gif-cover="true">
     <canvas ref={canvas} role="img" aria-label="Неподвижный кадр обложки" className="h-full max-h-[inherit] w-full object-cover" style={{ display: playing || !poster ? 'none' : 'block' }}/>
     <img ref={image} src={failed ? undefined : src} alt="" loading={loading} decoding="async" onLoad={event => capture(event.currentTarget)} onError={() => setFailed(true)} className="h-full max-h-[inherit] w-full object-cover" style={playing && !failed ? undefined : { visibility: 'hidden', position: 'absolute', inset: 0 }}/>
     {((!playing && !poster) || failed) && <div className="flex aspect-[2/1] items-center justify-center px-4 text-sm text-mute">{failed ? 'Обложка недоступна' : 'Неподвижная обложка'}</div>}
     {onOpen && <button type="button" onClick={onOpen} aria-label={openLabel ?? 'Открыть публикацию'} className="absolute inset-0"/>}
-  </div>
+  </div>)
 }

@@ -29,23 +29,25 @@ const navUrl = await compile('../src/MainNav.tsx', { './store': storeFacade, './
 const { MainNav } = await import(navUrl)
 const { NavigationFrame } = await import(await compile('../src/NavigationFrame.tsx', { './MainNav': navUrl, './lib/navigation-scroll': new URL('../src/lib/navigation-scroll.ts', import.meta.url).href }))
 const { PostScreen } = await import(await compile('../src/screens/Post.tsx', {
-  react: moduleUrl('export const useEffect=fn=>globalThis.__postNavigationHarness.effects.push(fn)'),
+  react: moduleUrl('export const useEffect=fn=>globalThis.__postNavigationHarness.effects.push(fn);export const useRef=value=>({current:value});export const useCallback=fn=>fn'),
   '../MainNav': navUrl, '../store': storeFacade, '../ui': ui,
-  '../CoverImage': moduleUrl('export const CoverImage=()=>null'),
+  '../CoverImage': moduleUrl(`import {createElement} from ${JSON.stringify(import.meta.resolve('react'))};export const CoverImage=({caption})=>caption?createElement('figcaption',null,caption):null`),
   '../Video': moduleUrl('export const Video=()=>null'),
-  '../Markdown': moduleUrl('export const Markdown=({text})=>text'),
-  '../EditorialMetadata': moduleUrl('export const EditorialMetadata=()=>null'),
+  '../Markdown': moduleUrl('export const Markdown=({text,children})=>{globalThis.__postNavigationHarness.markdownChildren=children;return text}'),
+  '../EditorialMetadata': moduleUrl('export const EditorialMetadata=({section,showSources})=>section==="sources"&&showSources!==false?"[Первоисточники]":null'),
   '../lib/blog-read': moduleUrl('export const markPostRead=()=>{}'),
   '../lib/blog-library': moduleUrl('export const useSavedPosts=()=>[];export const toggleSavedPost=()=>true'),
-  '../lib/track': moduleUrl('export const track=()=>{}'),
-  ...Object.fromEntries(['knowledge', 'og-practice', 'content', 'news-reader', 'og-course-access', 'plain-dashes'].map(name => [`../lib/${name}`, new URL(`../src/lib/${name}.ts`, import.meta.url).href])),
+  '../lib/track': moduleUrl('export const track=(name,props,id)=>globalThis.__postNavigationHarness.tracked.push({name,props,id})'),
+  './home/blog-view': moduleUrl('export const useNewsQueue=selector=>selector({cards:globalThis.__postNavigationHarness.queue??[]})'),
+  '../../supabase/functions/_shared/news': new URL('../supabase/functions/_shared/news.ts', import.meta.url).href,
+  ...Object.fromEntries(['knowledge', 'og-practice', 'content', 'news-reader', 'og-course-access', 'plain-dashes', 'news-dates', 'discovery', 'editorial'].map(name => [`../lib/${name}`, new URL(`../src/lib/${name}.ts`, import.meta.url).href])),
 }))
 const labels = ['Главная', 'Новости', 'Курсы', 'Профиль']
 const ids = ['home', 'blog', 'courses', 'profile']
 let stopNavigation
 function reset(tab = 'home') {
   stopNavigation?.()
-  state.clicks = []; state.effects = []; state.scrolls = []; state.urls = []; state.notices = []; state.confirm = async () => true
+  state.clicks = []; state.effects = []; state.scrolls = []; state.urls = []; state.notices = []; state.tracked = []; state.queue = []; state.confirm = async () => true
   globalThis.location = new URL('https://example.test/?demo#/blog/42')
   globalThis.window = { get location(){return globalThis.location}, addEventListener(){},removeEventListener(){}, history: { state:null, pushState(value, _title, path) { this.state=value;state.urls.push(path); globalThis.location = new URL(path, location) }, replaceState(value, _title, path) { this.state=value;state.urls.push(path); globalThis.location = new URL(path, location) } } }
   globalThis.document = { querySelector(selector) { assert.equal(selector, '[data-tab-scroll]'); return { scrollTo: options => state.scrolls.push(options) } } }
@@ -195,14 +197,13 @@ test('back preserves the original tab; late reader cleanup cannot overwrite a ne
   }
 })
 
-test('the bottom news button uses the same back action as the reader header', async () => {
+test('the reader has one exit: Back in the header, no duplicate «К новостям» button', async () => {
  reset('blog')
  const html = renderPost()
- assert.match(html, /К новостям/)
- assert.doesNotMatch(html, /Вернуться к публикациям|От новости к практике/)
+ assert.doesNotMatch(html, /К новостям|Вернуться к публикациям|От новости к практике/)
  const source = await readFile(new URL('../src/screens/Post.tsx', import.meta.url), 'utf8')
- assert.match(source, /<Tap onClick=\{pop\}[^>]+><ArrowLeft [^>]+\/>К новостям/)
- state.clicks.find(button => [button.children].flat().includes('К новостям')).onClick()
+ assert.doesNotMatch(source, />К новостям</)
+ state.clicks.find(button => button['aria-label'] === 'Назад').onClick()
  assert.deepEqual(useStore.getState().stack, [])
  assert.equal(useStore.getState().tab, 'blog')
 })
@@ -235,10 +236,109 @@ test('reader shows relevant courses when available, with working navigation', ()
  assert.match(html, /Курс разработки/)
  assert.match(html, /Доступ открыт/)
  assert.doesNotMatch(html, /пока нет подходящего курса/)
- assert.ok(html.indexOf('Курсы по теме') > html.indexOf('К новостям'))
- const link = state.clicks.find(button => button.className?.includes('min-h-16'))
+ // Practice comes right after the text, before reactions; there is no exit button in between.
+ assert.ok(html.indexOf('Курсы по теме') < html.indexOf('aria-label="Нравится"'))
+ const textOf = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(textOf).join('') : node?.props ? textOf(node.props.children) : ''
+ const link = state.clicks.find(button => textOf(button.children).includes('Открыть программу курса'))
  link.onClick()
- assert.deepEqual(useStore.getState().stack.at(-1), { type: 'learning', path: '/og-practice/coding', source: 'post' }, 'a course opened from a post reports course_preview with source post')
+ assert.deepEqual(useStore.getState().stack.at(-1), { type: 'learning', path: '/og-practice/coding', source: 'post' })
+ assert.deepEqual(state.tracked.at(-1), { name: 'news_practice_click', props: { source: 'post', kind: 'course', course_key: 'coding', course_id: 51, section: 'library' }, id: 42 })
+})
+
+const newsPost = (extra = {}) => ({ ...post, title: 'Claude вошёл в Google Meet', subtitle: 'Анонс от 2026-11-12: Claude участвует во встрече.', category: 'Работа и команды', cover_url: 'https://example.org/cover.png',
+ body: '## Что нового\n\n- Документ прямо на созвоне.\n\nДата события: 2026-11-12. Сверка первоисточника: 2026-11-16.\n\nНа 2026-11-16 сервис работал. [Статус](https://status.example/2026-11-16).\n\n[Официальный анонс](https://claude.com/resources/articles/claude-meetings).',
+ editorial: { kind: 'update', event_on: '2026-11-12', sources: [{ title: 'Официальный анонс', url: 'https://claude.com/resources/articles/claude-meetings' }], ...extra.editorial }, ...Object.fromEntries(Object.entries(extra).filter(([key]) => key !== 'editorial')) })
+
+test('a news reader shows one source line, the event date in words and a clean body', () => {
+ reset()
+ useStore.setState({ courses: [] })
+ const html = renderPost({ post: newsPost() })
+ assert.equal((html.match(/>Источник:</g) || []).length, 1, 'the source is named once')
+ assert.match(html, /href="https:\/\/claude\.com\/resources\/articles\/claude-meetings"[^>]*>Anthropic/)
+ assert.doesNotMatch(html, /\[Первоисточники\]|Официальный анонс|Дата события|Сверка первоисточника/)
+ assert.match(html, /<time dateTime="2026-11-12">12 ноября( 2026)?<\/time>/)
+ assert.match(html, /Анонс от 12 ноября: Claude/)
+ assert.match(html, /На 16 ноября сервис работал\. \[Статус\]\(https:\/\/status\.example\/2026-11-16\)/, 'URLs keep their dates')
+ assert.match(html, /OG · Новости/)
+ // A legacy self-made slide gets no «Кадр» credit; an official frame does.
+ assert.doesNotMatch(html, /Кадр:/)
+ assert.match(renderPost({ post: newsPost({ editorial: { cover_credit: 'Anthropic' } }) }), /<figcaption>Кадр: Anthropic<\/figcaption>/)
+ assert.match(renderPost({ post: newsPost({ editorial: { cover_kind: 'official_hero', publisher: 'Anthropic' } }) }), /<figcaption>Кадр: Anthropic<\/figcaption>/)
+ // A rewritten old news keeps its branded OG slide: «Обложка», never «Кадр» of the publisher.
+ const branded = renderPost({ post: newsPost({ editorial: { cover_kind: 'brand_template', cover_credit: 'OG CRE8R', publisher: 'Anthropic' } }) })
+ assert.match(branded, /<figcaption>Обложка: OG CRE8R<\/figcaption>/)
+ assert.doesNotMatch(branded, /Кадр: Anthropic/)
+ // A guide keeps its compact source footer.
+ assert.match(renderPost({ post: { ...post, editorial: { kind: 'evergreen', sources: [{ title: 'Документация', url: 'https://example.org/docs' }] } } }), /\[Первоисточники\]/)
+})
+
+test('editorial practice opens the chosen lesson above the reactions and is measured', () => {
+ reset()
+ useStore.setState({ courses: [{ id: 61, practice_key: 'media', title: 'Медиа с ИИ', lessons: 6, access: true, price_stars: 0 }] })
+ const html = renderPost({ post: newsPost({ editorial: { practice: { course_key: 'media', lesson_key: 'block-6', cta: 'Преврати запись встречи в точный текст' } } }) })
+ assert.match(html, /Попробуй за 5 минут/)
+ assert.match(html, /Урок 3\. Преврати запись в точный текст и понятную речь/)
+ assert.match(html, /Преврати запись встречи в точный текст/)
+ assert.doesNotMatch(html, /Курсы по теме/)
+ assert.ok(html.indexOf('Попробуй за 5 минут') < html.indexOf('aria-label="Нравится"'))
+ state.clicks.find(button => [button.children].flat(Infinity).includes('Открыть урок')).onClick()
+ assert.deepEqual(useStore.getState().stack.at(-1), { type: 'learning', path: '/og-practice/media/block-6', source: 'post' })
+ assert.deepEqual(state.tracked.at(-1), { name: 'news_practice_click', props: { source: 'post', kind: 'practice', course_key: 'media', course_id: 61, section: 'news' }, id: 42 })
+ // A lesson the catalog does not publish falls back to the subject recommendations.
+ useStore.setState({ courses: [{ id: 61, practice_key: 'media', title: 'Медиа с ИИ', lessons: 6, access: true, price_stars: 0, practice_lessons: [{ key: 'block-4', id: 1, title: 'x', minutes: 5, free_preview: false, completed: false }] }] })
+ assert.doesNotMatch(renderPost({ post: newsPost({ title: 'Новое видео', editorial: { practice: { course_key: 'media', lesson_key: 'block-6' } } }) }), /Попробуй за 5 минут/)
+})
+
+test('the next news continues the list the reader came from and is measured', () => {
+ reset()
+ useStore.setState({ courses: [] })
+ const queued = id => ({ ...post, id, title: `Новость ${id}`, editorial: { kind: 'update', event_on: '2026-11-12' } })
+ state.queue = [queued(41), queued(42), queued(43)]
+ let html = renderPost({ post: newsPost() })
+ assert.match(html, /Следующая новость/)
+ assert.match(html, /Новость 43/)
+ assert.ok(html.indexOf('Следующая новость') > html.indexOf('aria-label="Нравится"'))
+ state.clicks.find(button => button['aria-label'] === 'Следующая новость: Новость 43').onClick()
+ assert.deepEqual(useStore.getState().stack.at(-1), { type: 'lesson', id: 43, post: true })
+ assert.deepEqual(state.tracked.at(-1), { name: 'news_next_click', props: { source: 'post', next_id: 43, section: 'news' }, id: 42 })
+ reset(); useStore.setState({ courses: [] }); state.queue = [queued(41), queued(42)]
+ assert.doesNotMatch(renderPost({ post: newsPost() }), /Следующая новость/)
+})
+
+test('read to the end is measured once, from a marker that mounts only with the rendered text', () => {
+ reset()
+ useStore.setState({ courses: [] })
+ const html = renderPost({ post: newsPost() })
+ // The marker is a child of Markdown (inside its Suspense boundary), not a sibling next to the loading placeholder.
+ assert.doesNotMatch(html, /class="h-px"/)
+ const marker = state.markdownChildren
+ assert.equal(marker?.type, 'div')
+ const observers = []
+ const previous = globalThis.IntersectionObserver
+ globalThis.IntersectionObserver = class { constructor(callback, options) { this.callback = callback; this.options = options; this.nodes = []; this.disconnected = false; observers.push(this) } observe(node) { this.nodes.push(node) } disconnect() { this.disconnected = true } }
+ try {
+  const root = { id: 'article' }
+  const node = { closest: selector => selector === 'article' ? root : null }
+  const cleanup = marker.props.ref(node)
+  assert.equal(observers.length, 1)
+  assert.equal(observers[0].options.root, root)
+  assert.deepEqual(observers[0].nodes, [node])
+  // Below the view (the first observation of a long article) is not read yet.
+  observers[0].callback([{ isIntersecting: false, boundingClientRect: { bottom: 900 }, rootBounds: { top: 69 } }])
+  assert.equal(state.tracked.length, 0)
+  observers[0].callback([{ isIntersecting: true }])
+  observers[0].callback([{ isIntersecting: true }])
+  assert.deepEqual(state.tracked, [{ name: 'news_read_complete', props: { source: 'post', section: 'news' }, id: 42 }])
+  assert.equal(observers[0].disconnected, true)
+  assert.equal(typeof cleanup, 'function')
+  assert.equal(marker.props.ref(null), undefined, 'a detached marker observes nothing')
+  // A jump past the marker (End key, a long fling) still counts once.
+  state.tracked = []
+  const jumped = marker.props.ref(node)
+  observers[1].callback([{ isIntersecting: false, boundingClientRect: { bottom: 10 }, rootBounds: { top: 69 } }])
+  assert.deepEqual(state.tracked.map(event => event.name), ['news_read_complete'])
+  jumped()
+ } finally { globalThis.IntersectionObserver = previous }
 })
 
 test('assignment dirty guard tracks text, URL and files and clears only the successfully saved snapshot', async () => {

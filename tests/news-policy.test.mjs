@@ -27,3 +27,16 @@ test('noncontiguous substantial reuse crosses the containment threshold',()=>{
  const candidate=words.split(' ').slice(0,165).join(' ')+' собственный новый вывод в завершении'
  assert.throws(()=>assertNoCourseOverlap(candidate,[{id:'archive:1',body:words}]),/course_overlap/)
 })
+test('NEWS v2 examples are original text and the shared skeleton is not a course copy',async()=>{
+ const {loadLocalCourses}=await import('../scripts/publish-news.mjs')
+ const {readFile,readdir}=await import('node:fs/promises')
+ const dir=new URL('../content/news/_examples/',import.meta.url)
+ const courses=await loadLocalCourses()
+ for(const name of (await readdir(dir)).filter(name=>name.endsWith('.json'))){
+  const example=JSON.parse(await readFile(new URL(name,dir),'utf8'))
+  assert.doesNotThrow(()=>assertNoCourseOverlap(example.body,courses),name)
+ }
+ // Every brief repeats «Что нового / Доступ / Зачем тебе»; a course using the same labels shares no five-word run.
+ const skeleton='## Что нового\n\n- Первый факт.\n\n## Доступ\n\nБета.\n\nЗачем тебе: польза.'
+ assert.equal(courseOverlapReport(skeleton+' Новая функция сервиса заметок.',[{id:1,body:skeleton+' Задание урока про таблицы.'}])[0].blocked,false)
+})

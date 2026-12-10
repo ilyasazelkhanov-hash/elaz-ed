@@ -483,6 +483,7 @@ export type ShareKind = ServerShareKind | 'guide' | 'warmup'
 export interface ClientEvent {
   name: 'share' | 'copy' | 'story_open' | 'theme' | 'lab' | 'catchup' | 'client_error' | 'guide_open' | 'guide_copy' | 'guide_try' | 'guide_feedback' | 'blog_save' | 'course_view' | 'course_preview' | 'checkout_start' | 'checkout_result' | 'discovery_open' | 'contact'
     | 'warmup_open' | 'warmup_finish' | 'gate_view' | 'gate_subscribe_click' | 'gate_check' | 'news_read_end' | 'news_practice_click' | 'news_source_click' | 'course_card_view' | 'invite_sent' | 'reminder_optin' | 'shortcut_add' | 'perf_vitals'
+    | 'news_open' | 'news_read_complete' | 'news_next_click'
   lesson_id?: number
   props?: Record<string, string | number | boolean>
 }
@@ -516,7 +517,8 @@ export type BlogPage = { posts: Card[]; next: BlogCursor | null; /** Bounded boo
 export interface Api {
   learningGoal(): Promise<LearningGoalState>
   saveLearningGoal(input: LearningGoalInput): Promise<LearningGoalState>
-  blogPage(cursor?: BlogCursor | null): Promise<BlogPage>
+  /** section: an API with the parameter returns only news or only guides; an older API ignores it and the client filters. */
+  blogPage(cursor?: BlogCursor | null, section?: 'news' | 'library'): Promise<BlogPage>
   certificationCatalog(): Promise<import('./certifications').CertificationCatalog>
   certificationOpen(id: string): Promise<{url:string}>
   certificationProgress(id:string,status:import('./certifications').CertificationStatus): Promise<{ok:boolean;status:import('./certifications').CertificationStatus}>

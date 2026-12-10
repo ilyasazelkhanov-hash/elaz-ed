@@ -51,7 +51,7 @@ export function Profile() {
   const saved = useSavedPosts(me.id)
   const read = useReadPosts(me.id)
   const followed = useFollowedTopics(me.id)
-  const unread = updateSummary(feed, read).unread
+  const unread = updateSummary(feed, read, Date.now(), 'news').unread
   // Демо Академии и лаборатория не продукт ученика OG: только в демо и для администратора.
   const extras = isDemo || me.is_admin
   const extrasHint = [extras && 'Демо Академии', platformEnabled && 'клубное пространство', extras && 'лаборатория'].filter(Boolean).join(', ')

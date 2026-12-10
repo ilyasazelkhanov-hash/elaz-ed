@@ -1,0 +1,35 @@
+{
+ "title": "Google выпустила Gemini 4 Hydrogen для быстрой работы с кодом и инструментами",
+ "subtitle": "Hydrogen выполняет шаги, пока более сильная модель планирует: так Google предлагает собирать агентов. Модель уже есть в AI Studio, Gemini API и приложении Gemini.",
+ "category": "Модели",
+ "minutes": 2,
+ "event_on": "2026-11-12",
+ "emoji": "⚡",
+ "cover_url": "https://elaz-ed.vercel.app/news/placeholder/gemini-hydrogen-cover.webp",
+ "body": "## Что нового\n\n- Gemini 4 Hydrogen рассчитана на повседневную работу с кодом и инструментами, а не на долгое рассуждение.\n- Модель работает сама или в связке с Carbon и Argon.\n- В Antigravity Hydrogen доступна на платных тарифах Google AI Pro и Ultra.\n- Ещё модель появилась в Google AI Studio, Gemini API, Gemini for business, приложении Gemini и Google Search.\n\n## Как устроена связка\n\nGoogle описывает агента из двух ролей. Первая модель планирует сложное изменение целиком. Вторая выполняет отдельные шаги и проверяет результат. Hydrogen Google называет быстрым исполнителем повседневной работы, то есть моделью для второй роли. В связке с ней работают Carbon и Argon, но Hydrogen можно использовать и отдельно, как самостоятельную модель.\n\n![Gemini 4 Hydrogen в списке моделей Google AI Studio](https://elaz-ed.vercel.app/news/placeholder/gemini-hydrogen-ai-studio.webp \"Кадр: Google\")\n\nТакую же схему можно собрать и вручную: ты ставишь задачу сильной модели, а рутинные шаги отдаёшь быстрой.\n\n## Чем Hydrogen не является\n\nНакануне, 11 ноября, Google показала Gemini Decisions API. Это отдельный инструмент на модели gemini-decision-1, а не другое название Hydrogen. Decisions API не пишет развёрнутый ответ, а выбирает: «да или нет», вариант из списка или пункт шкалы, плюс оценка уверенности. На вход он принимает текст, изображения, аудио, видео и PDF, до 1000 независимых вопросов за раз. Hydrogen нужна, когда модель должна выполнить работу, а Decisions API подходит, когда нужно выбрать из заранее заданных вариантов: куда отправить обращение или подходит ли документ под условие.\n\n## Как проверить на своём проекте\n\nДай модели небольшую ошибку в учебном проекте. Попроси сначала воспроизвести проблему, затем изменить только нужные файлы и показать результат тестов. Сравни три вещи: корректность, время и объём ручных исправлений. Так ты увидишь пользу на своём коде, а не в чужом рейтинге.\n\nДоступ: в Antigravity только на Google AI Pro и Ultra. Лимиты в разных интерфейсах могут отличаться.\n\nЗачем тебе: если ты собираешь агента или автоматизацию, быструю модель можно поставить на частые простые шаги, а планирование оставить более сильной. Заявленную скорость проверь на своём проекте.",
+ "editorial": {
+  "kind": "update",
+  "format": "explainer",
+  "checked_on": "2026-11-16",
+  "review_due": "2026-11-23",
+  "reviewer": "OG CRE8R",
+  "publisher": "Google",
+  "cover_credit": "Google",
+  "cover_kind": "official_hero",
+  "sources": [
+   {
+    "title": "Google",
+    "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-hydrogen/"
+   },
+   {
+    "title": "Google",
+    "url": "https://blog.google/innovation-and-ai/technology/developers-tools/gemini-decisions-api/"
+   }
+  ],
+  "practice": {
+   "course_key": "foundations",
+   "lesson_key": "foundations-compare",
+   "cta": "Сравни модели на своей задаче"
+  }
+ }
+}

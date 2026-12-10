@@ -4,7 +4,8 @@ import { ENTRY_ROUTE_KINDS, ENTRY_SOURCES, UNKNOWN_SOURCE } from '../_shared/ent
 // The same names and property rules as src/lib/discovery-events.ts: a new event goes into both lists and the test.
 // Dictionary for people: docs/analytics/TRACKING-PLAN.md.
 const names = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open','contact',
- 'warmup_open','warmup_finish','gate_view','gate_subscribe_click','gate_check','news_read_end','news_practice_click','news_source_click','course_card_view','invite_sent','reminder_optin','shortcut_add','perf_vitals']
+ 'warmup_open','warmup_finish','gate_view','gate_subscribe_click','gate_check','news_read_end','news_practice_click','news_source_click','course_card_view','invite_sent','reminder_optin','shortcut_add','perf_vitals',
+ 'news_open','news_read_complete','news_next_click']
 const funnel = names.slice(names.indexOf('warmup_open'))
 /** The lock screen sends only these through track_locked. */
 export const LOCKED_EVENT_NAMES = ['gate_view','gate_subscribe_click','gate_check']
@@ -31,10 +32,24 @@ function funnelProps(name: string, p: Record<string,unknown>, lessonId: unknown,
   case 'warmup_finish': if(!count(p.total,1,20)||!count(p.score,0,p.total))return null;props.score=p.score;props.total=p.total;break
   case 'gate_view': if(among(routeKinds,p.route))props.route=p.route;break
   case 'gate_check': if(!among(checks,p.result))return null;props.result=p.result;break
-  case 'news_read_end': case 'news_practice_click': case 'news_source_click':
+  case 'news_read_end': case 'news_source_click': case 'news_open': case 'news_read_complete': case 'news_practice_click': case 'news_next_click':
    if(!id(lessonId))return null
    lesson=lessonId
-   if(name==='news_practice_click'){if(id(p.course_id))props.course_id=p.course_id;if(key(p.course_key))props.course_key=p.course_key}
+   if(among(['news','library','saved'],p.section))props.section=p.section
+   if(token(p.content_version))props.content_version=p.content_version
+   if(name==='news_open'){
+    if(among(['hero','row'],p.card))props.card=p.card
+    if(count(p.position,1,1000))props.position=p.position
+   }
+   if(name==='news_practice_click'){
+    if(id(p.course_id))props.course_id=p.course_id
+    if(key(p.course_key))props.course_key=p.course_key
+    if(among(['practice','course'],p.kind))props.kind=p.kind
+   }
+   if(name==='news_next_click'){
+    if(!id(p.next_id))return null
+    props.next_id=p.next_id
+   }
    if(name==='news_source_click'&&count(p.position,0,19))props.position=p.position
    break
   case 'course_card_view':

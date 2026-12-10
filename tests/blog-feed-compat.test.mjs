@@ -30,6 +30,14 @@ test('blog_feed compatibility falls back only for an unsupported route and safel
   assert.deepEqual(await api.blogPage(), page)
   assert.equal(calls.length, 1)
   assert.match(calls[0].url, /\/blog_feed$/)
+  assert.equal('section' in calls[0].payload, false, 'without a section the request is the former one')
+
+  // An API with the parameter narrows the page; the response shape and the cursor stay the same.
+  calls.length = 0
+  assert.deepEqual(await api.blogPage(page.next, 'news'), page)
+  assert.equal(calls[0].payload.section, 'news')
+  assert.deepEqual(calls[0].payload.cursor, page.next)
+  assert.equal(calls[0].payload.order, 'newest')
 
   calls.length = 0
   let current = 2
@@ -38,6 +46,9 @@ test('blog_feed compatibility falls back only for an unsupported route and safel
    post(6, { kind: 'story' }), post(7, { news_eligible: false }), null, {}, post(8, { course_id: undefined }), post(9, { title: {} }),
   ]))
   assert.deepEqual(await api.blogPage(), { posts: [post(2), post(1)], next: null, legacy: true })
+  // The boot fallback ignores the section: the feed filters news and guides on the client.
+  assert.deepEqual((await api.blogPage(null, 'library')).posts.map(item => item.id), [2, 1])
+  calls.splice(2, 2)
   assert.equal(calls.length, 2)
   assert.deepEqual(Object.keys(calls[1].payload).sort(), ['auth', 'tz'])
   assert.equal(calls[1].payload.auth, 'test-auth')

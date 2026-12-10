@@ -707,8 +707,12 @@ async function blogFeed(body: Row) {
   if (cursor != null && (typeof cursor !== 'object' || typeof cursor.pinned !== 'boolean' || !Number.isSafeInteger(cursor.id) || cursor.id < 0 ||
     (cursor.date !== null && (typeof cursor.date !== 'string' || !/^\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?$/.test(cursor.date) || !Number.isFinite(Date.parse(cursor.date)))))) throw new HttpError(400, 'bad_cursor')
   const promoted = cursor?.pinned ?? true
+  // Optional and additive: without it the response is the former mixed feed. News are editorial.kind = update.
+  const section = body.section === 'news' || body.section === 'library' ? body.section : null
   let query = db.from('feed_cards').select('*').eq('published', true).eq('kind', 'lesson').is('course_id', null).neq('news_eligible',false)
     .order('published_at', {ascending:false,nullsFirst:false}).order('id', {ascending:false}).limit(31)
+  if (section === 'news') query = query.eq('editorial->>kind', 'update')
+  else if (section === 'library') query = query.or('editorial->>kind.is.null,editorial->>kind.neq.update')
   if (!chronological) query = query.eq('pinned', promoted)
   // id=0 denotes the beginning of the unpromoted group; real IDs are positive.
   if (cursor?.id) {
@@ -954,7 +958,7 @@ async function shareMessage(body: Row) {
   let start = `r${row.id}`
   let articleLink: string | null = null
   if (kind === 'lesson' && lessonId > 0) {
-    const { data: les, error } = await db.from('lessons').select('id,title,subtitle,body,emoji,course_id,free_preview').eq('id', lessonId).eq('published', true).maybeSingle()
+    const { data: les, error } = await db.from('lessons').select('id,title,subtitle,body,emoji,editorial,course_id,free_preview').eq('id', lessonId).eq('published', true).maybeSingle()
     if (error) throw new HttpError(500, 'db')
     if (!les) throw new HttpError(404, 'not_found')
     if (!(await canRead(row, les))) throw new HttpError(403, 'course_locked')
@@ -978,7 +982,7 @@ async function shareMessage(body: Row) {
       thumbnail_url: photo,
       caption,
       ...(articleLink ? { parse_mode: 'HTML' } : {}),
-      reply_markup: { inline_keyboard: [[{ text: articleLink ? 'Читать полностью' : 'Открыть OG CRE8R²', url: articleLink ?? `https://t.me/${s.bot.username}?${s.bot.main_app ? 'startapp' : 'start'}=${start}` }]] },
+      reply_markup: { inline_keyboard: [[{ text: articleLink ? 'Читать в OG' : 'Открыть OG CRE8R²', url: articleLink ?? `https://t.me/${s.bot.username}?${s.bot.main_app ? 'startapp' : 'start'}=${start}` }]] },
     },
     allow_user_chats: true,
     allow_group_chats: true,

@@ -2,16 +2,18 @@ import { editorialReviewStatus, normalizeEditorial, primarySourcesForReader } fr
 
 const displayDate = (date: string) => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
-/** Reader-facing provenance; no guessed dates or inferred checks for legacy articles. */
-export function EditorialMetadata({ metadata, section = 'summary', today, news = false }: { metadata?: unknown; section?: 'summary' | 'sources'; today?: string; news?: boolean }) {
+/** Reader-facing provenance; no guessed dates or inferred checks for legacy articles.
+ * showSources=false: a news item names its source once, in the line under the lead; the footer keeps only corrections.
+ */
+export function EditorialMetadata({ metadata, section = 'summary', today, news = false, showSources = true }: { metadata?: unknown; section?: 'summary' | 'sources'; today?: string; news?: boolean; showSources?: boolean }) {
   let details
   try { details = normalizeEditorial(metadata, { today }) } catch { return null }
   if (!details) return null
   if (section === 'sources') {
-    const sources = primarySourcesForReader(details.sources)
+    const sources = showSources ? primarySourcesForReader(details.sources) : []
     if (!sources.length && !details.correction_note) return null
-    return <section aria-label="Источники и исправления" className="mt-7 space-y-4 rounded-2xl border border-line bg-card p-4 text-sm leading-relaxed" style={{ overflowWrap: 'anywhere' }}>
-      {sources.length ? <div><h2 className="font-semibold">Первоисточники</h2><ul className="mt-2 space-y-1">{sources.map((source, index) => <li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-block min-h-11 py-2.5 text-violet underline underline-offset-4">{source.title}</a></li>)}</ul></div> : null}
+    return <section aria-label={sources.length ? 'Источники и исправления' : 'Исправления'} className="mt-7 space-y-4 rounded-2xl border border-line bg-card p-4 text-sm leading-relaxed" style={{ overflowWrap: 'anywhere' }}>
+      {sources.length ? <div><h2 className="font-semibold">{sources.length > 1 ? 'Первоисточники' : 'Первоисточник'}</h2><ul className="mt-2 space-y-1">{sources.map((source, index) => <li key={`${source.url}-${index}`}><a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-block min-h-11 py-2.5 text-violet underline underline-offset-4">{source.title}</a></li>)}</ul></div> : null}
       {details.correction_note && <div><h2 className="font-semibold">Что исправлено</h2><p className="mt-1 whitespace-pre-line text-mute">{details.correction_note}</p></div>}
     </section>
   }

@@ -10,7 +10,8 @@ export const GUIDE_CONTENT_VERSION = 'free-guides-v2'
  * Dictionary for people: docs/analytics/TRACKING-PLAN.md.
  */
 export const discoveryEventNames = ['guide_open','guide_copy','guide_try','guide_feedback','blog_save','course_view','course_preview','checkout_start','checkout_result','discovery_open','contact',
- 'warmup_open','warmup_finish','gate_view','gate_subscribe_click','gate_check','news_read_end','news_practice_click','news_source_click','course_card_view','invite_sent','reminder_optin','shortcut_add','perf_vitals'] as const
+ 'warmup_open','warmup_finish','gate_view','gate_subscribe_click','gate_check','news_read_end','news_practice_click','news_source_click','course_card_view','invite_sent','reminder_optin','shortcut_add','perf_vitals',
+ 'news_open','news_read_complete','news_next_click'] as const
 export type DiscoveryEventName = typeof discoveryEventNames[number]
 /** The lock screen sends only these, through track_locked: a person without the subscription gets 403 from track. */
 export const lockedEventNames = ['gate_view','gate_subscribe_click','gate_check'] as const
@@ -45,11 +46,22 @@ function funnelEvent(name: DiscoveryEventName, input: Record<string, unknown>, l
    props.score = input.score; props.total = input.total; break
   case 'gate_view': if (oneOf(ENTRY_ROUTE_KINDS, input.route)) props.route = input.route; break
   case 'gate_check': if (!oneOf(GATE_CHECK_RESULTS, input.result)) return null; props.result = input.result; break
-  case 'news_read_end': case 'news_practice_click': case 'news_source_click':
+  case 'news_read_end': case 'news_source_click': case 'news_open': case 'news_read_complete': case 'news_practice_click': case 'news_next_click':
    if (!positiveId(lessonId)) return null
+   if (oneOf(['news','library','saved'], input.section)) props.section = input.section
+   if (version(input.content_version)) props.content_version = input.content_version
+   if (name === 'news_open') {
+    if (oneOf(['hero','row'], input.card)) props.card = input.card
+    if (count(input.position, 1, 1000)) props.position = input.position
+   }
    if (name === 'news_practice_click') {
     if (positiveId(input.course_id)) props.course_id = input.course_id
     if (courseKey(input.course_key)) props.course_key = input.course_key
+    if (oneOf(['practice','course'], input.kind)) props.kind = input.kind
+   }
+   if (name === 'news_next_click') {
+    if (!positiveId(input.next_id)) return null
+    props.next_id = input.next_id
    }
    if (name === 'news_source_click' && count(input.position, 0, 19)) props.position = input.position
    return {name, lesson_id: lessonId, props}

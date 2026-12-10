@@ -67,7 +67,15 @@ export default function MarkdownImpl({ text, className = 'prose-ed' }: { text: s
               {children}
             </a>
           ),
-          img: ({ src, alt }) => <MarkdownImage src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} />,
+          img: ({ src, alt, title }) => <MarkdownImage src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} title={title ?? undefined} />,
+          // A figure cannot sit inside a paragraph: a paragraph holding only a titled image becomes the figure itself,
+          // a paragraph with a titled image among words becomes a block.
+          p: ({ node, children }) => {
+            const content = node?.children.filter(child => !(child.type === 'text' && !child.value.trim())) ?? []
+            const titled = content.filter(child => child.type === 'element' && child.tagName === 'img' && child.properties?.title)
+            if (!titled.length) return <p>{children}</p>
+            return content.length === 1 ? <>{children}</> : <div>{children}</div>
+          },
         }}
       >
         {text}
