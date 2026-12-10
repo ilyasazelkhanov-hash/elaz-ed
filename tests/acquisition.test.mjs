@@ -218,3 +218,12 @@ test('every source from the shared tag list has a readable name in the admin rep
  const labels = /const DISCOVERY_SOURCE: Record<string,string> = \{([\s\S]*?)\n\}/.exec(screen)[1]
  for (const source of [...Object.values(ENTRY_SOURCES), 'unknown']) assert.match(labels, new RegExp(`\\b${source}:'[^']+'`), source)
 })
+
+test('the activation hint in the admin report names both actions that discovery_summary counts', async () => {
+ const screen = await readFile(new URL('src/screens/Analytics.tsx', repo), 'utf8')
+ const hint = /label="Попробовали за 7 суток"[\s\S]*?hint="([^"]+)"/.exec(screen)[1]
+ const sql = await readFile(new URL('supabase/migrations/20261210143500_og_acquisition.sql', repo), 'utf8')
+ assert.match(sql, /e\.name in \('guide_try','warmup_finish'\)/)
+ assert.match(hint, /«Попробовал»/)
+ assert.match(hint, /разминк/, 'a finished warmup counts as an attempt, the hint has to say so')
+})
