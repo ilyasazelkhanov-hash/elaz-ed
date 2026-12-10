@@ -5,7 +5,7 @@ import { outsideEntryLinks, entryHashFromParam, entryParamForHash, publicEntryHa
 import directory from '../content/ai-practice-2026-10-25/course-directory.json' with {type:'json'}
 import gamedevCourse from '../src/lib/gamedev-course.json' with {type:'json'}
 import videoEditingCourse from '../src/lib/video-editing-course.json' with {type:'json'}
-import { ogPracticeCourses } from '../src/lib/og-practice.ts'
+import { ogPracticeCourses, ogPracticeDemoCourses } from '../src/lib/og-practice.ts'
 import { appRouteHash, bindAppNavigation, backWithinApp, entryOverHome, initialNavigation, navigationFromHash, navigationHash, openEntryOnce } from '../src/lib/app-navigation.ts'
 
 function harness(initial = { tab: 'home', stack: [] }, href = 'https://app.test/?demo') {
@@ -153,6 +153,9 @@ test('Dots settings use one real navigation entry, Back/Forward, close and no pe
 // Every lesson route of the seven OG practice courses, split by whether it fits Telegram's 64 characters.
 const practiceRoutes = ogPracticeCourses.flatMap(course => course.lessons.map(lesson => ({ course: course.key, route: `/courses/og-practice/${course.key}/${lesson.key}` })))
 const fitsTransport = ({ route }) => ('open_' + route.slice(1).replaceAll('/', '_')).length <= 64
+// The browser demo has only the demo catalog: GameDev and «Монтаж видео» are sold through the server alone.
+const liveOnly = [gamedevCourse.key, videoEditingCourse.key]
+const demoLink = route => liveOnly.some(key => route.startsWith(`/courses/og-practice/${key}`)) ? '/?demo#/courses/og-practice' : `/?demo#${route}`
 
 test('outside entry round-trips every OG practice lesson and public article through the existing bot transport', () => {
   const routes = ['/blog', '/blog/42', '/courses', '/courses/start', '/courses/start/first-request', '/courses/og-practice', '/courses/VC-101', '/courses/courses/VC-101', '/academy', '/academy/courses/VC-101',
@@ -163,7 +166,7 @@ test('outside entry round-trips every OG practice lesson and public article thro
     assert.ok(param.length <= 64, route)
     assert.match(param, /^[A-Za-z0-9_-]+$/)
     assert.equal(entryHashFromParam(param), `#${route}`)
-    assert.equal(links.demo, `/?demo#${route}`)
+    assert.equal(links.demo, demoLink(route), route)
     const botButton = new URL(`https://app.test/?sp=${param}`)
     assert.deepEqual(outsideEntryLinks(botButton), links)
     assert.doesNotMatch(JSON.stringify(links), /private|auth/)
@@ -242,13 +245,15 @@ test('every one of the seven OG practice courses opens from an ad link, a bot bu
   const keys = ogPracticeCourses.map(course => course.key)
   assert.deepEqual(keys, [...directory.map(course => course.key), gamedevCourse.key, videoEditingCourse.key])
   assert.equal(keys.length, 7)
+  // The demo would say «Продажи курса пока не открыты» for a course it lacks, so its link opens the demo catalog.
+  assert.deepEqual(ogPracticeDemoCourses.map(course => course.key), directory.map(course => course.key))
   for (const key of keys) {
     const param = `open_courses_og-practice_${key}`
     assert.equal(entryHashFromParam(param), `#/courses/og-practice/${key}`, key)
     for (const hash of ['', launch]) assert.deepEqual(initialNavigation(param, hash), learning(`/courses/og-practice/${key}`), `${key} ${hash}`)
     const links = outsideEntryLinks(new URL(`https://app.test/#/courses/og-practice/${key}`))
     assert.equal(links.telegram, `https://t.me/elazart_bot?start=${param}`, key)
-    assert.equal(links.demo, `/?demo#/courses/og-practice/${key}`)
+    assert.equal(links.demo, liveOnly.includes(key) ? '/?demo#/courses/og-practice' : `/?demo#/courses/og-practice/${key}`, key)
     assert.deepEqual(outsideEntryLinks(new URL(`https://app.test/?sp=${param}`)), links, key)
     // A tagged ad link keeps the route and adds the source only while it fits.
     assert.equal(entryHashFromParam(new URL(outsideEntryLinks(new URL(`https://app.test/?sp=${param}_srcig`)).telegram).searchParams.get('start').replace(/_srcig$/, '')), `#/courses/og-practice/${key}`)
@@ -269,7 +274,7 @@ test('a lesson link longer than 64 characters is refused by name and the bot lin
     assert.equal(telegramEntryParam(route), `open_courses_og-practice_${course}`)
     const links = outsideEntryLinks(new URL(`https://app.test/#${route}`))
     assert.equal(links.telegram, `https://t.me/elazart_bot?start=open_courses_og-practice_${course}`)
-    assert.equal(links.demo, `/?demo#${route}`, 'the browser demo has no length limit')
+    assert.equal(links.demo, '/?demo#/courses/og-practice', 'the browser demo lists only the demo catalog')
     assert.deepEqual(initialNavigation('', `#${route}`), {tab:'courses',stack:[{type:'learning',path:route}]}, 'the app route itself still opens the lesson')
   }
   for (const {route} of practiceRoutes.filter(fitsTransport)) assert.equal(telegramEntryParam(route), 'open_' + route.slice(1).replaceAll('/', '_'))

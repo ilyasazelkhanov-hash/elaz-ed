@@ -1,6 +1,6 @@
 import { isWarmupStartParam, parseGuideStartParam, WARMUP_ID } from './discovery-events.ts'
 import { START_PARAM_LIMIT, splitEntrySource, withEntrySource } from './entry-source.ts'
-import { ogPracticeCourses } from './og-practice.ts'
+import { ogPracticeCourses, ogPracticeDemoCourses } from './og-practice.ts'
 
 const courseCode = '(?:CORE-000|(?:VC|ENG|AU|AG|CR|DS|MK|DT|BI)-(?:101|201|301))'
 const courseRoute = new RegExp(`^/(?:courses/(?:courses/)?|academy/courses/)${courseCode}$`)
@@ -53,6 +53,16 @@ export function telegramEntryParam(value: string): string | null {
   return parent?.param ?? null
 }
 
+/**
+ * The browser demo has only the demo catalog. A course the server publishes separately (GameDev,
+ * «Монтаж видео») would read «Продажи курса пока не открыты» there, although it is on sale in
+ * Telegram, so its demo link opens the catalog of courses with practice instead.
+ */
+function demoHash(hash: string): string {
+  const course = /^#\/courses\/og-practice\/([a-z0-9-]+)/.exec(hash)?.[1]
+  return course && !ogPracticeDemoCourses.some(item => item.key === course) ? '#/courses/og-practice' : hash
+}
+
 export function outsideEntryLinks(location: Pick<Location, 'hash' | 'pathname' | 'search'>) {
   // The source tag is not part of the route: it is set aside here and returned to the Telegram link below.
   const { param: start, tag } = splitEntrySource(new URLSearchParams(location.search).get('sp') || '')
@@ -74,6 +84,6 @@ export function outsideEntryLinks(location: Pick<Location, 'hash' | 'pathname' |
   const param = hash ? telegramEntryParam(hash) : null
   return {
     telegram: param ? `https://t.me/elazart_bot?start=${withEntrySource(param, tag)}` : 'https://t.me/elazart_bot',
-    demo: hash ? `/?demo${hash}` : '/?demo',
+    demo: hash ? `/?demo${demoHash(hash)}` : '/?demo',
   }
 }
