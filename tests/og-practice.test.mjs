@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {resolvePracticeLesson} from '../src/lib/og-course-access.ts'
 import {readFile} from 'node:fs/promises'
-import {ogPracticeCourses,ogPracticeDemoCourses,readPracticeProgress,writePracticeProgress,practiceProgressStorageKey,practiceProjectLesson,getPracticeResume,practicePath,practiceMatches,findPracticeMatchingLesson,practiceTopics,practiceSections,visiblePracticeCourses} from '../src/lib/og-practice.ts'
+import {ogPracticeCourses,ogPracticeDemoCourses,readPracticeProgress,writePracticeProgress,practiceProgressStorageKey,practiceProjectLesson,getPracticeResume,practicePath,practiceMatches,findPracticeMatchingLesson,practiceTopics,practiceSections,visiblePracticeCourses,practiceResult,lessonAssignment,lessonCheck,practiceLinkCount} from '../src/lib/og-practice.ts'
 
 test('OG directory describes every lesson without eagerly loading the books',async()=>{
  const books=JSON.parse(await readFile(new URL('../content/ai-practice-2026-10-25/paths.json',import.meta.url),'utf8'))
@@ -170,4 +170,54 @@ test('catalog and lesson hints use the same normalized token matching',()=>{
  assert.equal(findPracticeMatchingLesson(onlyTitle,'голос четкий').title,'Сборка: Чёткий голос')
  assert.ok(practiceMatches(video,'Все','reanimate'))
  assert.equal(findPracticeMatchingLesson(video,'reanimate'),undefined)
+})
+
+test('the current lesson step is saved next to the last lesson and never carried to another lesson', () => {
+ const storage = scopedStorage(), live = scope(42, 'live')
+ const [first, second] = ogPracticeCourses[0].lessons
+ assert.equal(writePracticeProgress(live, {done: [], lastLesson: first.key, step: {lesson: first.key, step: 'do'}}, storage), true)
+ assert.deepEqual(readPracticeProgress(live, storage), {done: [], lastLesson: first.key, step: {lesson: first.key, step: 'do'}})
+ // Opening the next lesson spreads the old progress: the step of the first lesson is dropped.
+ writePracticeProgress(live, {...readPracticeProgress(live, storage), lastLesson: second.key}, storage)
+ assert.deepEqual(readPracticeProgress(live, storage), {done: [], lastLesson: second.key})
+ for (const step of [{lesson: second.key, step: 'later'}, {lesson: 'removed', step: 'do'}, 'do', null]) {
+  writePracticeProgress(live, {done: [], lastLesson: second.key, step}, storage)
+  assert.deepEqual(readPracticeProgress(live, storage), {done: [], lastLesson: second.key})
+ }
+ const key = practiceProgressStorageKey(live), record = JSON.parse(storage.getItem(key))
+ storage.setItem(key, JSON.stringify({...record, step: {lesson: second.key, step: 'check'}}))
+ assert.deepEqual(readPracticeProgress(live, storage).step, {lesson: second.key, step: 'check'})
+ storage.setItem(key, JSON.stringify({...record, step: {lesson: second.key, step: 'toString'}}))
+ assert.equal(readPracticeProgress(live, storage).step, undefined)
+})
+
+test('course results read as one phrase after «Результат:» without a second colon', () => {
+ for (const course of ogPracticeCourses) {
+  const text = practiceResult(course)
+  assert.doesNotMatch(text, /:/, course.key)
+  assert.match(text, /^[а-яё]/, course.key)
+  assert.ok(text.length > 20 && text.length < 120, course.key)
+ }
+ assert.equal(practiceResult({key: 'new', project: 'Личный набор: бриф и карта.'}), 'личный набор (бриф и карта)')
+ assert.equal(practiceResult({key: 'new', project: 'Отчёт и слайды.'}), 'отчёт и слайды')
+})
+
+test('a lesson splits into its explanation, own assignment, criteria, check and a counted tools appendix', () => {
+ const source = '## Чему научишься\n\nТеория.\n\n## Какие инструменты выбрать\n\n[A](https://a.example) и [A снова](https://a.example)\n\n## Бесплатно и платно\n\nЛимиты.\n\n## Сделай по шагам\n\n1. Шаг.\n\n## Самостоятельная работа\n\nСделай **свой** бриф по [шаблону](https://t.example).\n\n## Критерии готовности\n\nЕсть цель; нет выдумок; длина по брифу.\n\n## Проверь себя\n\nПочему?\n\n## Разбор ответа\n\nПотому что.\n\n## Ссылки для практики\n\n- <https://b.example>\n\n## Для продвинутых: ещё\n\nУсложни.'
+ const sections = practiceSections(source)
+ assert.ok(sections.resources.includes('Бесплатно и платно'), 'tool prices belong to the tools appendix')
+ assert.equal(sections.reading.includes('Лимиты'), false)
+ assert.equal(practiceLinkCount(sections.resources), 2)
+ const work = lessonAssignment(sections.practice)
+ assert.deepEqual(work.criteria, ['Есть цель', 'Нет выдумок', 'Длина по брифу'])
+ assert.equal(work.task, 'Сделай свой бриф по шаблону.')
+ assert.match(work.before, /^## Сделай по шагам/)
+ assert.match(work.after, /^## Для продвинутых/)
+ const listed = lessonAssignment('## Самостоятельная работа\n\nСмонтируй.\n\n## Критерии готовности\n\n- Первое условие.\n- Второе\n  продолжается.\n\nСохрани checks.md.')
+ assert.deepEqual(listed.criteria, ['Первое условие', 'Второе продолжается'])
+ assert.equal(listed.task, 'Смонтируй.\n\nСохрани checks.md.')
+ assert.deepEqual(lessonAssignment('## Сделай по шагам\n\n1. Шаг.'), {before: '## Сделай по шагам\n\n1. Шаг.', task: null, criteria: [], after: ''})
+ assert.deepEqual(lessonCheck(sections.check), {question: 'Почему?', answer: 'Потому что.'})
+ const fenced = lessonCheck('## Проверь себя\n\n```md\n## Разбор ответа\nне раздел\n```')
+ assert.equal(fenced.answer, '')
 })

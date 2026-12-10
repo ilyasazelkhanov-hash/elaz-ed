@@ -20,7 +20,13 @@ export function visiblePracticeCourses(courses: Course[], demo: boolean): Practi
   return {...outline, lessons: outline.lessons.filter(lesson => keys.has(lesson.key))}
  })
 }
-export type PracticeProgress = {done: string[]; lastLesson: string | null}
+/** The four parts of a lesson in reading order. Tools and links are a collapsed appendix, not a step. */
+export const practiceSteps = ['understand', 'try', 'do', 'check'] as const
+export type PracticeStep = typeof practiceSteps[number]
+export const practiceStepTitles: Record<PracticeStep, string> = {understand: 'Понять', try: 'Попробуй', do: 'Сделать', check: 'Проверь себя'}
+const isPracticeStep = (value: unknown): value is PracticeStep => typeof value === 'string' && (practiceSteps as readonly string[]).includes(value)
+/** `step` is the place inside `lastLesson`; a step saved for another lesson is dropped, never carried over. */
+export type PracticeProgress = {done: string[]; lastLesson: string | null; step?: {lesson: string; step: PracticeStep}}
 export const practiceTopics = ['Все', 'С нуля', 'Текст', 'Дизайн', 'Видео', 'Код', 'Автоматизация']
 const topics: Record<string, string[]> = {
  foundations: ['С нуля'], text: ['Текст', 'Дизайн'], media: ['Дизайн', 'Видео'],
@@ -40,9 +46,12 @@ export function practiceProgressStorageKey(scope: PracticeProgressScope): string
  return `og-practice-v2:${scope.mode}:${encodeURIComponent(String(user ?? 'guest'))}`
 }
 function normalize(progress: PracticeProgress): PracticeProgress {
+ const lastLesson = progress.lastLesson && lessonKeys.has(progress.lastLesson) ? progress.lastLesson : null
+ const step = progress.step
  return {
   done: [...new Set(progress.done.filter(key => lessonKeys.has(key)))],
-  lastLesson: progress.lastLesson && lessonKeys.has(progress.lastLesson) ? progress.lastLesson : null,
+  lastLesson,
+  ...(lastLesson && step && step.lesson === lastLesson && isPracticeStep(step.step) ? {step: {lesson: lastLesson, step: step.step}} : {}),
  }
 }
 export function readPracticeProgress(scope: PracticeProgressScope, storage?: ProgressStorage): PracticeProgress {
@@ -59,6 +68,7 @@ export function readPracticeProgress(scope: PracticeProgressScope, storage?: Pro
    // Server progress is authoritative in live mode. Local data can only suggest a reading position.
    done: scope.mode === 'demo' && Array.isArray(record.done) ? record.done.filter((key): key is string => typeof key === 'string') : [],
    lastLesson: course && course.key === record.courseKey ? lastLesson : null,
+   ...(record.step && typeof record.step === 'object' ? {step: record.step as PracticeProgress['step']} : {}),
   })
  } catch { return empty }
 }
@@ -126,6 +136,24 @@ export function practiceMatches(course: Omit<PracticeCourse, 'search_terms'> & {
  const text = searchable([course.title, course.goal, course.project, ...course.lessons.map(lesson => lesson.title), ...terms, courseTools[course.key] ?? ''].join(' '))
  return practiceTokens(query).every(term => text.includes(term))
 }
+/** What a beginner gets from a course, in plain words, for the catalog card and the program header. */
+const courseResults: Record<string, string> = {
+ foundations: 'свой набор для работы с ИИ (бриф, свой Skill и сравнение двух сервисов)',
+ text: 'справка с доказательствами, проверенный отчёт и пять слайдов',
+ media: 'обложка, ролик на 15 секунд, голос и музыка с проверкой прав',
+ coding: 'рабочая учебная страница с критериями приёмки и историей версий',
+ automation: 'поручение ИИ по твоим файлам и процесс, который запускается под твоим контролем',
+ 'gamedev-starter': 'мини-арена в Godot с врагом, здоровьем и опытом, собранная для браузера',
+ 'video-editing-workshop': 'вертикальный ролик с чистым голосом и субтитрами и монтажный лист для повторной сборки',
+}
+/** Without a written result the project line is used, lower-cased and without an inner colon. */
+export function practiceResult(course: Pick<PracticeCourse, 'key' | 'project'>): string {
+ const known = courseResults[course.key]
+ if (known) return known
+ const text = course.project.trim().replace(/\.$/, '').replace(/^([^:]{1,40}):\s*/, '$1 (').replace(/^(.+\([^)]*)$/, '$1)')
+ return text.charAt(0).toLocaleLowerCase('ru') + text.slice(1)
+}
+
 export type PracticeSection = 'reading' | 'practice' | 'check' | 'resources'
 /** Keep complete Markdown sections, including fenced examples, together when switching reader views. */
 export function practiceSections(markdown: string): Record<PracticeSection, string> {
@@ -140,9 +168,82 @@ export function practiceSections(markdown: string): Record<PracticeSection, stri
    const title = /^##\s+(.+)$/.exec(line)?.[1]
    if (title) section = /^(Самостоятельная работа|Сделай по шагам|Для продвинутых|Дополнительная практика|Критерии готовности|Завершение курса)/i.test(title) ? 'practice'
     : /^(Проверь себя|Разбор ответа|Самопроверка)/i.test(title) ? 'check'
-    : /^(Ссылки|Какие инструменты|Другие конкретные инструменты)/i.test(title) ? 'resources' : 'reading'
+    : /^(Ссылки|Какие инструменты|Бесплатно и платно|Другие конкретные инструменты)/i.test(title) ? 'resources' : 'reading'
   }
   groups[section].push(line)
  }
  return Object.fromEntries(Object.entries(groups).map(([key, lines]) => [key, lines.join('\n').trim()])) as Record<PracticeSection, string>
+}
+
+type Subsection = {title: string | null; text: string}
+/** `## ` parts of one section group, keeping fenced code inside its part. */
+function subsections(markdown: string): Subsection[] {
+ const parts: Subsection[] = []
+ let current: Subsection = {title: null, text: ''}, fence: {marker: string; length: number} | null = null
+ for (const line of markdown.split('\n')) {
+  const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+  if (marker) {
+   if (!fence) fence = {marker: marker[1][0], length: marker[1].length}
+   else if (marker[1][0] === fence.marker && marker[1].length >= fence.length && !marker[2].trim()) fence = null
+  }
+  const title = !fence && !marker ? /^##\s+(.+)$/.exec(line)?.[1] : undefined
+  if (title !== undefined) { if (current.title !== null || current.text.trim()) parts.push(current); current = {title: title.trim(), text: ''} }
+  current.text += line + '\n'
+ }
+ if (current.title !== null || current.text.trim()) parts.push(current)
+ return parts.map(part => ({...part, text: part.text.trim()}))
+}
+const bodyOf = (part: Subsection) => part.text.replace(/^##[^\n]*\n?/, '').trim()
+const join = (parts: Subsection[]) => parts.map(part => part.text).join('\n\n').trim()
+/** Plain text for the practice form and its exported file: links keep their label, emphasis marks go. */
+export function plainLessonText(markdown: string): string {
+ return markdown.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|__|`/g, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+const sentence = (text: string) => { const value = plainLessonText(text).replace(/^•\s*/, '').replace(/[.;]\s*$/, '').trim(); return value.charAt(0).toLocaleUpperCase('ru') + value.slice(1) }
+
+export type LessonAssignment = {
+ /** Walkthrough before the assignment, e.g. «Сделай по шагам». */
+ before: string
+ /** The lesson's own «Самостоятельная работа», plus what to save from «Критерии готовности». */
+ task: string | null
+ /** Checkboxes from the lesson's «Критерии готовности»: list items, or a sentence split by semicolons. */
+ criteria: string[]
+ /** «Для продвинутых», «Завершение курса» and anything else after the criteria. */
+ after: string
+}
+/** Splits the practice group of a lesson so the form asks exactly what the lesson asks. */
+export function lessonAssignment(practice: string): LessonAssignment {
+ const parts = subsections(practice)
+ const taskAt = parts.findIndex(part => /^Самостоятельная работа/i.test(part.title ?? ''))
+ const criteriaAt = parts.findIndex(part => /^Критерии готовности/i.test(part.title ?? ''))
+ const end = Math.max(taskAt, criteriaAt)
+ if (end < 0) return {before: practice.trim(), task: null, criteria: [], after: ''}
+ const criteriaBody = criteriaAt >= 0 ? bodyOf(parts[criteriaAt]) : ''
+ const items = [...criteriaBody.matchAll(/^\s*(?:[-*]|\d+[.)])\s+(.+(?:\n(?!\s*(?:[-*]|\d+[.)])\s)(?!\s*\n).+)*)/gm)].map(match => sentence(match[1].replace(/\s*\n\s*/g, ' ')))
+ const paragraphs = criteriaBody.split(/\n\s*\n/).map(text => text.trim()).filter(text => text && !/^\s*(?:[-*]|\d+[.)])\s/.test(text))
+ let criteria = items, notes = paragraphs
+ if (!criteria.length && paragraphs.length) {
+  criteria = paragraphs[0].split(/;\s*/).map(sentence).filter(Boolean)
+  notes = paragraphs.slice(1)
+ }
+ const taskText = [taskAt >= 0 ? bodyOf(parts[taskAt]) : '', ...notes].filter(Boolean).map(plainLessonText).join('\n\n')
+ return {
+  before: join(parts.filter((_, index) => index < end && index !== taskAt && index !== criteriaAt)),
+  task: taskText || null,
+  criteria: criteria.filter(text => text.length > 0).slice(0, 12),
+  after: join(parts.slice(end + 1)),
+ }
+}
+
+/** «Проверь себя» stays open, «Разбор ответа» waits behind a button. */
+export function lessonCheck(check: string): {question: string; answer: string} {
+ const parts = subsections(check)
+ const answer = parts.filter(part => /^(Разбор ответа)/i.test(part.title ?? ''))
+ const question = parts.filter(part => !answer.includes(part)).map(part => /^Проверь себя/i.test(part.title ?? '') ? {...part, text: bodyOf(part)} : part)
+ return {question: join(question), answer: join(answer.map(part => ({...part, text: bodyOf(part)})))}
+}
+
+/** Distinct web links in a Markdown fragment, for the «Инструменты и ссылки (N)» counter. */
+export function practiceLinkCount(markdown: string): number {
+ return new Set([...markdown.matchAll(/\]\((https?:\/\/[^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g)].map(match => match[1] ?? match[2])).size
 }

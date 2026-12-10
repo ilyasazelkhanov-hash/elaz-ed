@@ -54,3 +54,34 @@
 .og-course-reading-cover>div{padding:20px 22px;max-width:85%}
 .og-course-reading-cover span{display:block;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#fff;opacity:.8}
 .og-course-reading-cover h1{margin-top:7px;font-family:var(--font-display);font-size:20px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+
+/* A lesson in steps: understand, try, do, check yourself. Tools and links stay collapsed at the end. */
+.og-reader-stepped .og-reader-heading{border-radius:24px}
+.og-reader-steps{margin-top:12px}
+.og-reader-steps ol{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.og-reader-steps ol::-webkit-scrollbar{display:none}
+.og-reader-steps li{flex-shrink:0}
+.og-reader-steps button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border:1px solid var(--color-line);border-radius:999px;background:var(--color-card);color:var(--color-ink);font-size:13px;font-weight:600}
+.og-reader-steps button span{display:grid;place-items:center;width:26px;height:26px;border-radius:999px;background:var(--color-card2);color:var(--color-mute);font-size:12px}
+.og-reader-steps button[aria-current=step]{border-color:var(--color-violet);background:var(--color-violet);color:var(--color-on-violet)}
+.og-reader-steps button[aria-current=step] span{background:var(--color-on-violet);color:var(--color-violet)}
+.og-reader-steps button:focus-visible,.og-reader-answer-toggle:focus-visible{outline:2px solid var(--color-violet);outline-offset:3px}
+.og-reader-step{margin-top:24px;scroll-margin-top:12px}
+.og-reader-step-title{display:flex;flex-direction:column;gap:4px;margin:0 4px 12px;font-family:var(--font-display);font-size:20px;font-weight:600;line-height:1.2}
+.og-reader-step-title span{font-family:var(--font-sans);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--color-violet)}
+.og-reader-stepped .og-reader-step .og-reader-content{border-radius:21px;padding-top:20px;padding-bottom:22px}
+.og-reader-stepped .og-reader-step .og-reader-content+.og-reader-work,.og-reader-work+.og-reader-content{margin-top:12px}
+.og-reader-work{padding:2px 18px 18px;border:1px solid var(--color-line);border-radius:21px;background:var(--color-card)}
+.og-reader-work .practice-artifact{border-top:0;margin-top:0;padding-top:16px}
+.og-reader-try{padding:16px 18px;border:1px solid var(--color-line);border-radius:21px;background:var(--color-card)}
+.og-reader-try+.og-reader-extra{margin-top:12px}
+.og-reader-try-title{margin-bottom:8px;font-size:14px;font-weight:700;color:var(--color-violet)}
+.og-reader-answer-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:14px;padding:0 16px;border:1px solid color-mix(in srgb,var(--color-violet) 40%,transparent);border-radius:14px;background:var(--color-card);color:var(--color-violet);font-size:14px;font-weight:600}
+.og-reader-answer-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+[data-og-answer]:not([hidden]){margin-top:14px;padding-top:14px;border-top:1px solid var(--color-line)}
+.og-reader-stepped .og-reader-completion{margin-top:20px;border-top:0}
+.og-reader-resources{margin-top:16px}
+.og-reader-resources>summary{justify-content:space-between;gap:8px;list-style:none}
+.og-reader-resources>summary::-webkit-details-marker{display:none}
+.og-reader-resources[open]>summary svg{transform:rotate(180deg)}
+.og-reader-resources .og-reader-content{border:0;background:transparent;padding:0 0 18px}
