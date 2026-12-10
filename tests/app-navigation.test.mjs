@@ -302,6 +302,10 @@ test('initialNavigation returns the promised screen for every kind of launch par
     ['course_VC-101', learning('/courses/VC-101')],
     ['course_XX-999', {tab:'home',stack:[]}],
     ['c40', overHome({type:'course',id:40})],
+    ['c40_r34', overHome({type:'course',id:40})],
+    // Links the app shares (src/lib/links.ts): an invitation or an Advent story is not a lesson or a course.
+    ['r55', {tab:'home',stack:[]}],
+    ['st55_r55', {tab:'home',stack:[]}],
     ['academy', overHome({type:'academy',path:'/academy'})],
     ['academy_VC-101', overHome({type:'academy',path:'/academy/courses/VC-101'})],
     ['certifications', overHome({type:'certifications'})],
@@ -429,6 +433,24 @@ test('the entry route is set in the same update that lets the shell render, once
   cancelled.store.setState({phase:'ok'})
   assert.deepEqual(cancelled.value.stack, [])
   assert.equal(cancelled.listeners.size, 1, 'cleanup removes the entry listener')
+})
+
+test('a failing entry resolver or analytics call never turns a successful boot into the error screen', () => {
+  const queued = [], original = globalThis.queueMicrotask
+  globalThis.queueMicrotask = fn => queued.push(fn)
+  try {
+    // The store's setState runs the listener inside boot's try block: a throw here would reach its catch.
+    const broken = entryStore()
+    openEntryOnce(broken.store, () => { throw new Error('route') }, () => { throw new Error('track') })
+    assert.doesNotThrow(() => broken.store.setState({phase:'ok'}))
+    assert.deepEqual([broken.value.phase, broken.value.tab, broken.value.stack], ['ok', 'home', []], 'home instead of the error screen')
+    const tracked = entryStore()
+    openEntryOnce(tracked.store, () => initialNavigation('g_warmup', ''), () => { throw new Error('track') })
+    assert.doesNotThrow(() => tracked.store.setState({phase:'ok'}))
+    assert.deepEqual(tracked.value.stack, [{type:'learning',path:'/courses/start/warmup'}], 'analytics cannot cancel the promised screen')
+  } finally { globalThis.queueMicrotask = original }
+  // Each error still reaches the global reporter, outside the store update.
+  assert.deepEqual(queued.map(fn => { try { fn(); return null } catch (error) { return error.message } }), ['route', 'track', 'track'])
 })
 
 test('an asynchronously loaded screen has a local pending and recovery state', async () => {

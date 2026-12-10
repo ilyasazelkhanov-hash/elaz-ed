@@ -104,14 +104,19 @@ type EntryStore<S extends { phase: string }> = {
  * Applies the entry route once per launch, in the same store update that makes the shell available,
  * so the shell's first render already shows the target. A subscription gate (locked, setup, error)
  * keeps the route until the person is let in; a later lock does not reopen it.
+ * It runs inside boot's own state update: a failing resolver or analytics call must not turn a
+ * successful boot into the error screen. The route then falls back to home and the error is
+ * rethrown outside the update, where the global error reporter sees it.
  */
 export function openEntryOnce<S extends { phase: string }>(store: EntryStore<S>, resolve: (state: S) => NavigationSnapshot, opened?: (snapshot: NavigationSnapshot) => void): () => void {
   let done = false
+  const report = (error: unknown) => { queueMicrotask(() => { throw error }) }
   const open = (state: S) => {
     done = true
-    const snapshot = resolve(state)
+    let snapshot: NavigationSnapshot = { tab: 'home', stack: [] }
+    try { snapshot = resolve(state) } catch (error) { report(error) }
     store.setState(snapshot)
-    opened?.(snapshot)
+    try { opened?.(snapshot) } catch (error) { report(error) }
   }
   if (store.getState().phase === 'ok') { open(store.getState()); return () => {} }
   const unsubscribe = store.subscribe((state, previous) => {
