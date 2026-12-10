@@ -86,6 +86,7 @@
 
 ## Результаты проверок
 
+- Третий проход (Node 24.22, код на `a70961f`): `test:news` 104 из 104, `test:api` 151 из 151, `test:admin-usability` 15 из 15, `test:news-reader`, `test:news-categories`, `test:content-revision`, `test:discovery`, `test:copy`, `test:lint`, `npm run lint`, `npx tsc --noEmit`: прошли. `npm run test:all`: код 0, ни одного упавшего теста.
 - Ревью (Node 24.22, после исправлений): `test:news` 103 из 103, `test:api` 151 из 151, `test:admin-usability` 15 из 15, `test:roadmap` 67 из 67, `test:discovery`, `test:news-reader`, `test:news-categories`, `test:content-revision`, `test:copy`, `test:lint`, `npm run lint`, `npx tsc --noEmit`: прошли. Итоговый `npm run test:all` на коде после исправлений ревью (Node 24.22, все группы `test:*`, `tsc`, сборка Vite, пререндеры): код 0, ни одного упавшего теста.
 
 - `npm run test:all` на Node 24.22 (60 запусков: все группы `test:*`, `tsc`, сборка Vite, пререндеры): все прошли, код 0.
