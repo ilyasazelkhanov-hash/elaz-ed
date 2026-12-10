@@ -28,9 +28,10 @@ function origin(siteUrl) {
 }
 function document(shell, page, siteOrigin) {
   const title = `${page.title} · OG CRE8R²`, description = scalar(page.description).slice(0,350)
-  const metadata = `<meta name="description" content="${e(description)}">\n<meta property="og:title" content="${e(title)}">\n<meta property="og:description" content="${e(description)}">\n<meta property="og:type" content="website">\n<link rel="canonical" href="${e(siteOrigin + page.path)}">`
+  // The catalog is a plan of directions, not released to learners: it stays readable by link but out of search.
+  const metadata = `<meta name="robots" content="noindex, follow">\n<meta name="description" content="${e(description)}">\n<meta property="og:title" content="${e(title)}">\n<meta property="og:description" content="${e(description)}">\n<meta property="og:type" content="website">\n<link rel="canonical" href="${e(siteOrigin + page.path)}">`
   let html = shell.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, () => `<title>${e(title)}</title>`)
-  html = html.replace(/<meta\b[^>]*(?:name=["']description["']|property=["']og:(?:title|description|type)["'])[^>]*>/gi,'').replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi,'')
+  html = html.replace(/<meta\b[^>]*(?:name=["'](?:description|robots)["']|property=["']og:(?:title|description|type)["'])[^>]*>/gi,'').replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi,'')
   // Public curriculum stays readable outside Telegram. The explicit app link opens the unchanged SPA shell.
   html = html.replace(/<script\b[^>]*type=["']module["'][^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*rel=["']modulepreload["'][^>]*>/gi,'')
   html = html.replace(/<\/head>/i, () => `${metadata}\n${previewStyle}\n</head>`)
