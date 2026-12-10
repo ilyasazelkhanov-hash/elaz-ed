@@ -2248,6 +2248,202 @@ test('track_locked takes only the lock events, works without the subscription an
   assert.deepEqual(await call('track_locked', { events: [{ name: 'gate_view', props: {} }] }, ADMIN), { status: 429, body: { error: 'rate_limited' } })
 })
 
+// ---------- Замок, бот и купленные курсы (P0-06) ----------
+
+const settingsSet = (key, value) => {
+  skew += 20_000
+  state.tables.settings = state.tables.settings.filter((row) => row.key !== key).concat(value === undefined ? [] : [{ key, value }])
+}
+const leaves = (id) => {
+  state.tables.users.find((u) => u.id === id).subscribed = false
+  replies.getChatMember = { ok: true, result: { status: 'left' } }
+}
+const keyboard = (message) => message.payload.reply_markup.inline_keyboard
+
+test('/start opens with the promise of the link, keeps the route in the button and the chat menu, and offers the channel', async () => {
+  settingsSet('channel_invite', 'https://t.me/+invite')
+  assert.equal(await hook(startUpdate(50, '/start g_warmup_srcig')), 200)
+  const [reply] = sent('sendMessage')
+  assert.match(reply.payload.text, /^AI-разминка готова: 5 заданий за 2 минуты/, 'the reply starts with what the person came for')
+  assert.doesNotMatch(reply.payload.text, /[—–]/)
+  assert.match(reply.payload.text, /подписчикам канала с новостями об ИИ/)
+  assert.deepEqual(keyboard(reply).map((row) => row.map((button) => Object.keys(button).sort().join(','))), [['text,web_app'], ['text,url']])
+  assert.equal(keyboard(reply)[0][0].text, 'Начать разминку')
+  assert.equal(keyboard(reply)[0][0].web_app.url, 'https://app.example/?sp=g_warmup_srcig')
+  assert.deepEqual(keyboard(reply)[1][0], { text: 'Подписаться на канал', url: 'https://t.me/+invite' })
+  const [menu] = sent('setChatMenuButton')
+  assert.deepEqual(menu.payload, { chat_id: 50, menu_button: { type: 'web_app', text: 'OG CRE8R²', web_app: { url: 'https://app.example/?sp=g_warmup_srcig' } } })
+  // Without a payload the global menu button stays; without an invite link the public channel is offered.
+  calls.length = 0
+  settingsSet('channel_invite', undefined)
+  assert.equal(await hook(startUpdate(51, '/start')), 200)
+  assert.match(sent('sendMessage')[0].payload.text, /^Научись работать с ИИ на практике/)
+  assert.equal(keyboard(sent('sendMessage')[0])[0][0].web_app.url, 'https://app.example')
+  assert.equal(keyboard(sent('sendMessage')[0])[1][0].url, 'https://t.me/OGCRE8R')
+  assert.equal(sent('setChatMenuButton').length, 0)
+  // Each kind of link names its own first step.
+  for (const [payload, start, button] of [['g_first-request', /^Пять бесплатных разборов/, 'Открыть разборы'], ['l42_r7', /^Новость об ИИ/, 'Читать новость'],
+    ['c5', /^Курс с практикой/, 'Открыть курс'], ['open_courses_og-practice_media', /^Курс с практикой/, 'Открыть курс'], ['open_courses', /^Курсы с практикой/, 'Смотреть курсы']]) {
+    calls.length = 0
+    assert.equal(await hook(startUpdate(52, `/start ${payload}`)), 200)
+    assert.match(sent('sendMessage')[0].payload.text, start, payload)
+    assert.equal(keyboard(sent('sendMessage')[0])[0][0].text, button, payload)
+  }
+  // A known subscriber gets the promise and the app button only.
+  await everyoneBoots()
+  assert.equal(await hook(startUpdate(BUYER, '/start g_warmup')), 200)
+  const known = sent('sendMessage')[0]
+  assert.doesNotMatch(known.payload.text, /подписчикам/)
+  assert.equal(keyboard(known).length, 1)
+})
+
+test('a buyer without the subscription keeps lessons and progress of the paid course and nothing else', async () => {
+  await everyoneBoots()
+  state.tables.courses.push({ id: 3, title: 'Чужой курс', subtitle: '', price_stars: 300, invite_unlock: 0, published: true, position: 2 })
+  state.tables.lessons.push(
+    { id: 12, kind: 'lesson', title: 'Новость', course_id: null, free_preview: false, published: true, xp: 10, quiz: [] },
+    { id: 13, kind: 'lesson', title: 'Пробный урок чужого курса', course_id: 3, free_preview: true, published: true, xp: 10, quiz: [] },
+    { id: 14, kind: 'lesson', title: 'Черновик курса', course_id: 1, free_preview: false, published: false, xp: 10, quiz: [] },
+  )
+  assert.equal(await hook(paidUpdate(BUYER, 1, 'ch-paid')), 200)
+  leaves(BUYER)
+  leaves(OTHER)
+  // The paid course: reading and progress.
+  assert.equal((await call('lesson', { id: 10 }, BUYER)).status, 200)
+  assert.equal((await call('lesson', { id: 11 }, BUYER)).status, 200)
+  const done = await call('complete', { id: 10, answers: [] }, BUYER)
+  assert.equal(done.status, 200)
+  assert.equal(done.body.already, false)
+  assert.ok(state.tables.progress.some((p) => p.user_id === BUYER && p.lesson_id === 10))
+  assert.deepEqual(await call('lesson', { id: 14 }, BUYER), { status: 404, body: { error: 'not_found' } }, 'a draft stays hidden')
+  // Everything else is behind the lock, exactly as before.
+  for (const [route, body] of [['lesson', { id: 12 }], ['lesson', { id: 13 }], ['lesson', { id: 999 }], ['complete', { id: 12, answers: [] }], ['quiz_start', { id: 13 }],
+    ['like', { id: 10 }], ['daily', {}], ['top', {}], ['blog_feed', {}], ['track', { events: [] }], ['course_invoice', { id: 3 }], ['share_message', { kind: 'lesson', lesson_id: 10 }], ['admin_list', {}]]) {
+    assert.deepEqual(await call(route, body, BUYER), { status: 403, body: { error: 'locked' } }, `${route} ${JSON.stringify(body)}`)
+  }
+  // Without a purchase nothing opens.
+  for (const id of [10, 11, 12]) assert.deepEqual(await call('lesson', { id }, OTHER), { status: 403, body: { error: 'locked' } })
+  assert.deepEqual(await call('complete', { id: 11, answers: [] }, OTHER), { status: 403, body: { error: 'locked' } })
+  // The old client gets the lock; the new one gets the reduced app with the paid course only.
+  assert.equal((await call('boot', { force: true }, BUYER)).body.status, 'locked')
+  const reduced = await call('boot', { force: true, paid_scope: true }, BUYER)
+  assert.equal(reduced.body.status, 'ok')
+  assert.equal(reduced.body.scope, 'paid')
+  assert.deepEqual(reduced.body.courses.map((c) => [c.id, c.access]), [[1, true]])
+  assert.deepEqual(reduced.body.feed.map((l) => l.id).sort(), [10, 11])
+  assert.equal(reduced.body.feed.find((l) => l.id === 10).completed, true)
+  assert.equal(reduced.body.advent, null)
+  assert.equal(reduced.body.me.is_admin, false)
+  assert.deepEqual(await call('boot', { force: true, paid_scope: true }, OTHER).then((r) => r.body.status), 'locked')
+  // A subscriber with the same purchase gets the whole app as before.
+  replies.getChatMember = { ok: true, result: { status: 'member' } }
+  const full = await call('boot', { force: true, paid_scope: true }, BUYER)
+  assert.equal(full.body.status, 'ok')
+  assert.equal(full.body.scope, undefined)
+  assert.deepEqual(full.body.courses.map((c) => c.id), [1, 2, 3])
+})
+
+test('only Stars and the author grant keep a course after unsubscribing; invites, Advent and a refund do not', async () => {
+  await everyoneBoots()
+  leaves(BUYER)
+  for (const source of ['invites', 'advent']) {
+    state.tables.course_access = [{ user_id: BUYER, course_id: 1, source, manual_source: source }]
+    assert.deepEqual(await call('lesson', { id: 10 }, BUYER), { status: 403, body: { error: 'locked' } }, source)
+    assert.equal((await call('boot', { force: true, paid_scope: true }, BUYER)).body.status, 'locked', source)
+  }
+  state.tables.course_access = [{ user_id: BUYER, course_id: 1, source: 'admin', manual_source: 'admin' }]
+  assert.equal((await call('lesson', { id: 10 }, BUYER)).status, 200, 'a manual grant by the author is a paid access')
+  state.tables.course_access = []
+  assert.deepEqual(await call('lesson', { id: 10 }, BUYER), { status: 403, body: { error: 'locked' } }, 'a refunded purchase no longer counts')
+  // A failed read of the purchases is an error, not a lock and not a pass.
+  state.tables.course_access = [{ user_id: BUYER, course_id: 1, source: 'stars', manual_source: null }]
+  state.failNext = { table: 'course_access', op: 'select' }
+  assert.deepEqual(await call('lesson', { id: 10 }, BUYER), { status: 500, body: { error: 'db' } })
+})
+
+test('a failed membership check of a non-subscriber says unavailable instead of «not in the channel»', async () => {
+  await everyoneBoots()
+  leaves(OTHER)
+  replies.getChatMember = { ok: false, description: 'Internal Server Error', error_code: 500 }
+  assert.deepEqual((await call('boot', { force: true }, OTHER)).body, { status: 'locked', check: 'unavailable', channel: { title: 'Канал', invite: null }, bot: { username: 'test_bot', main_app: false } })
+  assert.equal(state.tables.users.find((u) => u.id === OTHER).subscribed, false, 'the failure changes nothing in the database')
+  replies.getChatMember = { ok: true, result: { status: 'left' } }
+  assert.equal((await call('boot', { force: true }, OTHER)).body.check, undefined, 'a real answer is a plain lock')
+  // A confirmed subscriber keeps the grace period as before.
+  replies.getChatMember = { ok: false, description: 'Internal Server Error', error_code: 500 }
+  assert.equal((await call('boot', { force: true }, BUYER)).body.status, 'ok')
+})
+
+test('the invoice keeps whole words in the title and names the lessons and the project', async () => {
+  await everyoneBoots()
+  state.tables.courses[0].title = 'Монтаж видео: от референса до финального кадра'
+  state.tables.lessons.push({ id: 15, kind: 'lesson', title: 'Ещё урок', course_id: 1, free_preview: false, published: true, xp: 10, quiz: [] })
+  assert.equal((await call('course_invoice', { id: 1 }, BUYER)).status, 200)
+  const [invoice] = sent('createInvoiceLink')
+  assert.equal(invoice.payload.title, 'Монтаж видео')
+  assert.equal(invoice.payload.description, 'Монтаж видео: от референса до финального кадра. 3 урока и итоговый проект')
+})
+
+test('the purchase message is a receipt, /paysupport lists the payments, joining the channel brings the person back', async () => {
+  await everyoneBoots()
+  const update = paidUpdate(BUYER, 1, 'stxPAYMENTCHARGE12345678')
+  update.message.date = Date.UTC(2026, 11, 10, 9, 0) / 1000
+  assert.equal(await hook(update), 200)
+  const receipt = sent('sendMessage').at(-1)
+  assert.match(receipt.payload.text, /Курс <b>«Платный курс»<\/b> открыт\./)
+  assert.match(receipt.payload.text, /Оплачено: 500 ⭐, 10\.12\.2026/)
+  assert.match(receipt.payload.text, /Номер платежа: …12345678/)
+  assert.match(receipt.payload.text, /\/paysupport/)
+  assert.doesNotMatch(receipt.payload.text, /квиз|профил|[—–]/i)
+  assert.equal(keyboard(receipt)[0][0].web_app.url, 'https://app.example/?sp=c1')
+  state.tables.payments.find((p) => p.charge_id === 'stxPAYMENTCHARGE12345678').created_at = '2026-12-10T09:00:00Z'
+  calls.length = 0
+  assert.equal(await hook(startUpdate(BUYER, '/paysupport')), 200)
+  const support = sent('sendMessage')[0].payload.text
+  assert.match(support, /• «Платный курс», 500 ⭐, 10\.12\.2026, номер …12345678: оплачено/)
+  assert.match(support, /@elazart/)
+  assert.doesNotMatch(support, /[—–]/)
+  calls.length = 0
+  assert.equal(await hook(startUpdate(OTHER, '/paysupport')), 200)
+  assert.match(sent('sendMessage')[0].payload.text, /^Вопрос по оплате\? Напиши @elazart/)
+  // Joining: the bot writes once per join, with the app button.
+  calls.length = 0
+  assert.equal(await hook(memberUpdate(OTHER, 'left', 'member')), 200)
+  const joined = sent('sendMessage')
+  assert.equal(joined.length, 1)
+  assert.equal(joined[0].payload.chat_id, OTHER)
+  assert.match(joined[0].payload.text, /^Подписка есть, открывай/)
+  assert.deepEqual(keyboard(joined[0]), [[{ text: 'Открыть OG CRE8R²', web_app: { url: 'https://app.example' } }]])
+  assert.equal(await hook(memberUpdate(OTHER, 'member', 'administrator')), 200)
+  assert.equal(await hook(memberUpdate(OTHER, 'member', 'left')), 200)
+  assert.equal(sent('sendMessage').length, 1, 'a role change or leaving sends nothing')
+})
+
+test('join requests are approved only when the owner turns it on, and only for the bound channel', async () => {
+  const request = (chat) => ({ chat_join_request: { chat: { id: chat, type: 'channel' }, from: { id: OTHER }, user_chat_id: OTHER, date: 1 } })
+  assert.equal(await hook(request(CHANNEL)), 200)
+  assert.equal(sent('approveChatJoinRequest').length, 0, 'off by default')
+  settingsSet('auto_approve_join', true)
+  assert.equal(await hook(request(-999)), 200)
+  assert.equal(sent('approveChatJoinRequest').length, 0, 'another chat')
+  assert.equal(await hook(request(CHANNEL)), 200)
+  assert.deepEqual(sent('approveChatJoinRequest').map((c) => c.payload), [{ chat_id: CHANNEL, user_id: OTHER }])
+})
+
+test('setup writes the bot profile from the shared copy and asks Telegram for join requests', async () => {
+  setupSecret = 'test-setup-secret'
+  const res = await handler(new Request(`${SUPABASE_URL}/functions/v1/api/setup`, { method: 'POST', headers: { 'x-setup-secret': setupSecret } }))
+  setupSecret = undefined
+  assert.equal(res.status, 200)
+  assert.equal((await res.json()).description, true)
+  assert.ok(sent('setWebhook')[0].payload.allowed_updates.includes('chat_join_request'))
+  assert.match(sent('setMyShortDescription')[0].payload.short_description, /ИИ/)
+  assert.match(sent('setMyDescription')[0].payload.description, /ИИ/)
+  for (const method of ['setMyShortDescription', 'setMyDescription', 'setMyCommands', 'setChatMenuButton']) {
+    assert.doesNotMatch(JSON.stringify(sent(method)[0].payload), /[—–]/, method)
+  }
+})
+
 for (const { name, fn } of tests) {
   await nodeTest(name, async () => {
     seed()
