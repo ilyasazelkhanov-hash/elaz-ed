@@ -247,6 +247,9 @@ test('фильтр CI: документы и OG не запускают Academy 
   assert.equal(skipZones(push, 'push'), '')
   const broken = decide({ event: 'pull_request', base: 'no-such-base-sha', head: 'HEAD', root })
   assert.equal(broken.full, true, 'при ошибке git diff запускается всё')
-  assert.equal(skipZones(classifyChanges(['src/App.tsx'], { root }), 'pull_request'), 'academy,platform-kit')
+  // verify пропускает в PR только зоны, которых PR не касается: обязательная проверка не теряет Academy и кит.
+  assert.equal(skipZones(classifyChanges(['src/screens/Home.tsx'], { root }), 'pull_request'), 'academy,platform-kit')
   assert.equal(skipZones(classifyChanges(['src/PlatformSpace.tsx'], { root }), 'pull_request'), 'academy')
+  assert.equal(skipZones(classifyChanges(['src/screens/Courses.tsx'], { root }), 'pull_request'), 'platform-kit')
+  assert.equal(skipZones(classifyChanges(['src/lib/api.ts'], { root }), 'pull_request'), '')
 })

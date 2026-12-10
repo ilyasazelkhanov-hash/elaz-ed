@@ -80,10 +80,14 @@ export function decide({ event, base, head, files, root = ROOT }) {
   return { ...classifyChanges(list, { root }), full: false, reason: `изменено файлов: ${list.length}` }
 }
 
-/** Какие зоны test:all может пропустить в PR: Academy проверяет своя задача, копию мастера только при её изменениях. */
+/**
+ * Какие зоны test:all может пропустить в PR: только те, чьих файлов и прямых связей PR не касается.
+ * Если PR касается Academy, её группы идут и в verify, а не только в задаче AI Academy: пока обязательна
+ * verify, а не Required checks, поломка Academy блокирует слияние, как до разделения, и проверяется на Windows.
+ */
 export function skipZones(result, event) {
   if (result.full || event !== 'pull_request') return ''
-  return ['academy', ...(result.platform_kit ? [] : ['platform-kit'])].join(',')
+  return [...(result.academy ? [] : ['academy']), ...(result.platform_kit ? [] : ['platform-kit'])].join(',')
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {

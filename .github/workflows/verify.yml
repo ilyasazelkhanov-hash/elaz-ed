@@ -85,7 +85,8 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:5180/ -o /dev/null
           npm run test:ui
-  # В PR группы Academy идут только здесь и только при изменениях Academy или её прямых связей с OG.
+  # В PR задача идёт только при изменениях Academy или её прямых связей с OG. В тех же PR verify тоже гоняет
+  # группы Academy: пока в защите ветки обязательна verify, поломка Academy блокирует слияние, как раньше.
   academy:
     name: AI Academy
     needs: changes
@@ -184,7 +185,7 @@ jobs:
       - run: npm ci
       - name: All tests and production build in isolated directory
         env:
-          # В PR: academy (её проверяет задача AI Academy) и platform-kit без изменений кита. Иначе пусто: всё.
+          # В PR: зоны academy и platform-kit, которых PR не касается (scripts/ci-changes.mjs). Иначе пусто: всё.
           TEST_SKIP_ZONES: ${{ needs.changes.outputs.skip_zones }}
         run: npm run test:all
       - name: Verify the independent OG checkout
