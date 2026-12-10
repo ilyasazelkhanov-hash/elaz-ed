@@ -59,7 +59,7 @@ Telegram передаёт в `start` и `startapp` не больше 64 знак
 | `yt` | YouTube | `youtube` | нет, только `?s=yt` |
 | `tt` | TikTok | `tiktok` | нет, только `?s=tt` |
 
-Новая метка добавляется в одном месте, [`entry-sources.ts`](../supabase/functions/_shared/entry-sources.ts), и в строку `TAGS` файла [`public/entry-source.js`](../public/entry-source.js). Тест [`tests/entry-source.test.mjs`](../tests/entry-source.test.mjs) падает, если списки разошлись. До выпуска Edge с новой меткой сервер запишет её как `unknown`.
+Новая метка добавляется в одном месте, [`entry-sources.ts`](../supabase/functions/_shared/entry-sources.ts), и в строку `TAGS` файла [`public/entry-source.js`](../public/entry-source.js). Тест [`tests/entry-source.test.mjs`](../tests/entry-source.test.mjs) падает, если списки разошлись. До выпуска Edge с новой меткой первое касание и `bot_contacts` запишут её как `unknown`, а `discovery_open` как `direct`.
 
 ## Какие ссылки ставить в рекламу
 
@@ -82,7 +82,7 @@ Telegram передаёт в `start` и `startapp` не больше 64 знак
 ## Чек-лист перед таргетом
 
 - [ ] Миграция `20261210143500_og_acquisition.sql` применена. `/health` отвечает `capabilities` с `acquisition_v1`.
-- [ ] Edge-функция `api` выпущена с этим кодом. До выпуска сервер не принимает метки `fb` и `ta` и пишет их как `unknown`.
+- [ ] Edge-функция `api` выпущена с этим кодом. До выпуска сервер не пишет первое касание, `bot_contacts` и код кампании, а входы с метками `fb` и `ta` в `discovery_open` считает прямыми (`direct`).
 - [ ] Фронтенд и посадки выпущены: на `/start/warmup?s=ig&k=test1` кнопка ведёт на `?start=g_warmup_srcig_ktest1`.
 - [ ] Ссылка на канал в настройке `channel_invite` открывает канал без ручного одобрения заявки.
 - [ ] Если посадки ведут на `startapp`, у бота включено главное Mini App (`bot.main_app` в ответе `/setup`).

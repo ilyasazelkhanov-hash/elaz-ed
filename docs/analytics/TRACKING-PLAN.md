@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | `public.events` | Все события ниже | 180 дней, `prune_old_events` ([миграция](../../supabase/migrations/20261203090000_events_retention.sql)) |
 | `public.acquisition` | Первое касание человека: `first_tag`, `first_code`, `first_route`, `first_seen_at`, `gate_seen_at`, `subscribed_at` | Без срока, удаляется вместе с аккаунтом |
-| `public.bot_contacts` | Нажавшие START в боте: первая метка, код, вид маршрута, `started_at`, `last_start_at`, `starts` | Без срока |
+| `public.bot_contacts` | Нажавшие START в боте, новые и давние: первая метка, код, вид маршрута, `started_at`, `last_start_at`, `starts` | Без срока |
 | `public.ad_links` | Реестр кодов кампаний: канал, кампания, группа, креатив, маршрут, посадка | Без срока |
 | `public.payments` | Оплаты и возвраты, правда о деньгах | Без срока |
 
@@ -84,7 +84,7 @@
 ## Определения
 
 - **Новый человек**: строка `users` создана в периоде. Первое касание в `acquisition`.
-- **Дошёл до бота**: строка в `bot_contacts`. Человек мог не открыть приложение.
+- **Дошёл до бота**: строка в `bot_contacts`, а строки `users` нет или она появилась не раньше первого START. Человек мог не открыть приложение. Давние пользователи, нажавшие START после выпуска, тоже попадают в `bot_contacts`: у них `users.created_at` раньше `started_at`.
 - **Упёрся в замок**: `acquisition.gate_seen_at` не пуст.
 - **Прошёл замок**: событие `gate_pass` или `acquisition.subscribed_at` у того, кто видел замок.
 - **Активирован**: `guide_try` или `warmup_finish` в первые 7 дней после создания аккаунта. Так считает `discovery_summary.activation.attempted`.
@@ -120,18 +120,21 @@ group by c.source
 order by new_users desc;
 ```
 
-Дошли до бота и открыли приложение:
+Дошли до бота и открыли приложение. Первый START после выпуска нажимают и давние пользователи, поэтому они идут отдельной колонкой `already_users` и не попадают в `new_in_bot`:
 
 ```sql
 with period as (select timestamptz '2026-12-15' as since, timestamptz '2027-01-01' as till)
 select coalesce(b.first_code, b.first_tag, 'без метки') as source,
-  count(*) as bot_starts,
-  sum(b.starts) as start_presses,
-  count(*) filter (where exists (select 1 from public.users u where u.id = b.user_id)) as opened_app
-from public.bot_contacts b, period
+  count(*) filter (where u.id is null or u.created_at >= b.started_at) as new_in_bot,
+  count(*) filter (where u.created_at >= b.started_at) as opened_app,
+  count(*) filter (where u.created_at < b.started_at) as already_users,
+  sum(b.starts) as start_presses
+from public.bot_contacts b
+cross join period
+left join public.users u on u.id = b.user_id
 where b.started_at >= period.since and b.started_at < period.till
 group by 1
-order by bot_starts desc;
+order by new_in_bot desc;
 ```
 
 Поведение на замке (после P0-06):
