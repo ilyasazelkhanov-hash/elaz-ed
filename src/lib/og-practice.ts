@@ -256,4 +256,3 @@ const plural = (n: number, forms: [string, string, string]) => {
 export const lessonsLabel = (n: number) => `${n} ${plural(n, ['урок', 'урока', 'уроков'])}`
 export const practiceMinutes = (n: number) => n >= 60 ? Math.floor(n / 60) + ' ч' + (n % 60 ? ' ' + n % 60 + ' мин' : '') : n + ' мин'
 export const practiceDuration = (course: Pick<PracticeCourse, 'lessons'>) => course.lessons.reduce((sum, lesson) => sum + lesson.minutes, 0)
-

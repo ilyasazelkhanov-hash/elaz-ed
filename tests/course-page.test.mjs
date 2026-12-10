@@ -126,7 +126,9 @@ test('the honest «no one checks the work» answer lives only in the FAQ, below 
  assert.match(refund, /\/paysupport/)
  // The answer repeats what the bot really does for /paysupport.
  const api = await readFile(new URL('../supabase/functions/api/index.ts', import.meta.url), 'utf8')
- assert.match(api, /cmd === '\/paysupport'[\s\S]{0,200}вернём звёзды, если курс не открылся/)
+ assert.match(api, /cmd === '\/paysupport'[\s\S]{0,260}paySupportText\(/)
+ const { paySupportText } = await import('../supabase/functions/_shared/bot-copy.ts')
+ assert.match(paySupportText([]), /курс не открылся, вернём звёзды/)
  assert.match(refund, /не открылся[\s\S]*вернём звёзды/)
  assert.match(text(items.find(node => node.props['data-faq'] === 'time')), /В курсе 6 уроков, всего около 3 ч 15 мин\. В темпе двух уроков в неделю это около 1 ч 5 мин в неделю, курс займёт 3 недели\./)
  const source = await readFile(new URL('../src/screens/home/OGPractice.tsx', import.meta.url), 'utf8')

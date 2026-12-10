@@ -142,8 +142,8 @@ const liveBoot = {
     })
     await check('catalogue-course-lesson-back-forward', async () => {
       await nav().getByRole('button', { name: 'Курсы', exact: true }).click()
-      await page.getByRole('button', { name: 'Смотреть программу: Основы ИИ и инструменты', exact: true }).click()
-      await active().getByRole('button', { name: /Бесплатный пробный урок|Начать курс|Продолжить курс/ }).first().click()
+      await page.locator('[data-og-course="foundations"]').getByRole('button', { name: /Основы ИИ/ }).click()
+      await active().getByRole('button', { name: /Бесплатный пробный урок|Вводные уроки бесплатно|Начать курс|Продолжить курс/ }).first().click()
       await page.waitForFunction(() => location.hash.includes('/foundations/'))
       const lesson = new URL(page.url()).hash
       await page.goBack(); await page.waitForFunction(() => location.hash.endsWith('/foundations'))

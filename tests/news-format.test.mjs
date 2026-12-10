@@ -238,7 +238,7 @@ test('normalizer keeps NEWS v2 fields, rejects broken ones and leaves older meta
 
 test('NEWS-FORMAT.md carries the examples verbatim, every rule code and no long dash or stock phrase', async () => {
  const doc = await read('docs/editorial/NEWS-FORMAT.md')
- const blocks = [...doc.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]))
+ const blocks = [...doc.matchAll(/```json\r?\n([\s\S]*?)\r?\n```/g)].map(match => JSON.parse(match[1]))
  for (const [index, example] of examples.entries()) assert.ok(blocks.some(block => JSON.stringify(block) === JSON.stringify(example)), `${exampleNames[index]} is shown in full`)
  for (const code of ['format_title', 'format_iso_date', 'format_dash', 'format_banned_phrase', 'format_source_in_body', 'format_length', 'format_template_heading', 'batch_template', 'format_hedges', 'format_lead', 'format_bullets', 'format_structure', 'format_inline_image', 'cover_credit_required', 'cover_kind', 'source_title_generic', 'category_unknown', 'cover_too_small', 'cover_not_self_hosted', 'practice_unknown', 'telegram_preview']) assert.ok(doc.includes(code), code)
  for (const file of ['docs/editorial/NEWS-FORMAT.md', 'docs/NEWS-AUTOMATION.md', 'docs/NEWS-PUBLISHING.md', 'content/news/_examples/README.md']) {

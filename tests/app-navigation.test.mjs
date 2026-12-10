@@ -369,7 +369,7 @@ test('Back from a promised screen returns home in one step, in place, without le
     h.close()
   }
   const courses = await readFile(new URL('../src/screens/Courses.tsx', import.meta.url), 'utf8')
-  assert.match(courses, /if\(entryOverHome\(useStore\.getState\(\)\)\)useStore\.getState\(\)\.pop\(\)\n\s*else if\(parent\)go\(parent\)/, 'the entry check runs before the parent walk')
+  assert.match(courses, /if\(entryOverHome\(useStore\.getState\(\)\)\)useStore\.getState\(\)\.pop\(\)\r?\n\s*else if\(parent\)go\(parent\)/, 'the entry check runs before the parent walk')
 })
 
 test('inside the app Back keeps walking up the section; only a link entry over home skips it', async () => {
