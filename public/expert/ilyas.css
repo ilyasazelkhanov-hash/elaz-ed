@@ -124,6 +124,40 @@ main>*{box-sizing:border-box}
 .xp-motion [data-xp-reveal].xp-in{opacity:1;transform:none}
 .xp-motion .xp-in .xp-bar:after{animation:xp-grow 1.2s cubic-bezier(.2,.7,.2,1) .2s both}
 
+/* v4 effects: word-by-word headline, aurora, parallax, spotlight, 3D tilt, magnetic button with a sheen. */
+@keyframes xp-word{from{transform:translateY(110%);opacity:0}}
+@keyframes xp-aurora{0%{transform:translate3d(-6%,0,0) rotate(0deg)}50%{transform:translate3d(6%,4%,0) rotate(8deg)}100%{transform:translate3d(-6%,0,0) rotate(0deg)}}
+@keyframes xp-sheen{0%,70%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(220%) skewX(-20deg)}}
+@keyframes xp-ring{0%{box-shadow:0 0 0 0 rgba(139,92,246,.45),0 10px 30px -10px var(--violet)}70%,100%{box-shadow:0 0 0 14px rgba(139,92,246,0),0 10px 30px -10px var(--violet)}}
+.xp-motion .xp-hero h1 .xp-w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+.xp-motion .xp-hero h1 .xp-w>span{display:inline-block;animation:xp-word .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*55ms + 80ms)}
+.xp-motion .xp-hero .lead,.xp-motion .xp-hero .cta{animation:xp-word .8s cubic-bezier(.2,.7,.2,1) .55s both}
+.xp-motion .xp-hero:after{content:'';position:absolute;z-index:-1;pointer-events:none;top:-80px;left:-10%;width:120%;height:460px;filter:blur(60px);opacity:.5;
+ background:conic-gradient(from 120deg at 30% 50%,transparent,var(--violet),transparent 30%,var(--mint),transparent 60%);animation:xp-aurora 18s ease-in-out infinite}
+.xp-motion .xp-stage{transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .4s cubic-bezier(.2,.7,.2,1)}
+.xp-motion .xp-stage .xp-p1{margin-top:calc(var(--sy,0)*60px)}
+.xp-motion .xp-stage .xp-p2{margin-top:calc(var(--sy,0)*-30px)}
+.xp-motion .xp-stage .xp-p3{margin-top:calc(var(--sy,0)*90px)}
+.xp-motion .xp-stage .xp-phone:before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
+ background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.14) 48%,transparent 60%);background-size:250% 100%;animation:xp-glare 7s ease-in-out infinite}
+@keyframes xp-glare{0%,60%{background-position:130% 0}100%{background-position:-30% 0}}
+.xp-motion .btn.main{position:relative;overflow:hidden;transform:translate(var(--bx,0px),var(--by,0px));transition:transform .2s ease-out;animation:xp-ring 2.6s ease-out 1.6s infinite}
+.xp-motion .btn.main:after{content:'';position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);pointer-events:none;animation:xp-sheen 4.5s ease-in-out 1.2s infinite}
+.xp-motion .xp-final .btn.main{animation:none}
+.xp-glow{position:relative;isolation:isolate}
+.xp-glow:before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:0;transition:opacity .3s;
+ background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(139,92,246,.22),transparent 65%)}
+.xp-glow:hover:before{opacity:1}
+.xp-tilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .35s cubic-bezier(.2,.7,.2,1),border-color .25s;will-change:transform}
+.xp-demos a.xp-tilt:hover{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-4px)}
+.xp-motion .xp-pains li,.xp-motion .xp-offers li,.xp-motion .xp-faq details{transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1),border-color .25s}
+.xp-motion [data-xp-reveal]>li,.xp-motion [data-xp-reveal]>details{opacity:0;transform:translateY(18px)}
+.xp-motion [data-xp-reveal].xp-in>li,.xp-motion [data-xp-reveal].xp-in>details{opacity:1;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.xp-motion [data-xp-reveal].xp-in>:nth-child(2){transition-delay:.1s}
+.xp-motion [data-xp-reveal].xp-in>:nth-child(3){transition-delay:.2s}
+.xp-motion [data-xp-reveal].xp-in>:nth-child(4){transition-delay:.3s}
+.xp-motion .xp-facts b{background:linear-gradient(90deg,var(--ink),var(--violet),var(--ink));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:xp-glare 6s linear infinite}
+
 /* On a phone the one action stays under the thumb. */
 .xp-dock{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 60%,transparent);z-index:5}
 .xp-dock[hidden]{display:none}

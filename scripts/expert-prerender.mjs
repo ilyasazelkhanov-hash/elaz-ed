@@ -134,13 +134,13 @@ function expertPage(content) {
  const studio = modules.map(module => module.render({contact: 'https://t.me/elazart'})).join('\n')
  const section = (id, heading, inner) => `<section class="xp-sec" aria-labelledby="xp-${id}"><h2 id="xp-${id}">${e(heading)}</h2>${inner}</section>`
  const sections = [
-  content.pains.length ? section('pains', content.painsTitle, `<ul class="xp-pains">${content.pains.map(item => `<li>${e(item)}</li>`).join('')}</ul>`) : '',
-  section('offers', content.offersTitle, `<ol class="xp-offers">${content.offers.map(offer => `<li><div class="xp-offer-top"><b>${e(offer.title)}</b><span class="xp-term">${e(offer.term)}</span></div><small>${e(offer.who)}</small><p>${e(offer.text)}</p></li>`).join('')}</ol>${content.offersNote ? `<p class="xp-aside">${e(content.offersNote)}</p>` : ''}`),
+  content.pains.length ? section('pains', content.painsTitle, `<ul class="xp-pains" data-xp-reveal>${content.pains.map(item => `<li>${e(item)}</li>`).join('')}</ul>`) : '',
+  section('offers', content.offersTitle, `<ol class="xp-offers" data-xp-reveal>${content.offers.map(offer => `<li><div class="xp-offer-top"><b>${e(offer.title)}</b><span class="xp-term">${e(offer.term)}</span></div><small>${e(offer.who)}</small><p>${e(offer.text)}</p></li>`).join('')}</ol>${content.offersNote ? `<p class="xp-aside">${e(content.offersNote)}</p>` : ''}`),
   section('proof', content.proofTitle, `<p>${e(content.proofText)}</p>${content.proofScreens.length ? `<ul class="xp-screens" data-xp-reveal>${content.proofScreens.map(item => `<li>${phone(item.shot, SHOT_ALT[item.shot])}<span>${e(item.caption)}</span></li>`).join('')}</ul>` : ''}${content.proofFacts.length ? `<ul class="xp-facts" data-xp-reveal>${content.proofFacts.map(fact => `<li><b data-xp-count>${e(fact.value)}</b><span>${e(fact.label)}</span></li>`).join('')}</ul>` : ''}${content.proofLink ? `<p class="xp-more"><a href="${e(content.proofLink.href)}"${external(content.proofLink.href)}>${e(content.proofLink.label)}</a></p>` : ''}`),
   content.demos.length ? section('demos', content.demosTitle, `<ul class="xp-demos" data-xp-reveal>${content.demos.map(demo => `<li><a href="${e(demoLinks.get(demo.id))}">${demo.shot ? phone(demo.shot, SHOT_ALT[demo.shot]) : ''}<b>${e(demo.label)}</b><span>${e(demo.text)}</span></a></li>`).join('')}</ul>`) : '',
   content.cases.length ? section('cases', content.casesTitle, `<ul class="plain">${content.cases.map(item => `<li class="card"><b>${e(item.title)}</b>${item.client ? `<small>${e(item.client)}</small>` : ''}<span>${e(item.result)}</span></li>`).join('')}</ul>`) : '',
   studio,
-  content.faq.length ? section('faq', content.faqTitle, `<div class="xp-faq">${content.faq.map(item => `<details><summary>${e(item.q)}</summary><p>${e(item.a)}</p></details>`).join('')}</div>`) : '',
+  content.faq.length ? section('faq', content.faqTitle, `<div class="xp-faq" data-xp-reveal>${content.faq.map(item => `<details><summary>${e(item.q)}</summary><p>${e(item.a)}</p></details>`).join('')}</div>`) : '',
  ].filter(Boolean)
  return {
   headAssets: [`<link rel="stylesheet" href="/expert/ilyas.css">`, `<script defer src="/expert/ilyas.js"></script>`, ...modules.map(module => module.assets)].join('\n'),
