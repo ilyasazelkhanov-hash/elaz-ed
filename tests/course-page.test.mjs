@@ -131,6 +131,8 @@ test('the honest «no one checks the work» answer lives only in the FAQ, below 
  const source = await readFile(new URL('../src/screens/home/OGPractice.tsx', import.meta.url), 'utf8')
  assert.doesNotMatch(source, /Качество проекта пока не подтверждено|Счётчик уроков показывает прочитанное/)
  assert.match(source, /Проверь проект по чек-листу/)
+ // DESIGN.md, audit of 2 December: violet 12-14 px text on a violet tint is below 4.5:1 in the light theme.
+ assert.doesNotMatch(source, /bg-violet\/(?:8|10|15)\b/)
 })
 
 test('the author block comes from content/expert/ilyas.json and links to the author page', () => {
