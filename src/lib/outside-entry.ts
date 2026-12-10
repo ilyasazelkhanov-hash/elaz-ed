@@ -22,10 +22,18 @@ export function publicEntryHash(value: string): string | null {
   return courseRoute.test(path) ? `#${path}` : null
 }
 
-/** Bot /start transports at most 64 URL-safe characters, also accepted by startapp. */
+/**
+ * Bot /start transports at most 64 URL-safe characters, also accepted by startapp. The source tag and the
+ * campaign code are removed before this (splitEntrySource). Besides `open_<path>`, the free guides and the
+ * warmup (`g_<id>`, `g_warmup`, both with an optional inviter) resolve to their public route as well.
+ */
 export function entryHashFromParam(param: string): string | null {
   // Telegram never delivers a longer parameter intact, so it is refused before any route lookup.
-  if (param.length > START_PARAM_LIMIT || !/^open_[A-Za-z0-9_-]+$/.test(param)) return null
+  if (param.length > START_PARAM_LIMIT) return null
+  const guide = parseGuideStartParam(param)
+  if (guide) return publicEntryHash(`/courses/start/${guide.guideId}`)
+  if (isWarmupStartParam(param)) return publicEntryHash(`/courses/start/${WARMUP_ID}`)
+  if (!/^open_[A-Za-z0-9_-]+$/.test(param)) return null
   return publicEntryHash('/' + param.slice(5).replaceAll('_', '/'))
 }
 

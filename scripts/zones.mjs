@@ -142,7 +142,7 @@ export const TEST_GROUPS = {
     'test:news-categories', 'test:app-navigation', 'test:companion', 'test:editorial-motion', 'test:home-hierarchy',
     'test:highlights', 'test:plain-dashes', 'test:practice-artifact', 'test:learner-accessibility',
     'test:admin-usability', 'test:access', 'test:copy', 'test:guide-interactions', 'test:og-lesson-interactions',
-    'test:theme-contrast', 'test:home-assembly', 'test:advent-season', 'test:growth', 'test:perf-budget',
+    'test:theme-contrast', 'test:home-assembly', 'test:advent-season', 'test:growth', 'test:acquisition', 'test:perf-budget',
     'test:game-formulas', 'test:lint', 'test:boundaries',
   ],
   academy: ['test:academy', 'test:course-freshness', 'test:multiple-assessments'],

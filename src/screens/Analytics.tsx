@@ -179,6 +179,7 @@ const DISCOVERY_SOURCE: Record<string,string> = {
   telegram_guide:'Telegram: упражнение',blog:'Блог',post:'Публикация',course:'Курс',
   telegram_post:'Telegram: публикация',telegram_course:'Telegram: курс',
   instagram:'Instagram',telegram_channel:'Telegram: канал',author_page:'Страница автора',youtube:'YouTube',tiktok:'TikTok',
+  facebook:'Facebook',telegram_ads:'Telegram Ads',unknown:'Незнакомая метка',
 }
 
 /** Pure presentation: no legacy values or demo conversions stand in for missing telemetry. */
@@ -200,7 +201,7 @@ export function DiscoveryAnalytics({report}:{report?:DiscoveryReport}) {
 
     <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
       <DiscoveryRate label="Попробовали за 7 суток" part={report.activation.attempted} whole={report.activation.eligible} waiting={report.activation.waiting}
-        hint="Самооценка: нажали «Попробовал». Новые участники за 30 суток с полными 7 сутками наблюдения; попытка в первые 168 часов после регистрации." />
+        hint="Нажали «Попробовал» в разборе (самооценка) или дошли до результата AI-разминки. Новые участники за 30 суток с полными 7 сутками наблюдения; попытка в первые 168 часов после регистрации." />
       <DiscoveryRate label="Вернулись на второй неделе" part={report.return14.returned} whole={report.return14.eligible} waiting={report.return14.waiting}
         hint="Чтение упражнения или бесплатной статьи через 168–336 часов после первой отметки «Попробовал». В знаменателе только участники с полными 14 сутками; первая отметка - за 30 суток." />
       <DiscoveryRate label="Повторное чтение за 7 суток" part={report.repeat7.repeated} whole={report.repeat7.readers} empty="Нет читателей за 7 суток"

@@ -77,7 +77,12 @@ test('routes survive the full matrix of tags, codes and unknown labels', () => {
   assert.equal(split.tag, label && label in ENTRY_SOURCES ? label : null, param)
   assert.equal(split.source, label ? (ENTRY_SOURCES[label] ?? 'unknown') : null, param)
  }
- for (const param of ['g_warmup_srcfb', 'g_warmup_srcxx', 'g_warmup_k3fa1', 'g_warmup_srcig_k3fa1']) assert.equal(isWarmupStartParam(splitEntrySource(param).param), true, param)
+ for (const param of ['g_warmup_srcfb', 'g_warmup_srcxx', 'g_warmup_k3fa1', 'g_warmup_srcig_k3fa1', 'g_warmup_r42_srcfb_k3fa1']) {
+  assert.equal(isWarmupStartParam(splitEntrySource(param).param), true, param)
+  assert.equal(entryHashFromParam(splitEntrySource(param).param), '#/courses/start/warmup', param)
+ }
+ assert.equal(entryHashFromParam(splitEntrySource('g_first-request_r7_srcxx').param), '#/courses/start/first-request')
+ for (const param of ['g_warmup_srcfb', 'open_courses_start_srcxx', 'g_first-request_srcig_k3fa1']) assert.equal(entryHashFromParam(param), null, `${param}: the raw parameter is never a route`)
  for (const param of ['open_courses_start_srcxx', 'open_courses_start_srcfb', 'open_courses_start_k3fa1', 'open_courses_start_srcta_k3fa1']) assert.equal(entryHashFromParam(splitEntrySource(param).param), '#/courses/start', param)
 })
 
@@ -123,7 +128,9 @@ test('one list of tags for the app and the Edge API; boot values are checked on 
  assert.deepEqual(tags, ['ig', 'fb', 'tg', 'ta', 'me', 'yt', 'tt'])
  for (const tag of tags) assert.equal(cleanEntryTag(tag), tag)
  assert.equal(cleanEntryTag('unknown'), 'unknown')
- for (const value of ['instagram', 'IG', 'constructor', '__proto__', '', null, 7, 'srcig']) assert.equal(cleanEntryTag(value), null, String(value))
+ for (const value of ['instagram', 'IG', 'constructor', '__proto__', 'abcdefg', 'v-k', '', null, 7]) assert.equal(cleanEntryTag(value), null, String(value))
+ // A newer app may know a tag this Edge does not: the entry still counts as tagged, never as direct.
+ for (const value of ['vk', 'srcig', 'x1']) assert.equal(cleanEntryTag(value), 'unknown', value)
  for (const value of ['3fa1', 'ab12cd', 'test1']) assert.equal(cleanEntryCode(value), value)
  for (const value of ['3fa', '1234567', 'AB12', 'a-b1', '', null, 1234]) assert.equal(cleanEntryCode(value), null, String(value))
 })
@@ -196,6 +203,9 @@ test('the warmup landing carries the tag and the campaign code into the bot link
   `https://t.me/elazart_bot?start=open_${'a'.repeat(47)}_srcig_k3fa1`, `https://t.me/elazart_bot?start=open_${'a'.repeat(53)}_srcig`, 'https://t.me/elazart_bot?start=g_warmup_k9999',
  ])
  assert.deepEqual(runPageScript({search: '?k=3fa1', hrefs: hrefs.slice(0, 3)}), ['https://t.me/elazart_bot?start=g_warmup_k3fa1', 'https://t.me/elazart_bot?start=k3fa1', '/start?k=3fa1'])
+ // The app and ad_links accept lower case only, so a code typed in capitals is not lost on the way.
+ assert.deepEqual(runPageScript({search: '?s=IG&k=3FA1', hrefs: hrefs.slice(0, 3)}), ['https://t.me/elazart_bot?start=g_warmup_srcig_k3fa1', 'https://t.me/elazart_bot?start=srcig_k3fa1', '/start?s=ig&k=3fa1'])
+ assert.deepEqual(runPageScript({search: '?k=3f-a1', hrefs: hrefs.slice(0, 1)}), hrefs.slice(0, 1), 'a code outside the alphabet is dropped')
  for (const href of runPageScript({search: '?s=ig&k=ab12cd', hrefs})) {
   const start = /\?start=(.+)$/.exec(href)?.[1]
   if (start) assert.ok(start.length <= START_PARAM_LIMIT, href)

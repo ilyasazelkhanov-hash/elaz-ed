@@ -2095,6 +2095,159 @@ test('track stores only error categories, including for an older frontend', asyn
   assert.equal((await call('admin_analytics', {}, ADMIN)).body.client_errors, null)
 })
 
+// ---------- Первое касание и воронка до замка (P0-05) ----------
+
+// The marker of the migration 20261210143500_og_acquisition.sql. The clock moves so that the cached settings are re-read.
+function acquisitionOn() {
+  skew += 20_000
+  state.tables.settings.push({ key: 'schema:og-acquisition-v1', value: true })
+}
+const NEWBIE = 4
+AUTH[NEWBIE] = initData(person(NEWBIE, 'newbie'))
+const acquisitionOf = (id) => (state.tables.acquisition ?? []).find((row) => row.user_id === id)
+const eventsNamed = (id, name) => state.tables.events.filter((row) => row.user_id === id && row.name === name)
+const startUpdate = (id, text) => ({ message: { chat: { id, type: 'private' }, from: { id }, text } })
+const memberUpdate = (id, oldStatus, newStatus, inviteName) => ({ chat_member: { chat: { id: CHANNEL, type: 'channel' }, from: { id }, date: 1,
+  old_chat_member: { status: oldStatus, user: { id } }, new_chat_member: { status: newStatus, user: { id } }, ...(inviteName ? { invite_link: { invite_link: 'https://t.me/+x', name: inviteName } } : {}) } })
+
+test('boot writes the first touch once and a later boot with another tag does not overwrite it', async () => {
+  acquisitionOn()
+  assert.equal((await call('boot', { sp: 'g_warmup', src: 'ig', k: '3fa1' }, BUYER)).body.status, 'ok')
+  assert.deepEqual({ ...acquisitionOf(BUYER), first_seen_at: undefined, subscribed_at: undefined },
+    { user_id: BUYER, first_tag: 'ig', first_code: '3fa1', first_route: 'g_warmup', first_seen_at: undefined, gate_seen_at: null, subscribed_at: undefined })
+  assert.ok(acquisitionOf(BUYER).subscribed_at, 'an open without the lock still marks the first pass into the app')
+  assert.equal(eventsNamed(BUYER, 'gate_pass').length, 0, 'no lock, no gate_pass')
+  assert.equal((await call('boot', { sp: 'l15', src: 'fb', k: 'zzzz', force: true }, BUYER)).body.status, 'ok')
+  assert.equal(state.tables.acquisition.length, 1)
+  assert.equal(acquisitionOf(BUYER).first_tag, 'ig')
+  assert.equal(acquisitionOf(BUYER).first_code, '3fa1')
+  // Values outside the alphabet are dropped; the referral id never reaches the stored route.
+  assert.equal((await call('boot', { sp: 'g_warmup_r2', src: 'instagram', k: '<script>' }, OTHER)).body.status, 'ok')
+  assert.deepEqual([acquisitionOf(OTHER).first_tag, acquisitionOf(OTHER).first_code, acquisitionOf(OTHER).first_route], [null, null, 'g_warmup'])
+  assert.equal(state.tables.users.find((u) => u.id === OTHER).referred_by, BUYER, 'the referral still works')
+  assert.equal((await call('boot', { sp: 'what?is_this', src: 'unknown' }, ADMIN)).body.status, 'ok')
+  assert.deepEqual([acquisitionOf(ADMIN).first_tag, acquisitionOf(ADMIN).first_route], ['unknown', null])
+})
+
+test('a person who pressed START and opened the app from the menu gets the first touch of the bot', async () => {
+  acquisitionOn()
+  assert.equal(await hook(startUpdate(NEWBIE, '/start g_warmup_srcta_kab12')), 200)
+  assert.equal((await call('boot', {}, NEWBIE)).body.status, 'ok')
+  assert.deepEqual([acquisitionOf(NEWBIE).first_tag, acquisitionOf(NEWBIE).first_code, acquisitionOf(NEWBIE).first_route], ['ta', 'ab12', ''])
+})
+
+test('/start writes bot_contacts, a repeated /start increases starts and keeps the first touch', async () => {
+  acquisitionOn()
+  const contact = (id) => (state.tables.bot_contacts ?? []).find((row) => row.user_id === id)
+  assert.equal(await hook(startUpdate(50, '/start g_warmup_srcig_k3fa1')), 200)
+  assert.deepEqual({ ...contact(50), started_at: undefined, last_start_at: undefined }, { user_id: 50, first_tag: 'ig', first_code: '3fa1', route_kind: 'warmup', started_at: undefined, last_start_at: undefined, starts: 1 })
+  // The app still receives the whole payload: it removes the tag and the code itself.
+  assert.match(sent('sendMessage').at(-1).payload.reply_markup.inline_keyboard[0][0].web_app.url, /\?sp=g_warmup_srcig_k3fa1$/)
+  assert.equal(await hook(startUpdate(50, '/start open_courses_start_srcfb')), 200)
+  assert.equal(contact(50).starts, 2)
+  assert.deepEqual([contact(50).first_tag, contact(50).first_code, contact(50).route_kind], ['ig', '3fa1', 'warmup'])
+  assert.equal(await hook(startUpdate(51, '/start g_warmup_srcxx')), 200)
+  assert.deepEqual([contact(51).first_tag, contact(51).route_kind], ['unknown', 'warmup'])
+  assert.equal(await hook(startUpdate(52, '/start')), 200)
+  assert.deepEqual([contact(52).first_tag, contact(52).first_code, contact(52).route_kind], [null, null, 'home'])
+  // A failed write never costs the person the answer of the bot.
+  const before = sent('sendMessage').length
+  state.failNext = { rpc: 'og_bot_start' }
+  assert.equal(await hook(startUpdate(53, '/start g_warmup_srcig')), 200)
+  assert.equal(sent('sendMessage').length, before + 1)
+  assert.equal(contact(53), undefined)
+})
+
+test('the gate event is written at most once a day per person and carries the tag and the code', async () => {
+  acquisitionOn()
+  replies.getChatMember = { ok: true, result: { status: 'left' } }
+  const entry = { sp: 'g_warmup', src: 'ig', k: '3fa1' }
+  assert.equal((await call('boot', entry, BUYER)).body.status, 'locked')
+  assert.equal((await call('boot', { ...entry, force: true }, BUYER)).body.status, 'locked')
+  assert.equal((await call('boot', { force: true }, BUYER)).body.status, 'locked')
+  assert.deepEqual(eventsNamed(BUYER, 'gate').map((row) => row.props), [{ tag: 'ig', code: '3fa1' }])
+  const seen = acquisitionOf(BUYER).gate_seen_at
+  assert.ok(seen)
+  eventsNamed(BUYER, 'gate')[0].created_at = new Date(Date.now() - 25 * 3600_000).toISOString()
+  assert.equal((await call('boot', { force: true, src: 'tg' }, BUYER)).body.status, 'locked')
+  assert.deepEqual(eventsNamed(BUYER, 'gate').map((row) => row.props), [{ tag: 'ig', code: '3fa1' }, { tag: 'tg', code: null }])
+  assert.equal(acquisitionOf(BUYER).gate_seen_at, seen, 'the first lock date stays')
+  // The first open after the lock: gate_pass once, subscribed_at once.
+  replies.getChatMember = { ok: true, result: { status: 'member' } }
+  assert.equal((await call('boot', { ...entry, force: true }, BUYER)).body.status, 'ok')
+  assert.deepEqual(eventsNamed(BUYER, 'gate_pass').map((row) => row.props), [{ tag: 'ig', code: '3fa1' }])
+  const passed = acquisitionOf(BUYER).subscribed_at
+  assert.ok(passed)
+  assert.equal((await call('boot', { force: true }, BUYER)).body.status, 'ok')
+  assert.equal(eventsNamed(BUYER, 'gate_pass').length, 1)
+  assert.equal(acquisitionOf(BUYER).subscribed_at, passed)
+  // A database failure in the funnel never changes the answer.
+  replies.getChatMember = { ok: true, result: { status: 'left' } }
+  state.failNext = { rpc: 'og_gate_seen' }
+  assert.equal((await call('boot', { force: true }, OTHER)).body.status, 'locked')
+})
+
+test('an Edge released before the migration keeps the old gate event and writes no acquisition', async () => {
+  skew += 20_000 // re-read the settings without the marker
+  replies.getChatMember = { ok: true, result: { status: 'left' } }
+  assert.equal((await call('boot', { sp: 'g_warmup', src: 'ig', k: '3fa1' }, BUYER)).body.status, 'locked')
+  assert.equal((await call('boot', { force: true }, BUYER)).body.status, 'locked')
+  assert.deepEqual(eventsNamed(BUYER, 'gate').map((row) => row.props), [{ tag: 'ig', code: '3fa1' }, { tag: null, code: null }])
+  assert.equal(await hook(startUpdate(50, '/start g_warmup_srcig')), 200)
+  assert.equal(state.tables.acquisition, undefined)
+  assert.equal(state.tables.bot_contacts, undefined)
+  const health = await handler(new Request(`${SUPABASE_URL}/functions/v1/api/health`))
+  assert.equal((await health.json()).release.capabilities.includes('acquisition_v1'), false)
+  acquisitionOn()
+  const ready = await handler(new Request(`${SUPABASE_URL}/functions/v1/api/health`))
+  assert.equal((await ready.json()).release.capabilities.includes('acquisition_v1'), true)
+})
+
+test('joining the channel writes channel_join with the campaign code of a named invite link', async () => {
+  await everyoneBoots()
+  assert.equal(await hook(memberUpdate(BUYER, 'left', 'member', '3fa1')), 200)
+  assert.deepEqual(eventsNamed(BUYER, 'channel_join').map((row) => row.props), [{ code: '3fa1' }])
+  assert.equal(await hook(memberUpdate(BUYER, 'member', 'administrator')), 200)
+  assert.equal(eventsNamed(BUYER, 'channel_join').length, 1, 'a role change is not a join')
+  assert.equal(await hook(memberUpdate(OTHER, 'kicked', 'member', 'Реклама декабря')), 200)
+  assert.deepEqual(eventsNamed(OTHER, 'channel_join').map((row) => row.props), [{}], 'a link name that is not a code is not stored')
+  assert.equal(await hook(memberUpdate(OTHER, 'member', 'left')), 200)
+  assert.equal(state.tables.users.find((u) => u.id === OTHER).subscribed, false)
+  assert.equal(await hook(memberUpdate(999, 'left', 'member', '3fa1')), 200)
+  assert.equal(eventsNamed(999, 'channel_join').length, 0, 'someone who never opened the app has no users row')
+})
+
+test('track_locked takes only the lock events, works without the subscription and has its own quota', async () => {
+  await everyoneBoots()
+  state.tables.users.find((u) => u.id === BUYER).subscribed = false
+  replies.getChatMember = { ok: true, result: { status: 'left' } }
+  const events = [
+    { name: 'gate_view', props: { source: 'instagram', route: 'warmup', email: 'a@b.c' } },
+    { name: 'gate_check', props: { source: 'instagram', result: 'locked' } },
+    { name: 'gate_subscribe_click', props: { source: 'instagram' } },
+    { name: 'gate_pass', props: { tag: 'ig' } },
+    { name: 'guide_try', props: { guide_id: 'first-request', content_version: 'v2' } },
+    { name: 'share', props: {} },
+  ]
+  assert.deepEqual(await call('track_locked', { events }, BUYER), { status: 200, body: { ok: true } })
+  assert.deepEqual(state.tables.events.filter((row) => row.user_id === BUYER && row.name.startsWith('gate')).map((row) => [row.name, row.props]), [
+    ['gate_view', { source: 'instagram', route: 'warmup' }],
+    ['gate_check', { source: 'instagram', result: 'locked' }],
+    ['gate_subscribe_click', { source: 'instagram' }],
+  ])
+  assert.deepEqual(await call('track', { events }, BUYER), { status: 403, body: { error: 'locked' } }, 'track still needs the subscription')
+  assert.equal((await call('track_locked', { events }, NEWBIE)).status, 401, 'no users row yet')
+  assert.equal((await call('track_locked', { events: [] }, NEWBIE)).status, 200)
+  assert.equal((await call('track_locked', { events })).status, 401)
+  // The server never takes the server-only events from a subscribed client either.
+  await call('track', { events: [{ name: 'gate_pass', props: {} }, { name: 'channel_join', props: {} }, { name: 'gate', props: {} }] }, OTHER)
+  assert.equal(state.tables.events.filter((row) => row.user_id === OTHER && ['gate_pass', 'channel_join', 'gate'].includes(row.name)).length, 0)
+  let last
+  for (let i = 0; i < 30; i += 1) last = await call('track_locked', { events: [{ name: 'gate_view', props: {} }] }, ADMIN)
+  assert.equal(last.status, 200)
+  assert.deepEqual(await call('track_locked', { events: [{ name: 'gate_view', props: {} }] }, ADMIN), { status: 429, body: { error: 'rate_limited' } })
+})
+
 for (const { name, fn } of tests) {
   await nodeTest(name, async () => {
     seed()

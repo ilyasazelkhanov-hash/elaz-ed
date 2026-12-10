@@ -13,11 +13,12 @@
   var script = document.currentScript
   var attribute = function (name) { return (script && script.getAttribute(name)) || '' }
   var query = new URLSearchParams(location.search)
-  var fromUrl = query.get('s') || ''
+  // Typed by hand in an ad cabinet: IG and 3FA1 mean the same as ig and 3fa1.
+  var fromUrl = (query.get('s') || '').toLowerCase()
   var fromUtm = (query.get('utm_source') || '').toLowerCase()
   var tag = TAGS.indexOf(fromUrl) >= 0 ? fromUrl : Object.prototype.hasOwnProperty.call(UTM, fromUtm) ? UTM[fromUtm] : attribute('data-default')
   if (TAGS.indexOf(tag) < 0) tag = ''
-  var code = query.get('k') || ''
+  var code = (query.get('k') || '').toLowerCase()
   if (!CODE.test(code)) code = ''
   var launch = attribute('data-launch') === 'startapp' ? 'startapp' : 'start'
   if (!tag && !code && launch === 'start') return

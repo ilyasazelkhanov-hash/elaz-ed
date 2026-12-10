@@ -168,7 +168,8 @@ async function warmupHarness(){
  const useStore={setState:patch=>shared.push(patch.share)}
  globalThis.__warmup={...interactions,...sparks,...warm,...cards,beginnerGuides,WARMUP_ID,useStore,Tap(){},freeStartLink:target=>`https://t.me/og_bot?start=g_${target}_r7`,
   useSparks:scope=>sparks.readSparks(scope),answerEffect:(correct,combo)=>log.push(['answer',correct,combo]),finishEffect:()=>log.push(['finish']),revealGuideNav:()=>log.push(['reveal']),
-  useId:()=>':warmup:',useRef:()=>({current:{focus(){},closest:()=>scroller}}),
+  useId:()=>':warmup:',useRef:()=>({current:{focus(){},closest:()=>scroller}}),useEffect(){},
+  warmupEvent:(await import('../src/lib/discovery-events.ts')).warmupEvent,track:(name,props)=>log.push(['track',name,props]),
   useState(initial){const i=index++;if(!(i in states))states[i]=typeof initial==='function'?initial():initial;return[states[i],next=>{states[i]=typeof next==='function'?next(states[i]):next}]}}
  globalThis.__warmup.GuideTaskInput=(await load('../src/screens/home/GuideTask.tsx')).GuideTaskInput
  const {Warmup}=await load('../src/screens/home/Warmup.tsx')
@@ -187,6 +188,7 @@ test('actual warm-up: one attempt per task, the answer locks, the result is save
   const press=(tree,name)=>h.nodes(tree).find(n=>h.label(n)===name).props.onClick()
   let tree=h.render(props)
   assert.match(h.text(tree),/Без регистрации, таймера и оценок/);assert.match(h.text(tree),/Это не XP и не подтверждение навыка/)
+  assert.match(h.text(tree),/в статистику приложения уходит только счёт/,'the intro says what leaves the device before the first task')
   press(tree,'Начать разминку')
   const marks=[true,false,true,true,false]
   for(let i=0;i<5;i++){
@@ -211,6 +213,7 @@ test('actual warm-up: one attempt per task, the answer locks, the result is save
   assert.equal(h.sparks.readSparks('live:warm').total,30,'three first-try answers, no finish bonus for an incomplete run')
   assert.match(h.text(tree),/\+30 искр за эту разминку/);assert.match(h.text(tree),/Это разминка, не аттестация/)
   assert.deepEqual(h.log.filter(row=>row[0]==='answer').map(row=>row[1]),marks);assert.equal(h.log.filter(row=>row[0]==='finish').length,1)
+  assert.deepEqual(h.log.filter(row=>row[0]==='track'),[['track','warmup_finish',{source:'free_start',score:3,total:5}]],'the finished score is reported once, without answers')
   press(tree,'Поделиться результатом')
   assert.equal(h.shared.length,1);assert.equal(h.shared[0].kind,'warmup');assert.equal(h.shared[0].big,'3 из 5');assert.equal(h.shared[0].link,'https://t.me/og_bot?start=g_warmup_r7')
   h.nodes(tree).find(n=>n.props?.className==='free-start-finale-next').props.onClick();assert.deepEqual(opened,['check-answer'])
