@@ -93,6 +93,11 @@ test('reader renders supported dates and safe sources; absent data never implies
   const correction = render({ kind: 'update', correction_note: 'Исправлен расчёт' }, 'sources')
   assert.match(correction, /Что исправлено|Исправлен расчёт/)
   assert.doesNotMatch(correction, /Первоисточники/)
+  // A news item names its source in the line under the lead: the footer keeps only the correction.
+  const newsFooter = renderToStaticMarkup(createElement(EditorialMetadata, { metadata: { ...update, correction_note: 'Исправлен расчёт' }, section: 'sources', news: true, showSources: false, today }))
+  assert.match(newsFooter, /Что исправлено/)
+  assert.doesNotMatch(newsFooter, /Первоисточник|example\.org\/docs/)
+  assert.equal(renderToStaticMarkup(createElement(EditorialMetadata, { metadata: update, section: 'sources', news: true, showSources: false, today })), '')
   const newsGuide = renderToStaticMarkup(createElement(EditorialMetadata, { metadata: { kind: 'evergreen', audience: 'Для всех' }, news: true, today }))
   assert.equal(newsGuide, '')
 })

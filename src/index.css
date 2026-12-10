@@ -628,6 +628,10 @@
 }
 .learning-image { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: zoom-in; }
 .learning-image > span { display: flex; align-items: center; gap: 6px; padding-top: 7px; color: var(--color-mute); font-size: 12px; }
+.learning-figure { margin: 0; }
+.learning-figure > figcaption { padding-top: 8px; color: var(--color-mute); font-size: 13px; line-height: 1.5; }
+.learning-image-figure { position: relative; }
+.learning-image > .learning-image-zoom { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 999px; background: rgb(0 0 0 / 58%); color: #fff; }
 .learning-image-dialog { padding: 16px; border: 1px solid var(--color-line); border-radius: 20px; background: var(--color-bg); color: var(--color-ink); width: min(1100px, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: calc(100dvh - 32px); }
 .learning-image-dialog::backdrop { background: rgb(0 0 0 / 78%); }
 .learning-image-close { position: sticky; top: 0; z-index: 1; display: grid; place-items: center; margin: 0 0 10px auto; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--color-line); background: var(--color-card); color: inherit; }

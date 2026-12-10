@@ -1,25 +1,50 @@
 export { readingMinutes } from '../../supabase/functions/_shared/reading-time.ts'
 import { ogPracticeCourses, type PracticeCourse } from './og-practice.ts'
 import { resolvePracticeCourse } from './og-course-access.ts'
+import { isGenericSourceTitle } from '../../supabase/functions/_shared/news-text.ts'
 import type { Card, Course } from './types'
+
+type ReaderSource = { url: string }
+export type NewsBodyOptions = {
+ /** Sources the reader already shows in its «Источник» line or box. Only then do source links in the text disappear. */
+ sources?: readonly ReaderSource[]
+}
+
+// Service stamps of the November packages: «Дата события: 2026-11-05. Сверка первоисточника: 2026-11-07.»
+const SERVICE_STAMP = /^(?:\*\*|__)?(?:дата события|сверка первоисточника)(?:\*\*|__)?\s*:/i
+const LINK_ONLY = /^(?:\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|<?(https?:\/\/[^\s<>]+)>?)[.;!]?$/i
+const SOURCE_TEXT = /^(?:перво)?источник(?:и)?(?:\s+анонса)?\s*:\s*[^.!?]{1,80}[.]?$/i
+const LIST_ITEM = /^(?:[-*+]\s+|\d+[.)]\s+)/
+const sourceKey = (value: string) => { try { const url = new URL(value); url.hash = ''; return `${url.host.replace(/^www\./, '')}${url.pathname.replace(/\/$/, '')}` } catch { return value } }
 
 /** Presentation only. The authored Markdown and source URLs remain untouched in storage.
  * Source appendices are not promoted into primary sources: editorial.sources is the
  * editor's explicit primary-source list. Inline citations and ordinary sections stay.
+ * With options.sources the reader already shows the source once, so standalone source
+ * links («[Официальный анонс](...)», «[Анонс OpenAI](...)», the last lone link) disappear.
  */
-export function newsArticleBody(body: string): string {
+export function newsArticleBody(body: string, options: NewsBodyOptions = {}): string {
  const lines = body.split('\n'), output: string[] = []
- let sourcesDepth: number | null = null, fence: string | null = null
+ const known = new Set((options.sources ?? []).map(source => sourceKey(source.url)))
+ const sourceAware = known.size > 0
+ let sourcesDepth: number | null = null, fence: string | null = null, lastLink = -1
  for (let index = 0; index < lines.length; index++) {
   const line = lines[index], trimmed = line.trim()
-  if (/^(?: {4}|\t)/.test(line)) { output.push(line); continue }
+  if (/^(?: {4}|\t)/.test(line)) { output.push(line); if (trimmed) lastLink = -1; continue }
   const delimiter = trimmed.match(/^(`{3,}|~{3,})/)
   if (delimiter) {
    if (!fence) fence = delimiter[1]
    else if (delimiter[1][0] === fence[0] && delimiter[1].length >= fence.length) fence = null
-   output.push(line); continue
+   output.push(line); lastLink = -1; continue
   }
   if (fence) { output.push(line); continue }
+  const plain = trimmed.replace(/\*\*|__/g, '')
+  if (SERVICE_STAMP.test(trimmed)) continue
+  // A paragraph of its own that is only a link: a source caption, not part of the story.
+  const standalone = !LIST_ITEM.test(trimmed) && !lines[index - 1]?.trim() && !lines[index + 1]?.trim()
+  const link = standalone ? plain.match(LINK_ONLY) : null
+  if (sourceAware && link && ((link[1] && isGenericSourceTitle(link[1])) || known.has(sourceKey(link[2] ?? link[3])))) continue
+  if (sourceAware && standalone && SOURCE_TEXT.test(plain)) continue
   const heading = trimmed.match(/^(#{1,6})\s+(.+?)\s*#*$/)
   const label = (heading?.[2] ?? trimmed).replace(/\*\*|__/g, '').replace(/:\s*$/, '').trim()
   const sourceHeading = /^(?:первоисточники|источники(?:\s+(?:анонса|новости|публикации))?)$/i.test(label)
@@ -37,8 +62,12 @@ export function newsArticleBody(body: string): string {
   const linkEntry = /^(?:\[[^\]]+\](?:\(https?:\/\/[^\s]+\)|\[[^\]]*\])|<?https?:\/\/[^\s<>]+>?)[.;]?$/i.test(entry)
   const labelledSource = /^(?:первоисточник|источник)(?:\s+анонса)?\s*:\s*(?:\[[^\]]+\]\(https?:\/\/[^\s]+\)|<?https?:\/\/[^\s<>]+>?)[.;]?$/i.test(trimmed.replace(/\*\*|__/g, ''))
   if ((sourcesDepth !== null && linkEntry) || labelledSource) continue
+  if (link) lastLink = output.length
+  else if (trimmed) lastLink = -1
   output.push(line)
  }
+ // The closing lone link of an older news item («[Первоисточник](...)») repeats the source line.
+ if (sourceAware && lastLink >= 0) output.splice(lastLink, 1)
  // Leave whitespace alone: indentation and blank lines can be meaningful in code.
  return output.join('\n')
 }
@@ -69,4 +98,26 @@ export function newsCourseRecommendations(post: NewsTopic, courses: Course[], li
   if (!course || !Number.isSafeInteger(course.lessons) || course.lessons <= 0) return []
   return [{ outline, course, reason: rule.reason }]
  }).slice(0, count)
+}
+
+export { newsTextDates } from './news-dates.ts'
+
+export type NewsPractice = { outline: PracticeCourse; lesson: PracticeCourse['lessons'][number]; number: number; title: string; course: Course; cta: string }
+/**
+ * editorial.practice: one lesson the author picked. It must exist in the course outline and, when the
+ * server lists the course's published practice lessons, among them. Otherwise the reader falls back to
+ * the subject-based course recommendations.
+ */
+export function newsPractice(editorial: unknown, courses: Course[]): NewsPractice | null {
+ const practice = editorial && typeof editorial === 'object' ? (editorial as { practice?: unknown }).practice : null
+ if (!practice || typeof practice !== 'object') return null
+ const { course_key: courseKey, lesson_key: lessonKey, cta } = practice as Record<string, unknown>
+ const outline = ogPracticeCourses.find(item => item.key === courseKey)
+ const index = outline ? outline.lessons.findIndex(item => item.key === lessonKey) : -1
+ if (!outline || index < 0) return null
+ const course = resolvePracticeCourse(outline, courses)
+ // The lesson must open: a course the catalog lacks, or a lesson it does not publish, falls back to recommendations.
+ if (!course || (course.practice_lessons && !course.practice_lessons.some(item => item.key === lessonKey))) return null
+ const lesson = outline.lessons[index]
+ return { outline, lesson, number: index + 1, title: lesson.title.replace(/^\d+\.\s*/, ''), course, cta: typeof cta === 'string' ? cta.trim().slice(0, 120) : '' }
 }
