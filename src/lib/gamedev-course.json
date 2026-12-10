@@ -11,8 +11,8 @@
     {"key":"gamedev-agents","title":"3. Враг, урон и опыт","previousTitle":"3. Первый запрос в Codex или Claude Code","minutes":20},
     {"key":"gamedev-assets-qa","title":"4. Проигрыш и повторная попытка","previousTitle":"4. Blender, GLB и проверка в Playwright","minutes":35},
     {"key":"gamedev-toolkit","title":"5. Читаемая арена и интерфейс","previousTitle":"5. Бесплатные ассеты, звук и тесты","minutes":20},
-    {"key":"gamedev-cli","title":"6. Веб-версия из редактора","previousTitle":"6. Запуск и экспорт Godot через CLI","minutes":25},
-    {"key":"gamedev-ollama","title":"7. Один баг от жалобы до исправления","previousTitle":"7. Локальная модель через Ollama","minutes":25},
+    {"key":"gamedev-cli","title":"6. Веб-версия: игра открывается в браузере","previousTitle":"6. Запуск и экспорт Godot через CLI","minutes":25},
+    {"key":"gamedev-ollama","title":"7. Один баг: от жалобы до исправления","previousTitle":"7. Локальная модель через Ollama","minutes":25},
     {"key":"gamedev-project","title":"8. Готовая арена и передача проекта","previousTitle":"8. Итоговый проект и стартовый промпт","minutes":60}
   ]
 }

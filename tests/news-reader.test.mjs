@@ -178,7 +178,7 @@ test('editorial practice resolves a real lesson of a published course, otherwise
  const media = courses.find(course => course.practice_key === 'media')
  const practice = newsPractice({ practice: { course_key: 'media', lesson_key: 'block-6', cta: '  Преврати запись встречи в точный текст ' } }, courses)
  assert.equal(practice.number, 3)
- assert.equal(practice.title, 'Преврати запись в точный текст и понятную речь')
+ assert.equal(practice.title, 'Голос в текст: точная расшифровка, субтитры и озвучка')
  assert.equal(practice.course, media)
  assert.equal(practice.cta, 'Преврати запись встречи в точный текст')
  for (const value of [null, {}, { practice: null }, { practice: { course_key: 'media', lesson_key: 'missing' } }, { practice: { course_key: 'missing', lesson_key: 'block-6' } }]) assert.equal(newsPractice(value, courses), null, JSON.stringify(value))

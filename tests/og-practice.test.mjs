@@ -42,8 +42,9 @@ test('authored supplementary practice belongs to existing OG lessons and uses st
    assert.match(section, /\*\*Проверь результат\*\*/, lesson)
   }
  }
- assert.equal(Object.keys(exercises).length, 16)
- assert.equal(titles.length, 17)
+ // The December 2026 rebuild moved every exercise into the lesson body itself.
+ assert.equal(Object.keys(exercises).length, 0)
+ assert.equal(titles.length, 0)
  assert.equal(new Set(titles).size, titles.length)
 })
 
@@ -157,7 +158,7 @@ test('live outlines use published lesson keys while demo keeps its complete exam
  const course = {id: 4, title: textCourse.title, practice_key: 'text', practice_lessons: published}
  assert.deepEqual(visiblePracticeCourses([course], false).find(item => item.key === 'text').lessons, published)
  assert.equal(visiblePracticeCourses([course], true).find(item => item.key === 'text').lessons.length, 8)
- assert.ok(practiceMatches(ogPracticeCourses.find(item => item.key === 'video-editing-workshop'), 'Видео', 'reanimate'))
+ assert.ok(practiceMatches(ogPracticeCourses.find(item => item.key === 'video-editing-workshop'), 'Видео', 'remotion'))
 })
 
 
@@ -168,8 +169,8 @@ test('catalog and lesson hints use the same normalized token matching',()=>{
  assert.equal(findPracticeMatchingLesson(video,'  '),undefined)
  const onlyTitle={lessons:[{title:'Сборка: Чёткий голос'}]}
  assert.equal(findPracticeMatchingLesson(onlyTitle,'голос четкий').title,'Сборка: Чёткий голос')
- assert.ok(practiceMatches(video,'Все','reanimate'))
- assert.equal(findPracticeMatchingLesson(video,'reanimate'),undefined)
+ assert.ok(practiceMatches(video,'Все','opentimelineio'))
+ assert.equal(findPracticeMatchingLesson(video,'opentimelineio'),undefined)
 })
 
 test('the current lesson step is saved next to the last lesson and never carried to another lesson', () => {
