@@ -238,7 +238,7 @@ test('reader shows relevant courses when available, with working navigation', ()
  assert.ok(html.indexOf('Курсы по теме') > html.indexOf('К новостям'))
  const link = state.clicks.find(button => button.className?.includes('min-h-16'))
  link.onClick()
- assert.deepEqual(useStore.getState().stack.at(-1), { type: 'learning', path: '/og-practice/coding' })
+ assert.deepEqual(useStore.getState().stack.at(-1), { type: 'learning', path: '/og-practice/coding', source: 'post' }, 'a course opened from a post reports course_preview with source post')
 })
 
 test('assignment dirty guard tracks text, URL and files and clears only the successfully saved snapshot', async () => {

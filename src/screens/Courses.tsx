@@ -13,8 +13,8 @@ export function MainCoursesTab(){
  const push=useStore(s=>s.push)
  return <main className="og-courses-tab scroll h-full px-5" data-tab-scroll style={{paddingTop:'calc(var(--top) + 20px)',paddingBottom:'calc(32px + var(--bottom))'}}><OGPractice path="/og-practice" go={path=>push({type:'learning',path})}/></main>
 }
-export function CoursesScreen({path}:{path?:string}){return <CourseWindow initialPath={path}/>}
-function CourseWindow({initialPath}:{initialPath?:string}){
+export function CoursesScreen({path,source}:{path?:string;source?:'post'}){return <CourseWindow initialPath={path} source={source}/>}
+function CourseWindow({initialPath,source}:{initialPath?:string;source?:'post'}){
  const path=coursesPath(initialPath||'/og-practice')||'/og-practice'
  const scroller=useRef<HTMLElement>(null)
  const parts=path.split('/').filter(Boolean),area=parts[0]
@@ -33,7 +33,7 @@ function CourseWindow({initialPath}:{initialPath?:string}){
  return <section className="og-course-screen absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Курсы OG CRE8R">
   <header className="flex shrink-0 items-center gap-3 border-b border-line px-5 pb-3" style={{paddingTop:'calc(var(--top) + 12px)'}}><Tap onClick={back} aria-label="Назад" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft size={21}/></Tap><p className="flex-1 font-display text-base font-semibold">{title}</p>{area==='start'&&<Tap onClick={()=>go('/og-practice')} aria-label="Моё обучение" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><BookOpen size={20}/></Tap>}</header>
   <main ref={scroller} tabIndex={-1} key={path} className="scroll min-h-0 flex-1 px-5 py-5" style={{paddingBottom:'calc(32px + var(--bottom))'}}>
-   {area==='start'?<FreeStart path={path} go={go}/>:<OGPractice path={area==='og-practice'?path:'/og-practice'} go={go}/>}
+   {area==='start'?<FreeStart path={path} go={go}/>:<OGPractice path={area==='og-practice'?path:'/og-practice'} go={go} source={source}/>}
   </main>
  </section>
 }

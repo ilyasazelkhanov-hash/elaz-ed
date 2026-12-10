@@ -247,3 +247,12 @@ export function lessonCheck(check: string): {question: string; answer: string} {
 export function practiceLinkCount(markdown: string): number {
  return new Set([...markdown.matchAll(/\]\((https?:\/\/[^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g)].map(match => match[1] ?? match[2])).size
 }
+
+const plural = (n: number, forms: [string, string, string]) => {
+ const a = Math.abs(n) % 100, b = a % 10
+ return a > 10 && a < 20 ? forms[2] : b === 1 ? forms[0] : b >= 2 && b <= 4 ? forms[1] : forms[2]
+}
+export const lessonsLabel = (n: number) => `${n} ${plural(n, ['урок', 'урока', 'уроков'])}`
+export const practiceMinutes = (n: number) => n >= 60 ? Math.floor(n / 60) + ' ч' + (n % 60 ? ' ' + n % 60 + ' мин' : '') : n + ' мин'
+export const practiceDuration = (course: Pick<PracticeCourse, 'lessons'>) => course.lessons.reduce((sum, lesson) => sum + lesson.minutes, 0)
+

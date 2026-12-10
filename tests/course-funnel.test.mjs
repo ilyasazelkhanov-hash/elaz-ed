@@ -8,7 +8,10 @@ import {learningScope} from '../src/lib/learning-next.ts'
 import * as courseCover from '../src/lib/og-course-cover.ts'
 import * as learningDrafts from '../src/lib/learning-drafts.ts'
 import {discoveryEvent} from '../src/lib/discovery-events.ts'
-import {ogPracticeCourses, practiceMatches, findPracticeMatchingLesson, practiceTopics, practiceProgressStorageKey, practiceProjectLesson} from '../src/lib/og-practice.ts'
+import {ogPracticeCourses, practiceMatches, findPracticeMatchingLesson, practiceTopics, practiceProgressStorageKey, practiceProjectLesson, lessonsLabel, practiceDuration, practiceMinutes, practiceResult} from '../src/lib/og-practice.ts'
+import * as coursePage from '../src/lib/course-page.ts'
+import * as legal from '../src/lib/legal.ts'
+import * as starsEconomy from '../src/lib/stars-economy.ts'
 
 const compiledScreens={}
 for(const file of ['screens/Course.tsx','screens/home/OGPractice.tsx','screens/home/CoursePayment.tsx','screens/Lesson.tsx','lib/og-course-access.ts','lib/course-checkout.ts','lib/course-payment-state.ts']){
@@ -54,7 +57,8 @@ function setup() {
   game:{iconFor:()=> '✨',GRADIENTS:{ocean:{css:'blue',ink:'white'}},lessonsWord:()=> 'уроков',plural:()=> 'друзей'},
   'og-course-cover':courseCover, 'learning-drafts':learningDrafts, 'learning-next':{learningScope},
   links:{appLink:()=>null},sfx:{sfx:{levelUp(){}}},content:{isBlogPost:()=>false},'plain-dashes':{plainDashes},
-  'og-practice':{ogPracticeCourses:practiceOutlines,visiblePracticeCourses:()=>practiceOutlines,practiceMatches,findPracticeMatchingLesson,practiceTopics,practiceProgressStorageKey,practiceProjectLesson,readPracticeProgress:()=>({done:[]}),subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null,practicePath:(...parts)=>'/og-practice/'+parts.join('/'),writePracticeProgress(){}},
+  'og-practice':{ogPracticeCourses:practiceOutlines,visiblePracticeCourses:()=>practiceOutlines,practiceMatches,findPracticeMatchingLesson,practiceTopics,practiceProgressStorageKey,practiceProjectLesson,lessonsLabel,practiceDuration,practiceMinutes,practiceResult,readPracticeProgress:()=>({done:[]}),subscribePracticeProgress:()=>()=>{},getPracticeResume:()=>null,practicePath:(...parts)=>'/og-practice/'+parts.join('/'),writePracticeProgress(){}},
+  'course-page':coursePage,legal,'stars-economy':starsEconomy,warmup:{readWarmup:()=>null},'discovery-events':{WARMUP_ID:'warmup'},
  }
  const cache={}
  function load(file) {
@@ -275,27 +279,39 @@ test('a replaced server lesson mapping cannot be overwritten by an old completio
 })
 
 
-test('course catalogue exposes search and topics while keeping the learning scene available', () => {
+test('course catalogue opens with the warm-up and course cards; search and topics wait under an icon', () => {
  const h=setup()
  const routes=[]
  const root=h.mount(h.load('screens/home/OGPractice.tsx').OGPractice,{path:'/og-practice',go:path=>routes.push(path)})
- const tree=root.render()
- assert.ok(find(tree,node=>node.type==='input' && node.props['aria-label']==='Найти учебную тему'))
- assert.ok(find(tree,node=>node.props['aria-label']==='Темы обучения'))
- assert.ok(find(tree,node=>node.props['data-og-course']==='foundations'))
+ let tree=root.render()
  assert.ok(find(tree,node=>node.type==='h1' && String(node.props.children).includes('Курсы с практикой')))
- const freeStart=find(tree,node=>node.type==='Tap' && JSON.stringify(node).includes('Начать бесплатно'))
- assert.ok(freeStart)
- assert.ok(!find(tree,node=>node.type==='details' && JSON.stringify(node).includes('Начать бесплатно')))
- assert.ok(find(tree,node=>node.type==='details' && JSON.stringify(node).includes('Как проходит обучение')))
- freeStart.props.onClick()
+ // The first screen is the warm-up and the courses, not a search form.
+ assert.ok(!find(tree,node=>node.type==='input'))
+ const toggle=find(tree,node=>node.type==='Tap' && node.props['aria-label']==='Поиск и темы курсов')
+ assert.equal(toggle.props['aria-expanded'],false)
+ const warmup=find(tree,node=>node.props['data-og-first-card']==='warmup')
+ assert.ok(JSON.stringify(warmup).includes('AI-разминка · 2 минуты'))
  const article=find(tree,node=>node.props['data-og-course']==='foundations')
  const taps=[article.props.children].flat(Infinity).filter(node=>node?.type==='Tap')
- assert.equal(taps.length,1)
- assert.equal(taps[0].props['aria-label'],'Смотреть программу: Основы ИИ')
- assert.ok(JSON.stringify(taps[0]).includes('Смотреть программу'))
- taps[0].props.onClick()
- assert.deepEqual(routes,['/start','/og-practice/foundations'])
- assert.ok(find(article,node=>node.props.course?.id===40 && node.props.compact===true))
+ assert.equal(taps.length,1,'one tap target per card, no purchase button in the catalog')
+ assert.ok(JSON.stringify(taps[0]).includes('Результат: '))
+ assert.ok(!JSON.stringify(taps[0]).includes('Результат: Личный набор:'),'no second colon after «Результат:»')
+ assert.ok(find(taps[0],node=>node.props?.course?.id===40 && typeof node.type==='function' && node.type.name==='CoursePrice'),'price plaque from the live course')
+ assert.ok(!find(article,node=>typeof node.type==='function' && node.type.name==='CoursePaymentAction'))
+ // The format is three lines of text, not the animated scene; the old demo block is renamed and follows the catalog.
+ const format=find(tree,node=>node.props['data-og-lesson-format'])
+ assert.equal(find(format,node=>node.type==='ul').props.children.length,3)
+ assert.ok(!JSON.stringify(tree).includes('Как проходит обучение'))
+ assert.ok(find(tree,node=>node.type==='details' && JSON.stringify(node).includes('Подобрать курс под задачу')))
+ assert.ok(!JSON.stringify(tree).includes('Демо итоговых проектов'))
+ const sections=tree.props.children.flat(Infinity).filter(Boolean)
+ const cardsAt=sections.findIndex(node=>typeof node.type==='string' && node.type.startsWith('EditorialCards')|| node.type?.name==='EditorialCards' || node.type==='EditorialCards')
+ const exampleAt=sections.findIndex(node=>node.props?.['data-og-project-example'])
+ assert.ok(exampleAt>cardsAt && cardsAt>=0,'«Пример готового проекта» follows the course cards')
+ warmup.props.onClick();taps[0].props.onClick()
+ assert.deepEqual(routes,['/start/warmup','/og-practice/foundations'])
+ toggle.props.onClick();tree=root.render()
+ assert.ok(find(tree,node=>node.type==='input' && node.props['aria-label']==='Найти учебную тему'))
+ assert.ok(find(tree,node=>node.props['aria-label']==='Темы обучения'))
  root.unmount()
 })

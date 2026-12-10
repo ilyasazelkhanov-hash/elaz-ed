@@ -272,7 +272,7 @@ function OverlayView({ overlay }: { overlay: Overlay }) {
   const isAdmin=useStore(s=>s.me?.is_admin)
   switch (overlay.type) {
     case 'companion-settings': return <CompanionSettings/>
-    case 'learning': return <CoursesScreen path={overlay.path}/>
+    case 'learning': return <CoursesScreen path={overlay.path} source={overlay.source}/>
     case 'academy': return <AcademyScreen path={overlay.path}/>
     case 'journey': return <JourneyScreen/>
     case 'club': return <ClubScreen/>
