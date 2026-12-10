@@ -170,8 +170,10 @@ test('разрешённые двери, ветки isDemo и исчезнувш
       "export const all = [Academy, parseAcademyEntry, href] as unknown as Data",
     ].join('\n'))
     // Удалённая связь из базы: проверка подсказывает почистить базу, но не падает.
-    const courses = path.join(dir, 'src/screens/Courses.tsx')
-    fs.writeFileSync(courses, fs.readFileSync(courses, 'utf8').replace("import '../academy.css'\n", ''))
+    // CRLF: verify в CI идёт на Windows, где checkout отдаёт файлы с переводами строк \r\n.
+    const courses = path.join(dir, 'src/screens/Courses.tsx'), coursesSource = fs.readFileSync(courses, 'utf8')
+    assert.match(coursesSource, /^import '\.\.\/academy\.css'\r?$/m)
+    fs.writeFileSync(courses, coursesSource.replace(/^import '\.\.\/academy\.css'\r?\n/m, ''))
     // Ослабленная связь (статическая стала типовой): не падает, но база должна запомнить новый уровень.
     const scope = path.join(dir, 'src/lib/learning-scope.tsx'), scopeSource = fs.readFileSync(scope, 'utf8')
     assert.match(scopeSource, /^import \{ academyRequest, academyDemoRequest \} from '\.\/academy'$/m)
