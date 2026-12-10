@@ -154,7 +154,7 @@ test('the migration only adds: no drop, no change of users, events or earlier fu
 test('the SQL recipes of the tracking plan and the activation guide run on the real schema', async t => {
  const db = await schema(t)
  const doc = name => readFile(new URL('../docs/' + name, import.meta.url), 'utf8')
- const blocks = text => [...text.matchAll(/```sql\n([\s\S]*?)```/g)].map(match => match[1].replace(/^ {3}/gm, ''))
+ const blocks = text => [...text.matchAll(/```sql\r?\n([\s\S]*?)```/g)].map(match => match[1].replace(/^ {3}/gm, ''))
  const [insert] = blocks(await doc('ACTIVATION.md'))
  await db.exec(insert)
  assert.equal((await one(db, "select route from ad_links where code = '3fa1'")).route, 'g_warmup')
