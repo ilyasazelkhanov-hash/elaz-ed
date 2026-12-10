@@ -104,7 +104,7 @@ test('new texts carry no ISO date, long or en dash, link, template heading or fo
   const {title, subtitle, body, editorial} = entry.new
   for (const text of [title, subtitle, body, editorial.practice?.cta ?? '']) {
    assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}/)
-   assert.doesNotMatch(text, /[—–]/)
+   assert.doesNotMatch(text, /[\u2014\u2013]/)
    assert.doesNotMatch(text, /https?:\/\/|\]\(|www\./)
    assert.deepEqual(formalAddress(text), [], text)
    assert.doesNotMatch(text, /(?<![\p{L}])[а-яё]{3,}(?:ите|йте|ьте)(?![\p{L}])/iu, 'no plural imperative')
