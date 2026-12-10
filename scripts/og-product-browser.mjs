@@ -41,7 +41,7 @@ try {
   const draft = atlas.getByLabel('Мой результат')
   await draft.fill('Экран записи, свободный слот и подтверждение.')
   await atlas.getByRole('button',{name:'Сохранить',exact:true}).click()
-  await atlas.getByText('Работа сохранена в этом браузере.').waitFor()
+  await atlas.getByText('Работа сохранена на этом устройстве.', {exact:true}).waitFor()
   await page.reload()
   await atlas.getByText('Попробовать первую задачу',{exact:true}).click()
   assert.match(await draft.inputValue(), /свободный слот/)

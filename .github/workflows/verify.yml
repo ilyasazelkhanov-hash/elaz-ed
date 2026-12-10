@@ -101,7 +101,7 @@ jobs:
           cache: npm
       - uses: actions/setup-python@v7
         with:
-          python-version: 3.12.10
+          python-version: 3.12.14
       - run: npm ci --ignore-scripts
       - name: Academy test groups (test:academy, test:course-freshness, test:multiple-assessments)
         run: node scripts/test-group.mjs academy
