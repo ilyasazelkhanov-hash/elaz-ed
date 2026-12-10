@@ -5,14 +5,18 @@ import videoEditingCourse from './video-editing-course.json' with {type:'json'}
 import { resolvePracticeCourse } from './og-course-access.ts'
 import type { Course } from './types'
 
-export const ogPracticeDemoCourses = directory
+// A lesson marked server_only exists only in the live database (its text is paid and stays out of
+// this public repo), so the offline demo, which reads bundled bodies, leaves it out.
+type DirectoryLesson = {key: string; title: string; minutes: number; server_only?: boolean}
+const outlines = directory as Array<Omit<typeof directory[number], 'lessons'> & {lessons: DirectoryLesson[]}>
+export const ogPracticeDemoCourses = outlines.map(course => ({...course, lessons: course.lessons.filter(lesson => !lesson.server_only)}))
 const liveOnlyCourses = [gamedevCourse, videoEditingCourse]
-export const ogPracticeCourses = [...ogPracticeDemoCourses, ...liveOnlyCourses]
+export const ogPracticeCourses = [...outlines, ...liveOnlyCourses]
 export type PracticeCourse = typeof ogPracticeCourses[number]
 
 export function visiblePracticeCourses(courses: Course[], demo: boolean): PracticeCourse[] {
  if (demo) return ogPracticeDemoCourses
- const published = [...ogPracticeDemoCourses, ...liveOnlyCourses.filter(outline => resolvePracticeCourse(outline, courses))]
+ const published = [...outlines, ...liveOnlyCourses.filter(outline => resolvePracticeCourse(outline, courses))]
  return published.map(outline => {
   const mapped = resolvePracticeCourse(outline, courses)?.practice_lessons
   if (!mapped) return outline
