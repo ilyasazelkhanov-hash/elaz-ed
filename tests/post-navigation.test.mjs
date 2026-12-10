@@ -277,7 +277,7 @@ test('editorial practice opens the chosen lesson above the reactions and is meas
  useStore.setState({ courses: [{ id: 61, practice_key: 'media', title: 'Медиа с ИИ', lessons: 6, access: true, price_stars: 0 }] })
  const html = renderPost({ post: newsPost({ editorial: { practice: { course_key: 'media', lesson_key: 'block-6', cta: 'Преврати запись встречи в точный текст' } } }) })
  assert.match(html, /Попробуй за 5 минут/)
- assert.match(html, /Урок 3\. Преврати запись в точный текст и понятную речь/)
+ assert.match(html, /Урок 3\. Голос в текст: точная расшифровка, субтитры и озвучка/)
  assert.match(html, /Преврати запись встречи в точный текст/)
  assert.doesNotMatch(html, /Курсы по теме/)
  assert.ok(html.indexOf('Попробуй за 5 минут') < html.indexOf('aria-label="Нравится"'))

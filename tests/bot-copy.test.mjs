@@ -98,7 +98,7 @@ test('the invoice title never ends inside a word for any of the seven courses', 
   words.forEach((word, index) => assert.equal(word.replace(/:$/, ''), source[index], `${title} -> ${short}`))
   assert.doesNotMatch(short, /[\s,.;:!?-]$/)
  }
- assert.deepEqual(titles.map(copy.invoiceTitle), ['Основы ИИ и инструменты', 'Текст и исследования с ИИ', 'Медиа с ИИ', 'Вайбкодинг', 'Автоматизация с ИИ', 'AI GameDev Starter', 'Монтаж видео'])
+ assert.deepEqual(titles.map(copy.invoiceTitle), ['Основы ИИ', 'Текст и исследования с ИИ', 'Медиа с ИИ', 'Вайбкодинг', 'Агенты и автоматизация внутри…', 'AI GameDev Starter', 'Монтаж видео'])
  assert.equal(copy.invoiceTitle('Очень длинное название курса без двоеточия вообще'), 'Очень длинное название курса…')
  assert.equal(copy.invoiceTitle('Сверхдлинноесловобезпробеловкотороененапишешь'), 'Сверхдлинноесловобезпробеловкот…')
  assert.equal(copy.invoiceDescription('Основы ИИ и инструменты', 6, ''), '6 уроков и итоговый проект')

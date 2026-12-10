@@ -122,13 +122,13 @@ export function findPracticeMatchingLesson(course: Pick<PracticeCourse, 'lessons
  }) : undefined
 }
 const courseTools: Record<string, string> = {
- foundations: 'Agent Skills, Agentic Creator OS',
- text: 'Manim, Agent Reach, Gamma',
- media: 'anidoodle, Clyper, Ghost Editor, WhisperX, Openverse, librosa, Video ShotCraft, HyperFrames',
- coding: 'Impeccable, Taste Skill, Context7, three.quarks, react-postprocessing, Tweakpane',
- automation: 'n8n, Viral Radar',
- 'gamedev-starter': 'GUT, Playwright MCP, anidoodle, blender-skills',
- 'video-editing-workshop': 'reanimate, motion-design-skill, Creator MCP, WhisperX, Remotion Skills, EffectCraft',
+ foundations: 'Agent Skills, Claude Projects, коннекторы, Context7',
+ text: 'Gemini Notebook, Deep Research, Gamma, Claude Docs',
+ media: 'CapCut, Descript, ElevenLabs, Suno, HyperFrames',
+ coding: 'Context7, Playwright MCP, Antigravity, OpenCode, Codex, Claude Code, GitHub Pages',
+ automation: 'ChatGPT Work, Claude Schedule, Gemini Задачи, коннекторы, Skills',
+ 'gamedev-starter': 'Godot, GUT, Playwright MCP, Blender, itch.io',
+ 'video-editing-workshop': 'FFmpeg, Auto-Editor, PySceneDetect, faster-whisper, HyperFrames, Remotion, OpenTimelineIO',
 }
 export function practiceMatches(course: Omit<PracticeCourse, 'search_terms'> & {search_terms?: string[]}, topic: string, query: string) {
  if (topic !== 'Все' && !topics[course.key]?.includes(topic)) return false
@@ -142,7 +142,7 @@ const courseResults: Record<string, string> = {
  text: 'справка с доказательствами, проверенный отчёт и пять слайдов',
  media: 'обложка, ролик на 15 секунд, голос и музыка с проверкой прав',
  coding: 'рабочая учебная страница с критериями приёмки и историей версий',
- automation: 'поручение ИИ по твоим файлам и процесс, который запускается под твоим контролем',
+ automation: 'сводка по расписанию, отчёт из файлов и пилот своего агента на две недели',
  'gamedev-starter': 'мини-арена в Godot с врагом, здоровьем и опытом, собранная для браузера',
  'video-editing-workshop': 'вертикальный ролик с чистым голосом и субтитрами и монтажный лист для повторной сборки',
 }
