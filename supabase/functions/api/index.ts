@@ -12,6 +12,8 @@ import { observeCoursePayments } from './course-payment-monitor.ts'
 import { telegramRequest, withDeadline, CHECKOUT_TIMEOUT_MS } from './telegram.ts'
 import { cleanDiscoveryEvent, cleanLockedEvent, isDiscoveryEvent } from './discovery-events.ts'
 import { cleanEntryCode, cleanEntryRoute, cleanEntryTag, ENTRY_CODE, entryRouteKind, splitEntrySource } from '../_shared/entry-sources.ts'
+import { PUBLIC_CHANNEL_URL } from '../_shared/entry-intent.ts'
+import { COMMANDS, DESCRIPTION, invoiceDescription, invoiceTitle, JOINED_TEXT, MENU_BUTTON, OPEN_APP_BUTTON, openedText, paySupportText, SHORT_DESCRIPTION, START_COURSE_BUTTON, startReply, SUBSCRIBE_BUTTON, type PaymentLine, type Receipt } from '../_shared/bot-copy.ts'
 import { cleanClientError } from './client-error-event.ts'
 import { levelOf } from '../_shared/game.ts'
 import { normalizeEditorial } from '../_shared/editorial.ts'
@@ -251,7 +253,8 @@ async function refreshSub(row: Row, s: Settings, force: boolean): Promise<Row> {
     // unchanged. Unsubscribed users stay on the gate as before. Confirmed members keep
     // access for a bounded grace period, so a Telegram outage does not take the whole
     // app down; a missing, invalid, future or older confirmation never grants access.
-    if (!row.subscribed) return row
+    // The mark tells the lock screen that the check failed, not that the person is outside the channel.
+    if (!row.subscribed) return { ...row, sub_unavailable: true }
     const since = row.sub_checked_at ? Date.now() - Date.parse(row.sub_checked_at) : Infinity
     if (Number.isFinite(since) && since >= 0 && since < SUB_GRACE) return row
     throw new HttpError(503, 'membership_unavailable')
@@ -332,18 +335,56 @@ async function freshMe(id: number) {
   return buildMe(data)
 }
 
-// Авторизованный и подписанный пользователь — для всего, кроме boot.
-async function member(body: Row, admin = false): Promise<Row> {
+async function signedUser(body: Row): Promise<Row> {
   const tu = await verifyInitData(body.auth)
   const { data, error } = await db.from('users').select('*').eq('id', tu.id).maybeSingle()
   // Сбой базы не должен выглядеть как «пользователя нет»: клиент повторит запрос, а не сбросит сессию.
   if (error) throw new HttpError(500, 'db')
   if (!data) throw new HttpError(401, 'no_user')
-  const row = await refreshSub(data, await getSettings(), false)
+  return await refreshSub(data, await getSettings(), false)
+}
+
+// Авторизованный и подписанный пользователь — для всего, кроме boot.
+async function member(body: Row, admin = false): Promise<Row> {
+  const row = await signedUser(body)
   if (!row.subscribed) throw new HttpError(403, 'locked')
   row.is_admin = await resolveAdmin(row.id)
   if (admin && !row.is_admin) throw new HttpError(403, 'forbidden')
   return row
+}
+
+/**
+ * Courses the person paid for: Stars or a manual grant by the author (the same table hasAccess reads).
+ * Invites and Advent prizes are rewards for being in the community, so they stay behind the lock.
+ */
+async function paidCourseIds(userId: number): Promise<number[]> {
+  const { data, error } = await db.from('course_access').select('course_id').eq('user_id', userId).in('source', ['stars', 'admin'])
+  // A failed read must not lock a buyer out or let anyone in: the client retries.
+  if (error) throw new HttpError(500, 'db')
+  return [...new Set((data ?? []).map((a) => Number(a.course_id)).filter((id) => Number.isSafeInteger(id) && id > 0))]
+}
+
+/**
+ * Lesson reading and progress (lesson, quiz_start, quiz_answer, complete). A subscriber passes as in member().
+ * A buyer whose subscription ended keeps the courses they paid for (owner decision 2, variant A): the row is marked
+ * paid_only, never admin, and buyerGate() lets it reach only lessons of those courses. Everyone else gets 403 locked as before.
+ */
+async function learner(body: Row): Promise<Row> {
+  const row = await signedUser(body)
+  if (row.subscribed) {
+    row.is_admin = await resolveAdmin(row.id)
+    return row
+  }
+  const paid = await paidCourseIds(row.id)
+  if (!paid.length) throw new HttpError(403, 'locked')
+  return { ...row, is_admin: false, paid_only: true, paid_courses: paid }
+}
+
+/** For a paid_only row: a lesson outside the paid courses (news, previews of other courses, unknown IDs) is locked exactly as for any non-subscriber. */
+function buyerGate(row: Row, les: Row | null) {
+  if (!row.paid_only) return
+  const course = Number(les?.course_id ?? 0)
+  if (!course || !(row.paid_courses as number[]).includes(course)) throw new HttpError(403, 'locked')
 }
 
 // ---------- Курсы ----------
@@ -367,6 +408,8 @@ async function hasAccess(userId: number, courseId: number) {
 
 // Урок из курса открыт, если он помечен бесплатным, у человека есть доступ к курсу или это админ.
 async function canRead(row: Row, les: Row): Promise<boolean> {
+  // Without the subscription only the paid courses are readable, whatever the lesson flags say.
+  if (row.paid_only) return !!les.course_id && (row.paid_courses as number[]).includes(Number(les.course_id))
   if (!les.course_id || les.free_preview || row.is_admin) return true
   if (await hasAccess(row.id, les.course_id)) return true
   const { data, error } = await db.from('lesson_access').select('lesson_id').eq('user_id', row.id).eq('lesson_id', les.id).maybeSingle()
@@ -377,7 +420,8 @@ async function canRead(row: Row, les: Row): Promise<boolean> {
   return birthday.data === true
 }
 
-async function buildCourses(row: Row, feed: Row[]) {
+/** only: the paid courses of a buyer without the subscription. Other courses, invite grants and offers are skipped for them. */
+async function buildCourses(row: Row, feed: Row[], only: number[] | null = null) {
   const [courses, access, requests, settings, birthday] = await Promise.all([
     db.from('courses').select('*').eq('published', true).order('position').order('id'),
     db.from('course_access').select('course_id').eq('user_id', row.id),
@@ -401,8 +445,9 @@ async function buildCourses(row: Row, feed: Row[]) {
   const asked = new Map((requests.data ?? []).map((r) => [r.course_id, r.status]))
   const out = []
   for (const c of courses.data ?? []) {
+    if (only && !only.includes(Number(c.id))) continue
     // «Открой с друзьями»: привёл нужное число людей — курс открывается сам.
-    if (!has.has(c.id) && c.invite_unlock > 0 && row.invited >= c.invite_unlock) {
+    if (!only && !has.has(c.id) && c.invite_unlock > 0 && row.invited >= c.invite_unlock) {
       await grantAccess(row.id, c.id, 'invites')
       has.add(c.id)
     }
@@ -442,14 +487,34 @@ async function buildCourses(row: Row, feed: Row[]) {
   return out
 }
 
-async function notifyOpened(userId: number, course: Row, s: Settings) {
+/** A purchase passes its receipt: the message then works as a check (amount, date, the end of the charge ID, /paysupport). */
+async function notifyOpened(userId: number, course: Row, s: Settings, receipt: Receipt | null = null) {
   if (!s.app_url) return
   await tg('sendMessage', {
     chat_id: userId,
     parse_mode: 'HTML',
-    text: `🎉 <b>Доступ к курсу открыт!</b>\n\nКурс <b>«${escapeHtml(course.title)}»</b> теперь разблокирован в твоём профиле. Все уроки, практические задания и квизы доступны для изучения.`,
-    reply_markup: { inline_keyboard: [[{ text: '📚 Начать обучение', web_app: { url: `${s.app_url}/?sp=c${course.id}` } }]] },
+    text: openedText(String(course.title ?? ''), receipt),
+    reply_markup: { inline_keyboard: [[{ text: START_COURSE_BUTTON, web_app: { url: `${s.app_url}/?sp=c${course.id}` } }]] },
   })
+}
+
+/** The last three course purchases for /paysupport. A failed read gives an empty list: the reply still names the contact. */
+async function recentPayments(userId: number): Promise<PaymentLine[]> {
+  const { data, error } = await db.from('payments').select('course_id,stars,charge_id,created_at,refunded_at,refund_pending,purpose')
+    .eq('user_id', userId).order('created_at', { ascending: false }).limit(10)
+  if (error || !data?.length) return []
+  const rows = data.filter((p) => (p.purpose ?? 'course') === 'course' && p.course_id).slice(0, 3)
+  if (!rows.length) return []
+  const { data: courses } = await db.from('courses').select('id,title').in('id', rows.map((p) => p.course_id))
+  const titles = new Map((courses ?? []).map((c) => [c.id, String(c.title)]))
+  return rows.map((p) => ({ title: titles.get(p.course_id) ?? 'Курс', stars: Number(p.stars), paidAt: String(p.created_at), charge: String(p.charge_id),
+    refunded: !!p.refunded_at, refundPending: p.refund_pending === true }))
+}
+
+/** The person's offset for the dates in bot messages; Moscow time when unknown or unreadable. */
+async function userOffset(userId: number): Promise<number> {
+  const { data, error } = await db.from('users').select('tz').eq('id', userId).maybeSingle()
+  return error || data?.tz == null ? 180 : clampTz(data.tz)
 }
 
 // Решение по заявке: из админки или кнопкой прямо в чате с ботом.
@@ -513,7 +578,12 @@ async function boot(body: Row) {
     // At most once a day per person, with the tag and the code of this visit; the lock date goes to acquisition.
     if (tracked) await acquisitionRpc('og_gate_seen', { p_user: row.id, p_tag: entry.tag, p_code: entry.code })
     else await logEvent(row.id, 'gate', null, { tag: entry.tag, code: entry.code })
-    return { status: 'locked', ...meta }
+    // A buyer keeps the paid courses. Only a client that can draw the reduced app asks for it (paid_scope);
+    // an older client gets the lock as before, because its other screens would fail with 403.
+    const paid = body.paid_scope === true ? await paidCourseIds(row.id) : []
+    if (paid.length) return await paidBoot({ ...row, is_admin: false, paid_only: true, paid_courses: paid }, meta)
+    // check: 'unavailable' separates «Telegram did not answer» from «not in the channel» on the lock screen.
+    return { status: 'locked', ...(row.sub_unavailable ? { check: 'unavailable' } : {}), ...meta }
   }
   row = await syncTz(row, body.tz)
   const storyOwner = Number(/(?:^|_)st(\d+)/.exec(typeof body.sp === 'string' ? body.sp : '')?.[1] ?? 0)
@@ -540,6 +610,17 @@ async function boot(body: Row) {
     tracked ? acquisitionRpc('og_gate_pass', { p_user: row.id, p_tag: entry.tag, p_code: entry.code }) : null,
   ])
   return { status: 'ok', me, feed, courses, advent, new_achievements: fresh, ...meta }
+}
+
+/**
+ * The reduced app of a buyer without the subscription: the paid courses, their lessons and progress.
+ * No news, Advent, referral rewards, invite grants or offers; scope tells the client to show only the courses.
+ */
+async function paidBoot(row: Row, meta: Row) {
+  const paid = row.paid_courses as number[]
+  const feed = (await buildFeed(row.id)).filter((l) => l.course_id && paid.includes(Number(l.course_id)))
+  const [me, courses] = await Promise.all([buildMe(row), buildCourses(row, feed, paid)])
+  return { status: 'ok', scope: 'paid', me, feed, courses, advent: null, new_achievements: [], ...meta }
 }
 
 async function learningGoal(body: Row) {
@@ -645,10 +726,11 @@ async function blogFeed(body: Row) {
 }
 
 async function lesson(body: Row) {
-  const row = await member(body)
+  const row = await learner(body)
   const id = Number(body.id)
   const { data, error } = await db.from('lessons').select('*').eq('id', id).maybeSingle()
   if (error) throw new HttpError(500, 'db')
+  buyerGate(row, data)
   if (!data || (!data.published && !row.is_admin)) throw new HttpError(404, 'not_found')
   if (!(await canRead(row, data))) throw new HttpError(403, 'course_locked')
   const [p, l] = await Promise.all([
@@ -682,10 +764,11 @@ function quizDbError(error: { message?: string } | null) {
 }
 
 async function quizStart(body: Row) {
-  const row = await member(body)
+  const row = await learner(body)
   const id = Number(body.id)
   const { data: les, error: lessonError } = await db.from('lessons').select('id,quiz,published,course_id,free_preview').eq('id', id).maybeSingle()
   if (lessonError) throw new HttpError(500, 'db')
+  buyerGate(row, les)
   if (!les || (!les.published && !row.is_admin)) throw new HttpError(404, 'not_found')
   if (!(await canRead(row, les))) throw new HttpError(403, 'course_locked')
   const { data, error } = await db.rpc('start_lesson_quiz', { p_user: row.id, p_lesson: id })
@@ -696,13 +779,14 @@ async function quizStart(body: Row) {
 }
 
 async function quizAnswer(body: Row) {
-  const row = await member(body)
+  const row = await learner(body)
   if (typeof body.attemptId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(body.attemptId) || !Number.isInteger(body.index) || !Number.isInteger(body.answer) || body.index < 0 || body.answer < 0) throw new HttpError(400, 'quiz_answer_invalid')
   const { data: attempt, error: lookupError } = await db.from('lesson_quiz_attempts').select('lesson_id').eq('id', body.attemptId).eq('user_id', row.id).maybeSingle()
   if (lookupError) throw new HttpError(500, 'db')
   if (!attempt) throw new HttpError(404, 'quiz_not_found')
   const { data: les, error: lessonError } = await db.from('lessons').select('id,published,course_id,free_preview').eq('id', attempt.lesson_id).maybeSingle()
   if (lessonError) throw new HttpError(500, 'db')
+  buyerGate(row, les)
   if (!les || (!les.published && !row.is_admin)) throw new HttpError(404, 'not_found')
   if (!(await canRead(row, les))) throw new HttpError(403, 'course_locked')
   const { data, error } = await db.rpc('answer_lesson_quiz', { p_user: row.id, p_attempt: body.attemptId, p_index: body.index, p_answer: body.answer })
@@ -712,10 +796,11 @@ async function quizAnswer(body: Row) {
 }
 
 async function complete(body: Row) {
-  const row = await member(body)
+  const row = await learner(body)
   const id = Number(body.id)
   const { data: les, error: lessonError } = await db.from('lessons').select('id,kind,xp,quiz,published,course_id,free_preview').eq('id', id).maybeSingle()
   if (lessonError) throw new HttpError(500, 'db')
+  buyerGate(row, les)
   if (!les || (!les.published && !row.is_admin)) throw new HttpError(404, 'not_found')
   if (!(await canRead(row, les))) throw new HttpError(403, 'course_locked')
   const { data: previous, error: progressError } = await db.from('progress').select('score,total').eq('user_id', row.id).eq('lesson_id', id).maybeSingle()
@@ -956,8 +1041,10 @@ async function courseInvoice(body: Row) {
   if (error?.message === 'already_open' || error?.message === 'course_quote_changed' || error?.message === 'not_for_sale') throw new HttpError(409, error.message)
   if (error || !intent) throw new HttpError(500, 'db')
   if (intent.link) return { link: intent.link }
+  // The count only words the description; a failed read keeps the old subtitle instead of failing the purchase.
+  const lessons = await db.from('lessons').select('id', { count: 'exact', head: true }).eq('course_id', id).eq('kind', 'lesson').eq('published', true)
   const r = await tg('createInvoiceLink', {
-    title: String(c.title).slice(0, 32), description: String(c.subtitle || c.title).slice(0, 255),
+    title: invoiceTitle(c.title), description: invoiceDescription(c.title, lessons.error ? 0 : Number(lessons.count ?? 0), c.subtitle),
     payload: intent.payload, provider_token: '', currency: 'XTR',
     prices: [{ label: 'Доступ к курсу', amount: intent.stars }],
   })
@@ -1328,7 +1415,7 @@ async function handleProfile(chatId: number, userId: number, s: Settings) {
     if (!row) {
       await tg('sendMessage', {
         chat_id: chatId,
-        text: 'Профиля пока нет. Открой приложение один раз через /start — тогда появится статистика.',
+        text: 'Профиля пока нет. Открой приложение один раз через /start, и появится статистика.',
         ...(appUrl
           ? { reply_markup: { inline_keyboard: [[{ text: 'Открыть OG CRE8R²', web_app: { url: appUrl } }]] } }
           : {}),
@@ -1340,7 +1427,7 @@ async function handleProfile(chatId: number, userId: number, s: Settings) {
     const achTotal = 9
     const achGot = Array.isArray(me.achievements) ? me.achievements.length : 0
     const lines = [
-      `<b>${escapeHtml(me.name)}</b> — ${escapeHtml(lvl.emoji)} ${escapeHtml(lvl.title)}, уровень ${lvl.index}`,
+      `<b>${escapeHtml(me.name)}</b>: ${escapeHtml(lvl.emoji)} ${escapeHtml(lvl.title)}, уровень ${lvl.index}`,
       `⚡ ${me.xp} XP · 🏆 место ${me.rank}`,
       `🔥 стрик ${me.streak} · лучший ${me.best_streak}`,
       `📚 уроков: ${me.lessons_done} · 🏅 ачивки ${achGot}/${achTotal}`,
@@ -1471,17 +1558,28 @@ async function webhook(req: Request) {
     if (cmd === '/start') {
       const payload = msg.text.split(/\s+/)[1]?.replace(/[^\w-]/g, '').slice(0, 64) ?? ''
       const appUrl = s.app_url
+      const starter = botSender(msg)
       if (appUrl) {
+        // A known subscriber gets no note about the lock and no subscribe button. A failed read keeps both.
+        const known = starter ? await db.from('users').select('subscribed').eq('id', starter).maybeSingle() : null
+        const subscribed = known?.data?.subscribed === true
+        const reply = startReply(payload, { subscribed })
+        const app = payload ? `${appUrl}/?sp=${payload}` : appUrl
+        const channel = s.channel_invite || PUBLIC_CHANNEL_URL
         await tg('sendMessage', {
           chat_id: msg.chat.id,
-          text: 'Это OG CRE8R² — понятно об ИИ. Бесплатные разборы для первых шагов, полезные обновления и отдельные платные курсы с практикой.\n\nМатериалы приложения доступны подписчикам канала.',
+          text: reply.text,
           reply_markup: {
-            inline_keyboard: [[{ text: 'Открыть OG CRE8R²', web_app: { url: payload ? `${appUrl}/?sp=${payload}` : appUrl } }]],
+            inline_keyboard: [
+              [{ text: reply.button, web_app: { url: app } }],
+              ...(subscribed ? [] : [[{ text: SUBSCRIBE_BUTTON, url: channel }]]),
+            ],
           },
         })
+        // The menu button of this chat opens the same promised screen: people often tap it instead of the message button.
+        if (payload) await tg('setChatMenuButton', { chat_id: msg.chat.id, menu_button: { type: 'web_app', text: MENU_BUTTON, web_app: { url: app } } })
       }
       // The step «reached the bot» exists before the users row: only the tag, the code and the route kind are kept.
-      const starter = botSender(msg)
       if (starter && acquisitionReady(s)) {
         const mark = splitEntrySource(payload)
         await acquisitionRpc('og_bot_start', { p_user: starter, p_tag: mark.tag ?? (mark.source ? 'unknown' : null), p_code: mark.code, p_route_kind: entryRouteKind(mark.param) })
@@ -1489,7 +1587,8 @@ async function webhook(req: Request) {
     }
 
     if (cmd === '/paysupport') {
-      await tg('sendMessage', { chat_id: msg.chat.id, text: 'Вопрос по оплате? Напиши @elazart — разберёмся и вернём звёзды, если курс не открылся.' })
+      const userId = botSender(msg)
+      await tg('sendMessage', { chat_id: msg.chat.id, text: paySupportText(userId ? await recentPayments(userId) : [], userId ? await userOffset(userId) : 180) })
     }
 
     if (cmd === '/profile' || cmd === '/me') {
@@ -1514,7 +1613,8 @@ async function webhook(req: Request) {
       } else if (!payment.duplicate && !payment.refunded && !payment.refund_pending) {
         await logEvent(userId, 'purchase', null, { course: payment.course_id, stars: paid.total_amount })
         const { data: course } = await db.from('courses').select('id,title').eq('id', payment.course_id).maybeSingle()
-        if (course) await notifyOpened(userId, course, s)
+        const paidAt = Number.isFinite(Number(msg.date)) && Number(msg.date) > 0 ? Number(msg.date) * 1000 : Date.now()
+        if (course) await notifyOpened(userId, course, s, { stars: paid.total_amount, paidAt, charge: String(paid.telegram_payment_charge_id), offsetMinutes: await userOffset(userId) })
       }
       if (payment?.refund_pending) {
         try { await processRefundJobs(db, tg, undefined, charge => markRefunded(charge, true)) } catch (error) { console.error('refund worker', error) }
@@ -1587,6 +1687,22 @@ async function webhook(req: Request) {
           const name = cm.invite_link?.name
           await logEvent(uid, 'channel_join', null, typeof name === 'string' && ENTRY_CODE.test(name) ? { code: name } : {})
         }
+        // The lock screen may be closed by now: the bot tells the person to come back. Telegram refuses
+        // the message to someone who never started the bot, and that refusal changes nothing here.
+        if (isMember && !wasMember && s.app_url) {
+          await tg('sendMessage', { chat_id: uid, text: JOINED_TEXT, reply_markup: { inline_keyboard: [[{ text: OPEN_APP_BUTTON, web_app: { url: s.app_url } }]] } })
+        }
+      }
+    }
+
+    // A channel with join requests: approve at once only when the owner switched it on (settings.auto_approve_join).
+    // The chat_member update that follows the approval marks the subscription and sends the note above.
+    const join = update.chat_join_request
+    if (join && s.channel?.id && join.chat?.id === s.channel.id && s.auto_approve_join === true) {
+      const uid = Number(join.from?.id)
+      if (Number.isSafeInteger(uid) && uid > 0) {
+        const approved = await tg('approveChatJoinRequest', { chat_id: s.channel.id, user_id: uid })
+        if (!approved.ok) console.error('join_request', approved.description)
       }
     }
   } catch (e) {
@@ -1612,28 +1728,24 @@ async function setup(req: Request) {
   const hook = await tg('setWebhook', {
     url: `${SUPABASE_URL}/functions/v1/api/webhook`,
     secret_token: await webhookSecret(),
-    allowed_updates: ['message', 'my_chat_member', 'chat_member', 'pre_checkout_query', 'callback_query'],
+    allowed_updates: ['message', 'my_chat_member', 'chat_member', 'chat_join_request', 'pre_checkout_query', 'callback_query'],
   })
   let menu = false
   if (s.app_url) {
-    const r = await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'OG CRE8R²', web_app: { url: s.app_url } } })
+    const r = await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: MENU_BUTTON, web_app: { url: s.app_url } } })
     menu = r.ok
   }
-  await tg('setMyCommands', {
-    commands: [
-      { command: 'start', description: 'Открыть OG CRE8R²' },
-      { command: 'profile', description: 'Мой прогресс' },
-      { command: 'news', description: 'Три свежие новости' },
-      { command: 'paysupport', description: 'Вопрос по оплате' },
-    ],
-  })
-  await tg('setMyShortDescription', { short_description: 'OG CRE8R² — уроки, туториалы и новости для подписчиков канала.' })
+  await tg('setMyCommands', { commands: COMMANDS })
+  await tg('setMyShortDescription', { short_description: SHORT_DESCRIPTION })
+  // The text of the empty chat before START: what the bot gives and that the app opens for channel subscribers.
+  const description = await tg('setMyDescription', { description: DESCRIPTION })
   return json({
     ok: true,
     bot: me.result.username,
     main_app: !!me.result.has_main_web_app,
     webhook: hook.ok,
     menu,
+    description: description.ok,
     channel: s.channel?.title ?? null,
   })
 }
@@ -1799,7 +1911,7 @@ async function storyVisit(ownerId: number, visitorId: number, s: Settings) {
   const { count } = await db.from('advent_tickets').select('id', { count: 'exact', head: true }).eq('user_id', ownerId).eq('season', cfg.season).eq('source', 'story')
   if ((count ?? 0) >= STORY_TICKETS) return
   const { error } = await db.from('advent_tickets').insert({ user_id: ownerId, season: cfg.season, source: 'story', ref: ticketRef(cfg.season, `story:${ownerId}:${visitorId}`) })
-  if (!error) await tg('sendMessage', { chat_id: ownerId, text: '🎟 По ссылке из твоей сторис зашёл человек — у тебя билет, чтобы догнать пропущенную дверь календаря.' })
+  if (!error) await tg('sendMessage', { chat_id: ownerId, text: '🎟 По ссылке из твоей сторис зашёл человек. У тебя билет, чтобы догнать пропущенную дверь календаря.' })
 }
 
 function needAdvent(s: Settings) {
