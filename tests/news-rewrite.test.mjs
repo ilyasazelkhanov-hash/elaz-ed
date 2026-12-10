@@ -4,7 +4,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {readFile} from 'node:fs/promises'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {buildApplySql, buildReadSql, describe, formalAddress, planRewrites, receiptKey, refreshBatches, rewriteKey, runRewrite, sha256, validateRewrites} from '../scripts/news-rewrite.mjs'
+import {buildApplySql, buildReadSql, describe, editorialChanges, formalAddress, planRewrites, receiptKey, refreshBatches, rewriteKey, runRewrite, sha256, validateRewrites} from '../scripts/news-rewrite.mjs'
 import {loadLocalCourses, telegramPreview} from '../scripts/publish-news.mjs'
 import {NEWS_CATEGORIES, newsBatchFormatIssues, newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
 import {readingMinutes} from '../supabase/functions/_shared/reading-time.ts'
@@ -147,6 +147,8 @@ test('dry run matches all ten rows read-only, prints the diff and the channel po
   assert.deepEqual(result.entries.map(item => item.id), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 'the course lesson with the same title is not a candidate')
   assert.equal(log.length, 1)
   assert.doesNotMatch(log[0], /\b(?:update|insert|delete)\b/i)
+  // Postgres itself refuses a write inside the read: the dry run cannot change data even by mistake.
+  assert.match(log[0], /^begin transaction read only;\n/); assert.match(log[0], /\ncommit;$/)
   assert.deepEqual(await state(db), before)
   assert.deepEqual(await receipts(db), [])
   assert.ok(result.entries.every(item => item.published === true))
@@ -159,6 +161,9 @@ test('dry run matches all ten rows read-only, prints the diff and the channel po
   assert.doesNotMatch(output, /ЧУЖОЙ ТЕКСТ|Другая новость/)
   for (const item of published) assert.ok(!output.includes(item.body.slice(0, 80)), 'old bodies are not printed')
   assert.match(describe(result), /\[1\] ID 2: совпало, будет обновлено/)
+  assert.deepEqual(result.entries[4].cover, {url: published[4].cover_url, kind: 'brand_template'})
+  assert.match(describe(result), /Обложка \(не меняется\): https:\/\/elaz-ed\.vercel\.app\/news\/claude-meetings-20261116\.gif, тип в новой версии: brand_template/)
+  assert.doesNotMatch(output, /"editorial":/, 'the current editorial is compared, never printed')
  } finally { await db.close() }
 })
 
@@ -243,7 +248,7 @@ test('a row changed between the read and the write makes the whole apply a no-op
   // A row deleted after the read is a conflict too, not a partial rewrite.
   const removed = await runRewrite({payload: rewrites, projectRef, now, localCourses, mode: 'apply', query: async sql => {
    const result = await base(sql)
-   if (/^select jsonb_build_object/.test(sql)) await db.query(`delete from lessons where id=11`)
+   if (/^begin transaction read only;/.test(sql)) await db.query(`delete from lessons where id=11`)
    return result
   }})
   // News 7 is already a hash mismatch at the read and is not planned; the deleted news 11 is the conflict.
@@ -251,6 +256,44 @@ test('a row changed between the read and the write makes the whole apply a no-op
   assert.equal(removed.entries.find(item => item.id === 7).status, 'hash_mismatch')
   assert.deepEqual(await receipts(db), [])
  } finally { await db.close() }
+})
+
+test('editorial edited after publication (a recheck, a note, a cover) is left for a person, also in a race', async () => {
+ const db = await database()
+ try {
+  // An editor rechecked news 2, marked news 6 outdated and replaced the cover fields of news 10 in the admin.
+  await db.query(`update lessons set editorial=editorial||'{"checked_on":"2026-12-01","review_due":"2026-12-15"}' where id=2`)
+  await db.query(`update lessons set editorial=editorial||'{"outdated_note":"Сбой подключения устранён.","outdated_source_url":"https://status.claude.com/"}' where id=6`)
+  await db.query(`update lessons set editorial=editorial||'{"cover_kind":"official_hero","cover_credit":"Anthropic"}' where id=10`)
+  const dry = await run(db, 'dry-run')
+  assert.deepEqual(dry.counts, {editorial_changed: 3, matched: 7})
+  assert.deepEqual(dry.entries[0].editorial_changed, ['checked_on', 'review_due'])
+  assert.deepEqual(dry.entries[4].editorial_changed, ['outdated_note', 'outdated_source_url'])
+  assert.deepEqual(dry.entries[8].editorial_changed, ['cover_credit', 'cover_kind'])
+  assert.match(describe(dry), /\[5\] ID 6: редакционные поля правили после публикации[^\n]*\n(?:.*\n){4}  Поля editorial, которые отличаются от файла: outdated_note, outdated_source_url/)
+  assert.doesNotMatch(JSON.stringify(dry) + describe(dry), /Сбой подключения устранён|status\.claude\.com/, 'key names only, never the values')
+  const changed = (await state(db)).filter(row => [2, 6, 10].includes(row.id))
+  const applied = await run(db, 'apply')
+  assert.deepEqual(applied.updated_ids, [3, 4, 5, 7, 8, 9, 11])
+  assert.deepEqual((await state(db)).filter(row => [2, 6, 10].includes(row.id)), changed)
+  // Source titles are renamed to the publisher on purpose; only another URL counts as an edit.
+  const old = oldOf(rewrites[0]), next = rewrites[0].new.editorial
+  assert.deepEqual(editorialChanges({...old.editorial, event_on: old.event_on}, next), [])
+  assert.deepEqual(editorialChanges({...old.editorial, sources: [{title: 'Google', url: 'https://blog.google/other/'}]}, next), ['sources'])
+  assert.deepEqual(editorialChanges(null, next), [])
+ } finally { await db.close() }
+ // The race on editorial alone: saved in the editor between the read and the write.
+ const fresh = await database()
+ try {
+  const base = queryDatabase(fresh)
+  const result = await runRewrite({payload: rewrites, projectRef, now, localCourses, mode: 'apply', query: async sql => {
+   const result = await base(sql)
+   if (/^begin transaction read only;/.test(sql)) await fresh.query(`update lessons set editorial=editorial||'{"correction_note":"Исправлена дата."}' where id=8`)
+   return result
+  }})
+  assert.equal(result.status, 'conflict'); assert.deepEqual(result.conflicts.map(item => item.id), [8])
+  assert.deepEqual(await receipts(fresh), [])
+ } finally { await fresh.close() }
 })
 
 test('subtitle edits, duplicate rows, missing news and edits after a rewrite need a person', async () => {
@@ -286,6 +329,8 @@ test('refresh batches hold at most ten IDs and the apply SQL refuses an empty or
  const {rewrites: [checked]} = validateRewrites([hostile], {now, localCourses})
  assert.match(buildReadSql([checked]), /\$rewrite_[a-f0-9]{24}\$/)
  assert.throws(() => planRewrites([checked], {rows: [{id: 'x'}], receipts: {}}), /rewrite_snapshot_response/)
+ assert.throws(() => planRewrites([checked], {rows: [{id: 1, title: 't', body_sha256: 'a'.repeat(64)}], receipts: {}}), /rewrite_snapshot_response/, 'the editorial hash is required for the race check')
+ assert.throws(() => buildApplySql([{...checked, id: 1}]), /rewrite_apply_plan/, 'no apply without the editorial hash read before it')
 })
 
 test('CLI refuses to run without the target project and prints only a code', () => {
