@@ -81,7 +81,7 @@
     "test:platform-kit": "node scripts/test-group.mjs platform-kit"
   },
   "dependencies": {
-    "@fontsource-variable/onest": "^5.3.1",
+    "@fontsource-variable/onest": "^5.3.2",
     "@fontsource-variable/unbounded": "^5.3.0",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.56.0",
