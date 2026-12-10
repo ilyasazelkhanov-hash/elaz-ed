@@ -93,7 +93,7 @@ export function normalizeEditorial(value: unknown, options: { requireUpdateRevie
  }
  const coverKind=text(input.cover_kind,40,'Тип обложки')
  if(coverKind){
-  if(!(NEWS_COVER_KINDS as readonly string[]).includes(coverKind))throw new Error('Тип обложки: официальный кадр, скриншот, кадр демо или фото продукта')
+  if(!(NEWS_COVER_KINDS as readonly string[]).includes(coverKind))throw new Error('Тип обложки: официальный кадр, скриншот, кадр демо, фото продукта или фирменная обложка старой новости')
   result.cover_kind=coverKind as EditorialMetadata['cover_kind']
  }
  const coverSource=text(input.cover_source_url,2048,'Источник обложки')

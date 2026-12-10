@@ -334,6 +334,11 @@ test('the practice block must name an existing course lesson',async()=>{
  await assert.rejects(runPublisher({payload:item,projectRef,query:emptyCatalog,now,localCourses:[{id:'path:media:block-5',body:'урок'}]}),/practice_unknown/)
  assert.throws(()=>validateNewsPayload({...item,editorial:{...item.editorial,practice:{course_key:'Media!',lesson_key:'block-6'}}},{now}),/editorial_incomplete/)
 })
+test('a new publication cannot use the branded OG cover kept for rewritten old news',()=>{
+ const item=payload();item.editorial={...item.editorial,cover_kind:'brand_template',cover_credit:'OG CRE8R'}
+ assert.throws(()=>validateNewsPayload(item,{now}),error=>error.message==='news_format:cover_brand_template'&&error.issues[0].field==='editorial.cover_kind')
+ assert.throws(()=>validateNewsBatch([article(1),item],{now}),error=>error.issues.some(issue=>issue.index===2&&issue.code==='cover_brand_template'))
+})
 test('format errors list every issue with the article number before any network or database access',async()=>{
  let reads=0,checks=0
  const bad=article(2);bad.body+=`\n\nДата события: ${today}.`;bad.category='Инструменты'

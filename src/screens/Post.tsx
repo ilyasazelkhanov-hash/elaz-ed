@@ -28,10 +28,14 @@ function shownSources(editorial: unknown, news: boolean) {
   if (news) return newsSourceLinks(editorial).filter(source => source.url)
   try { return primarySourcesForReader(normalizeEditorial(editorial)?.sources) } catch { return [] }
 }
-/** «Кадр: Google» only when the frame is credited or marked official: legacy self-made slides get no false credit. */
+/**
+ * «Кадр: Google» only when the frame is credited or marked official: legacy self-made slides get no false credit.
+ * A rewritten old news keeps its branded slide as `brand_template`: «Обложка: OG CRE8R», never «Кадр».
+ */
 function coverCaption(editorial: unknown, publisher: string) {
   const meta = (editorial && typeof editorial === 'object' ? editorial : {}) as Editorial
   const credit = typeof meta.cover_credit === 'string' ? meta.cover_credit.trim() : ''
+  if (meta.cover_kind === 'brand_template') return `Обложка: ${credit || 'OG CRE8R'}`
   const name = credit || (typeof meta.cover_kind === 'string' && meta.cover_kind ? publisher : '')
   return name ? `Кадр: ${name}` : undefined
 }

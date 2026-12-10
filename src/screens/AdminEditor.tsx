@@ -67,6 +67,7 @@ const COVER_KINDS = [
   ['official_screenshot', 'Скриншот интерфейса'],
   ['demo_frame', 'Кадр из демо-видео'],
   ['product_photo', 'Фото продукта'],
+  ['brand_template', 'Фирменная обложка OG (только старые новости)'],
 ] as const
 
 const TOOLS: { label: string; wrap: [string, string] }[] = [
@@ -468,7 +469,7 @@ function EditorialFields({ value, onChange }: { value?: EditorialMetadata | null
             <option value="">Не выбран</option>{COVER_KINDS.map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
           </select>
         </label>
-        <p className="mt-2 text-xs leading-relaxed text-mute">Обложка: официальный кадр 16:9 от 1200 px. Слайды с надписями не подходят. Подпись к обложке: «Кадр: {value.cover_credit || 'Google'}».</p>
+        <p className="mt-2 text-xs leading-relaxed text-mute">Обложка: официальный кадр 16:9 от 1200 px. Слайды с надписями не подходят. Подпись к обложке: «{value.cover_kind === 'brand_template' ? `Обложка: ${value.cover_credit || 'OG CRE8R'}` : `Кадр: ${value.cover_credit || 'Google'}`}».</p>
       </>}
       {textFields.map(([key, title, max, placeholder]) => <label key={key} className="mt-4 block text-sm font-semibold text-mute">{title}<input value={value[key] ?? ''} onChange={e => update(key, e.target.value)} maxLength={max} placeholder={placeholder} className={`${field} mt-2`}/></label>)}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{(['checked_on', 'review_due'] as const).map(key => <label key={key} className="block min-w-0 text-sm font-semibold text-mute">{key === 'checked_on' ? 'Когда проверено' : 'Следующая проверка'}<input type="date" value={value[key] ?? ''} max={key === 'checked_on' ? today : undefined} onChange={e => update(key, e.target.value)} className={`${field} mt-2 min-w-0`}/></label>)}</div>

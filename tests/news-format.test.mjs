@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile, readdir} from 'node:fs/promises'
-import {NEWS_BANNED_PHRASES, NEWS_CATEGORIES, NEWS_COVER_KINDS, countWord, isSelfHostedNewsMedia, newsBatchFormatIssues, newsFirstList, newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
+import {NEWS_BANNED_PHRASES, NEWS_CATEGORIES, NEWS_COVER_KINDS, countWord, isSelfHostedNewsMedia, newsBatchFormatIssues, newsFirstList, newsFormatIssues, newsFormatWarnings} from '../supabase/functions/_shared/news-format.ts'
 import {normalizeEditorial} from '../supabase/functions/_shared/editorial.ts'
 import {newsFieldsMatch} from '../src/lib/editorial.ts'
 import {validateNewsBatch, validateNewsPayload} from '../scripts/publish-news.mjs'
@@ -173,6 +173,18 @@ test('cover_credit_required and cover_kind: an official frame with a short credi
  for (const cover_credit of [undefined, 'A', 'Кадр: Anthropic', 'x'.repeat(41)]) rule('cover_credit_required', {...brief(), editorial: {...editorial, cover_credit}})
  for (const cover_kind of [undefined, 'slide', 'illustration']) rule('cover_kind', {...brief(), editorial: {...editorial, cover_kind}})
  for (const cover_kind of NEWS_COVER_KINDS) assert.ok(!codes({...brief(), editorial: {...editorial, cover_kind}}).includes('cover_kind'))
+})
+
+test('brand_template keeps an old OG cover honestly: accepted by the format, flagged as a warning', () => {
+ const editorial = {...brief().editorial, cover_kind: 'brand_template', cover_credit: 'OG CRE8R'}
+ assert.deepEqual(codes({...brief(), editorial}), [])
+ assert.deepEqual(newsFormatWarnings({...brief(), editorial}).map(warning => warning.code), ['cover_brand_template'])
+ assert.deepEqual(newsFormatWarnings(brief()), [], 'an official frame has no warning')
+ assert.equal(normalizeEditorial({kind: 'update', cover_kind: 'brand_template'}, {today: '2026-12-10'}).cover_kind, 'brand_template')
+ // The error for an unknown kind still asks for an official frame and does not offer the branded cover to new news.
+ const message = newsFormatIssues({...brief(), editorial: {...editorial, cover_kind: 'slide'}}).find(issue => issue.code === 'cover_kind').message
+ assert.match(message, /official_hero, official_screenshot, demo_frame, product_photo\./)
+ assert.match(message, /brand_template только у старых новостей/)
 })
 
 test('source_title_generic: one or two sources named by their publisher', () => {

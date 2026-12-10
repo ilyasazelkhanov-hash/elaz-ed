@@ -4,10 +4,10 @@
  * APIs, so the module runs in Edge Functions, Node and the browser bundle.
  * The standard itself is described in docs/editorial/NEWS-FORMAT.md.
  */
-import { NEWS_CATEGORIES, NEWS_COVER_KINDS, NEWS_FORMATS, fold, headingLabel, isGenericSourceTitle, newsFirstList, newsHeadings, proseLines } from './news-text.ts'
+import { NEWS_BRAND_COVER_KIND, NEWS_CATEGORIES, NEWS_COVER_KINDS, NEWS_FORMATS, fold, headingLabel, isGenericSourceTitle, newsFirstList, newsHeadings, proseLines } from './news-text.ts'
 import { readingWords } from './reading-time.ts'
 
-export { NEWS_CATEGORIES, NEWS_COVER_KINDS, NEWS_FORMATS, isGenericSourceTitle, newsFirstList, newsHeadings }
+export { NEWS_BRAND_COVER_KIND, NEWS_CATEGORIES, NEWS_COVER_KINDS, NEWS_FORMATS, isGenericSourceTitle, newsFirstList, newsHeadings }
 export type NewsFormat = typeof NEWS_FORMATS[number]
 export type NewsCategory = typeof NEWS_CATEGORIES[number]
 export type NewsCoverKind = typeof NEWS_COVER_KINDS[number]
@@ -204,7 +204,7 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
  const credit = str(editorial.cover_credit)
  if (credit.length < NEWS_FORMAT_LIMITS.coverCredit.min || credit.length > NEWS_FORMAT_LIMITS.coverCredit.max) add('cover_credit_required', 'editorial.cover_credit', `Укажи, чей кадр на обложке (${NEWS_FORMAT_LIMITS.coverCredit.min}-${NEWS_FORMAT_LIMITS.coverCredit.max} знаков), например «Google». Из него собирается подпись «Кадр: Google».`)
  else if (/^кадр(?:[\s:.]|$)/iu.test(credit)) add('cover_credit_required', 'editorial.cover_credit', 'В cover_credit только имя: слово «Кадр:» интерфейс добавит сам.')
- if (!NEWS_COVER_KINDS.includes(editorial.cover_kind as NewsCoverKind)) add('cover_kind', 'editorial.cover_kind', `Обложка должна быть официальным кадром: cover_kind = ${NEWS_COVER_KINDS.join(', ')}. Самодельные слайды с текстом не подходят.`)
+ if (!NEWS_COVER_KINDS.includes(editorial.cover_kind as NewsCoverKind)) add('cover_kind', 'editorial.cover_kind', `Обложка должна быть официальным кадром: cover_kind = ${NEWS_COVER_KINDS.filter(kind => kind !== NEWS_BRAND_COVER_KIND).join(', ')}. Самодельные слайды с текстом не подходят; ${NEWS_BRAND_COVER_KIND} только у старых новостей.`)
 
  const sources = Array.isArray(editorial.sources) ? editorial.sources.map(record) : []
  if (sources.length < NEWS_FORMAT_LIMITS.sources.min || sources.length > NEWS_FORMAT_LIMITS.sources.max) add('source_title_generic', 'editorial.sources', `Источников: ${sources.length}, нужно ${NEWS_FORMAT_LIMITS.sources.min}-${NEWS_FORMAT_LIMITS.sources.max}: первоисточник анонса и при необходимости ещё один.`)
@@ -215,6 +215,15 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
 
  if (!NEWS_CATEGORIES.includes(category as NewsCategory)) add('category_unknown', 'category', `Рубрика ${quote(category || 'пусто', 40)} вне списка: ${NEWS_CATEGORIES.map(item => `«${item}»`).join(', ')}.`)
  return issues
+}
+
+export interface NewsFormatWarning { code: 'cover_brand_template'; field: string; message: string; index?: number }
+/** Allowed, but worth fixing: the author sees these without the draft being rejected. */
+export function newsFormatWarnings(draft: NewsFormatDraft): NewsFormatWarning[] {
+ const editorial = record(draft.editorial)
+ return editorial.cover_kind === NEWS_BRAND_COVER_KIND
+  ? [{ code: 'cover_brand_template', field: 'editorial.cover_kind', message: 'Обложка это фирменный шаблон OG, а не кадр продукта. Подпись будет «Обложка: OG CRE8R». Когда найдётся официальный кадр, замени обложку и cover_kind.' }]
+  : []
 }
 
 /** In a batch of three or more, a shared non-standard heading set means the texts were written to a template. */

@@ -263,6 +263,10 @@ test('a news reader shows one source line, the event date in words and a clean b
  assert.doesNotMatch(html, /Кадр:/)
  assert.match(renderPost({ post: newsPost({ editorial: { cover_credit: 'Anthropic' } }) }), /<figcaption>Кадр: Anthropic<\/figcaption>/)
  assert.match(renderPost({ post: newsPost({ editorial: { cover_kind: 'official_hero', publisher: 'Anthropic' } }) }), /<figcaption>Кадр: Anthropic<\/figcaption>/)
+ // A rewritten old news keeps its branded OG slide: «Обложка», never «Кадр» of the publisher.
+ const branded = renderPost({ post: newsPost({ editorial: { cover_kind: 'brand_template', cover_credit: 'OG CRE8R', publisher: 'Anthropic' } }) })
+ assert.match(branded, /<figcaption>Обложка: OG CRE8R<\/figcaption>/)
+ assert.doesNotMatch(branded, /Кадр: Anthropic/)
  // A guide keeps its compact source footer.
  assert.match(renderPost({ post: { ...post, editorial: { kind: 'evergreen', sources: [{ title: 'Документация', url: 'https://example.org/docs' }] } } }), /\[Первоисточники\]/)
 })

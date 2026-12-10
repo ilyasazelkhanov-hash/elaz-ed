@@ -13,7 +13,7 @@ import {normalizeEditorial} from '../supabase/functions/_shared/editorial.ts'
 import {assertNoCourseOverlap,normalizedNewsText} from '../supabase/functions/_shared/news-policy.ts'
 import {validateGifImage} from './lib/gif-image.mjs'
 import {isGifCoverUrl} from '../supabase/functions/_shared/cover-media.ts'
-import {countWord,isSelfHostedNewsMedia,newsBatchFormatIssues,newsBodyImages,newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
+import {NEWS_BRAND_COVER_KIND,countWord,isSelfHostedNewsMedia,newsBatchFormatIssues,newsBodyImages,newsFormatIssues} from '../supabase/functions/_shared/news-format.ts'
 import {newsTelegramPost} from '../supabase/functions/_shared/news.ts'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -190,7 +190,7 @@ const previewBot={username:'preview_bot',main_app:true}
 export function telegramPreview(article){
  return newsTelegramPost({...article,id:1},previewBot).text
 }
-function telegramPreviewIssues(article){
+export function telegramPreviewIssues(article){
  const text=telegramPreview(article),visible=text.replace(/<[^>]+>/g,'')
  const problems=[
   text.length>1024&&`${countWord(text.length,['знак','знака','знаков'])}, подпись к фото вмещает 1024`,
@@ -199,7 +199,9 @@ function telegramPreviewIssues(article){
  ].filter(Boolean)
  return problems.length?[{code:'telegram_preview',field:'body',message:`Пост в канал: ${problems.join(', ')}.`}]:[]
 }
-const articleIssues=article=>[...newsFormatIssues(article),...telegramPreviewIssues(article)]
+// The branded OG cover is kept only on news rewritten after NEWS v2 (scripts/news-rewrite.mjs); new news needs an official frame.
+const brandCoverIssues=article=>article.editorial?.cover_kind===NEWS_BRAND_COVER_KIND?[{code:'cover_brand_template',field:'editorial.cover_kind',message:'Фирменная обложка OG допустима только у уже опубликованных новостей. Для новой новости нужен официальный кадр анонса.'}]:[]
+const articleIssues=article=>[...newsFormatIssues(article),...brandCoverIssues(article),...telegramPreviewIssues(article)]
 export function validateNewsPayload(value,{now=new Date(),checkFormat=true}={}) {
  if(!value||typeof value!=='object'||Array.isArray(value))fail('payload_object')
  const allowed=new Set(['title','subtitle','body','category','minutes','event_on','editorial','emoji','gradient','cover_url','kind','course_id','news_eligible','published'])

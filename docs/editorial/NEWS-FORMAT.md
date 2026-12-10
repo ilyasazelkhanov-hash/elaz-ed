@@ -81,6 +81,7 @@
 - Исходный адрес кадра в `editorial.cover_source_url`, а в `cover_url` наша копия: `https://elaz-ed.vercel.app/news/...` или Storage `news-media/<дата>/<slug>.<ext>`. Пока загрузка в Storage не автоматизирована, чужой CDN не блокирует публикацию, но dry run предупреждает `cover_not_self_hosted`.
 - Запрещено: самодельные слайды с текстом и дисклеймерами (как обложки пакета 16 ноября из `content/news-assets/2026-11-16/render.py`), повтор заголовка на картинке, стоковые фото, придуманный интерфейс, кадр другого продукта.
 - Если официального кадра нет и сделать свой скриншот работающей функции нельзя, не публикуй новость и сообщи о пробеле.
+- `brand_template`: фирменная обложка OG CRE8R. Только у новостей, опубликованных до NEWS v2 и переписанных через `scripts/news-rewrite.mjs` (слайды 16 ноября), с `cover_credit` = `OG CRE8R`. Ридер подписывает её «Обложка: OG CRE8R», а не «Кадр». Для новой новости `scripts/publish-news.mjs` останавливает публикацию с кодом `cover_brand_template`.
 
 ### Картинки в тексте
 
@@ -167,6 +168,7 @@
 | `format_inline_image` | explainer: 1-3 картинки, brief: не больше одной; alt от 15 знаков, подпись «Кадр: X», https | news-format | ошибка |
 | `cover_credit_required` | `editorial.cover_credit` 2-40 знаков, без слова «Кадр» | news-format | ошибка |
 | `cover_kind` | `editorial.cover_kind` из списка раздела 4 | news-format | ошибка |
+| `cover_brand_template` | фирменная обложка OG только у переписанных старых новостей | publish-news (ошибка), news-format (предупреждение) | ошибка для новой новости |
 | `source_title_generic` | 1-2 источника, название это издатель | news-format | ошибка |
 | `category_unknown` | рубрика из раздела 8 | news-format | ошибка |
 | `batch_template` | в пакете от трёх новостей не больше половины текстов повторяют один набор своих подзаголовков | news-format | ошибка |

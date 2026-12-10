@@ -4,7 +4,13 @@
  * pull the whole validator and the editorial normalizer.
  */
 export const NEWS_FORMATS = ['brief', 'explainer'] as const
-export const NEWS_COVER_KINDS = ['official_hero', 'official_screenshot', 'demo_frame', 'product_photo'] as const
+/**
+ * brand_template is the OG CRE8R branded cover of news published before NEWS v2 (the 16 November slides).
+ * The format accepts it so a rewrite keeps the old cover honestly labelled; a new publication still needs
+ * an official frame (publish-news.mjs stops it with cover_brand_template).
+ */
+export const NEWS_COVER_KINDS = ['official_hero', 'official_screenshot', 'demo_frame', 'product_photo', 'brand_template'] as const
+export const NEWS_BRAND_COVER_KIND = 'brand_template'
 /** Closed list of news categories (rubrics). Guides and tutorials are not news. The feed shows them first. */
 export const NEWS_CATEGORIES = ['Модели', 'Контент и визуалы', 'Код и агенты', 'Работа и команды', 'Исследования'] as const
 
