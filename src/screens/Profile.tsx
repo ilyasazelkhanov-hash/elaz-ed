@@ -47,7 +47,8 @@ export function Profile() {
   const saved = useSavedPosts(me.id)
   const read = useReadPosts(me.id)
   const followed = useFollowedTopics(me.id)
-  const unread = updateSummary(feed, read).unread
+  // «Ещё почитать» opens unread news, so it counts news only.
+  const unread = updateSummary(feed, read, Date.now(), 'news').unread
 
   const invite = () => {
     const link = appLink()

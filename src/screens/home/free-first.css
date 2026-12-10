@@ -35,3 +35,46 @@
 .reader-filter-disclosure[open] { border-bottom:1px solid var(--color-line); }
 .reader-filter-disclosure > summary:focus-visible, .course-discovery summary:focus-visible { outline:2px solid var(--color-violet); outline-offset:2px; border-radius:8px; }
 
+
+/* News v2 feed: one hero per day, compact rows, the whole card opens the article. */
+.news-day { margin: 4px 2px 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-mute); }
+.news-card { position: relative; overflow: hidden; border: 1px solid var(--color-line); border-radius: 22px; background: var(--color-card); transition: border-color 180ms ease; }
+.news-card:focus-within { border-color: var(--color-violet); }
+.news-card-open { display: block; width: 100%; min-width: 0; text-align: left; color: inherit; }
+.news-card-open > span, .news-card-body > span, .news-card-row-text > span { display: block; }
+.news-card-cover, .news-card-cover-space { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.news-card-cover { overflow: hidden; background: var(--color-card2); }
+.news-card-cover img, .news-card-cover [data-gif-cover], .news-card-thumb img, .news-card-thumb [data-gif-cover] { display: block; width: 100%; height: 100%; object-fit: cover; }
+.news-card-body { padding: 4px 16px 16px; }
+.news-card-hero .news-card-meta { min-height: 44px; padding-right: 44px; }
+.news-card-meta { display: flex !important; align-items: center; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--color-mute); }
+.news-card-body > .news-card-pick, .news-card-row-text > .news-card-pick { display: inline-block; align-self: flex-start; margin-top: 8px; }
+.news-card-pick { flex-shrink: 0; border: 1px solid color-mix(in srgb, var(--color-violet) 45%, transparent); border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; color: var(--color-violet); white-space: nowrap; }
+.news-card-title { font-size: 15px; font-weight: 650; line-height: 1.35; letter-spacing: -.01em; color: var(--color-ink); overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.news-card-title-hero { font-size: 18px; line-height: 1.3; -webkit-line-clamp: 4; }
+.news-card-lead { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--color-mute); display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.news-card[data-read] .news-card-title { color: var(--color-mute); font-weight: 600; }
+.news-card-hero-actions { position: absolute; inset: 0 0 auto; display: block; pointer-events: none; }
+.news-card-hero-actions .news-card-save { pointer-events: auto; }
+.news-card-save { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; color: var(--color-violet); }
+.news-card-row { display: flex; align-items: flex-start; }
+.news-card-row-open { display: flex !important; flex: 1; gap: 12px; padding: 10px 0 10px 10px; }
+.news-card-row > .news-card-save { margin: 4px 2px 0 0; }
+.news-card-thumb { position: relative; width: 92px; height: 92px; flex-shrink: 0; overflow: hidden; border-radius: 15px; background: var(--color-card2); }
+.news-card-row-text { display: flex !important; min-width: 0; flex: 1; flex-direction: column; gap: 5px; padding-top: 3px; }
+.news-cover-fallback { position: relative; display: grid; width: 100%; height: 100%; place-items: center; overflow: hidden; background: var(--color-card2); }
+.news-cover-fallback-tint { position: absolute; inset: 0; opacity: .32; }
+.news-cover-fallback-emoji { position: relative; font-size: 44px; line-height: 1; }
+.news-cover-fallback[data-size='thumb'] .news-cover-fallback-emoji { font-size: 34px; }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+ .news-card:hover { border-color: color-mix(in srgb, var(--color-violet) 35%, var(--color-line)); }
+}
+@media (prefers-reduced-motion:reduce) { .news-card { transition: none !important; } }
+
+/* News reader: the cover, a single source line and calm headings inside a short news item. */
+.prose-ed.prose-news h1, .prose-ed.prose-news h2, .prose-ed.prose-news h3 { font-family: var(--font-sans); font-weight: 700; letter-spacing: -.01em; line-height: 1.35; }
+.prose-ed.prose-news h1 { font-size: 18px; }
+.prose-ed.prose-news h2 { font-size: 16px; margin-top: 1.5em; }
+.prose-ed.prose-news h3 { font-size: 15px; margin-top: 1.3em; }
+/* An opaque card surface: small violet text on a violet tint is below 4.5:1 in the light theme (DESIGN.md). */
+.news-practice { border: 1px solid color-mix(in srgb, var(--color-violet) 40%, var(--color-line)); border-radius: 22px; background: var(--color-card); padding: 18px; }
