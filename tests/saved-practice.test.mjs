@@ -59,7 +59,9 @@ test('actual shelf renders bounded copy, honest status and an explicit accessibl
  try{
   const {SavedPracticeShelf}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
   const html=renderToStaticMarkup(createElement(SavedPracticeShelf,{scope:'live:1'}))
-  assert.match(html,/Мои бесплатные работы/);assert.match(html,/Без синхронизации/);assert.match(html,/не подтверждённые навыки/)
+  assert.match(html,/Мои бесплатные работы/);assert.match(html,/на этом устройстве, без синхронизации/);assert.match(html,/не подтверждённые навыки/)
+  // Полка OG не говорит про Academy и браузер: в Telegram это устройство, а портфолио Academy другой продукт.
+  assert.doesNotMatch(source,/Academy|браузер/)
   assert.match(html,/Самопроверка выполнена/);assert.match(html,/aria-label="Удалить работу/)
   assert.doesNotMatch(html,/Мой текст/)
   assert.match(source,/pending===item.id/);assert.match(source,/Да, удалить/);assert.match(source,/Отмена/)
