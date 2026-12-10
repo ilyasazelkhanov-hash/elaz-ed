@@ -150,3 +150,30 @@ test('the migration only adds: no drop, no change of users, events or earlier fu
  assert.match(sql, /schema:og-acquisition-v1/)
  assert.doesNotMatch(sql, /\b(ip|user_agent|utm_|fbclid)\b/i)
 })
+
+test('the SQL recipes of the tracking plan and the activation guide run on the real schema', async t => {
+ const db = await schema(t)
+ const doc = name => readFile(new URL('../docs/' + name, import.meta.url), 'utf8')
+ const blocks = text => [...text.matchAll(/```sql\n([\s\S]*?)```/g)].map(match => match[1].replace(/^ {3}/gm, ''))
+ const [insert] = blocks(await doc('ACTIVATION.md'))
+ await db.exec(insert)
+ assert.equal((await one(db, "select route from ad_links where code = '3fa1'")).route, 'g_warmup')
+ await db.exec(`insert into users(id, created_at) values (1, '2026-12-16'), (2, '2026-12-16'), (3, '2026-12-17');
+  insert into acquisition(user_id, first_tag, first_code, first_route, first_seen_at, gate_seen_at, subscribed_at) values
+   (1, 'ig', '3fa1', 'g_warmup', '2026-12-16', '2026-12-16', '2026-12-16 01:00'),
+   (2, 'ig', '3fa1', 'g_warmup', '2026-12-16', '2026-12-16', null),
+   (3, 'tg', null, '', '2026-12-17', null, '2026-12-17');
+  insert into bot_contacts(user_id, first_tag, first_code, route_kind, started_at, starts) values (1, 'ig', '3fa1', 'warmup', '2026-12-16', 2), (9, 'ig', '3fa1', 'warmup', '2026-12-16', 1);
+  insert into events(user_id, name, props, created_at) values (1, 'warmup_finish', '{"score":4,"total":5}', '2026-12-16 02:00'), (1, 'gate', '{"tag":"ig","code":"3fa1"}', '2026-12-16'), (1, 'gate_pass', '{"tag":"ig","code":"3fa1"}', '2026-12-16 01:00');
+  insert into courses(id, title, published) overriding system value values (1, 'Course', true);
+  insert into payments(user_id, course_id, stars, charge_id, created_at) values (1, 1, 100, 'c1', '2026-12-18');`)
+ const [funnel, bot, gate] = blocks(await doc('analytics/TRACKING-PLAN.md'))
+ assert.ok(funnel && bot && gate, 'three recipes')
+ const rows = (await db.query(funnel)).rows
+ assert.deepEqual(rows.map(row => ({ ...row })), [
+  { source: '3fa1', new_users: 2, saw_gate: 2, passed_gate: 1, activated_7d: 1, buyers: 1 },
+  { source: 'tg', new_users: 1, saw_gate: 0, passed_gate: 0, activated_7d: 0, buyers: 0 },
+ ])
+ assert.deepEqual((await db.query(bot)).rows.map(row => ({ ...row })), [{ source: '3fa1', bot_starts: 2, start_presses: 3, opened_app: 1 }])
+ assert.deepEqual((await db.query(gate)).rows.map(row => [row.name, row.events]), [['gate', 1], ['gate_pass', 1]])
+})

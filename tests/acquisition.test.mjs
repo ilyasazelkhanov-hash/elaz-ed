@@ -180,3 +180,41 @@ test('the free start passes the warmup its entry: a g_warmup link counts as an e
  assert.match(source, /guideId===WARMUP_ID && isWarmupStartParam\(startParam\)/)
  assert.match(source, /<Warmup scope=\{scope\} source=\{source\}/)
 })
+
+const repo = new URL('../', import.meta.url)
+const DOCS = ['docs/ACTIVATION.md', 'docs/analytics/TRACKING-PLAN.md']
+
+test('the activation guide and the tracking plan exist and every link leads to an existing file', async () => {
+ const { existsSync } = await import('node:fs')
+ for (const doc of DOCS) {
+  const at = new URL(doc, repo), text = await readFile(at, 'utf8')
+  assert.doesNotMatch(text, /[–—]/, `${doc}: no long or middle dash`)
+  const links = [...text.matchAll(/\]\(([^)\s]+)\)/g)].map(match => match[1]).filter(link => !/^(?:https?:|mailto:|#)/.test(link))
+  assert.ok(links.length > 5, `${doc} links to the code it describes`)
+  for (const link of links) assert.ok(existsSync(new URL(link.split('#')[0], at)), `${doc}: ${link}`)
+  const paths = [...text.matchAll(/`((?:src|supabase|scripts|public|tests|docs|content)\/[^`\s]+\.(?:ts|tsx|js|mjs|cjs|sql|md|json))`/g)].map(match => match[1])
+  for (const path of paths) assert.ok(existsSync(new URL(path, repo)), `${doc}: ${path}`)
+ }
+})
+
+test('the tracking plan describes every event the code can write', async () => {
+ const plan = await readFile(new URL('docs/analytics/TRACKING-PLAN.md', repo), 'utf8')
+ const described = new Set([...plan.matchAll(/`([a-z_]+)`/g)].map(match => match[1]))
+ const client = await import('../src/lib/discovery-events.ts')
+ const api = await readFile(new URL('supabase/functions/api/index.ts', repo), 'utf8')
+ const legacy = JSON.parse(/const CLIENT_EVENTS = (\[[^\]]+\])/.exec(api)[1].replaceAll("'", '"'))
+ const server = [...api.matchAll(/logEvent\([^,]+, '([a-z_]+)'/g)].map(match => match[1])
+ const sql = await readFile(new URL('supabase/migrations/20261210143500_og_acquisition.sql', repo), 'utf8')
+ const database = [...sql.matchAll(/insert into public\.events \(user_id, name, props\) values \(p_user, '([a-z_]+)'/g)].map(match => match[1])
+ assert.deepEqual([...new Set(database)].sort(), ['gate', 'gate_pass'])
+ for (const name of [...client.discoveryEventNames, ...client.lockedEventNames, ...client.serverOnlyEventNames, ...legacy, ...server, ...database, 'lesson_done', 'story_done']) {
+  assert.ok(described.has(name), `docs/analytics/TRACKING-PLAN.md has no row for ${name}`)
+ }
+})
+
+test('every source from the shared tag list has a readable name in the admin report', async () => {
+ const { ENTRY_SOURCES } = await import('../src/lib/entry-source.ts')
+ const screen = await readFile(new URL('src/screens/Analytics.tsx', repo), 'utf8')
+ const labels = /const DISCOVERY_SOURCE: Record<string,string> = \{([\s\S]*?)\n\}/.exec(screen)[1]
+ for (const source of [...Object.values(ENTRY_SOURCES), 'unknown']) assert.match(labels, new RegExp(`\\b${source}:'[^']+'`), source)
+})

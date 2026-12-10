@@ -179,6 +179,7 @@ const DISCOVERY_SOURCE: Record<string,string> = {
   telegram_guide:'Telegram: упражнение',blog:'Блог',post:'Публикация',course:'Курс',
   telegram_post:'Telegram: публикация',telegram_course:'Telegram: курс',
   instagram:'Instagram',telegram_channel:'Telegram: канал',author_page:'Страница автора',youtube:'YouTube',tiktok:'TikTok',
+  facebook:'Facebook',telegram_ads:'Telegram Ads',unknown:'Незнакомая метка',
 }
 
 /** Pure presentation: no legacy values or demo conversions stand in for missing telemetry. */
