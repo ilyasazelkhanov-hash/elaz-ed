@@ -183,7 +183,7 @@ test('ordinary OG completion is explicitly reading, not a verified project, and 
  const h=setup(), lesson=h.practice('/og-practice/foundations/one')
  lesson.render(); await settle(); const tree=lesson.render(), text=JSON.stringify(tree)
  assert.ok(text.includes('Отметить ознакомление'))
- assert.ok(text.includes('без проверки работы'))
+ assert.ok(text.includes('работу она не проверяет'))
  assert.ok(!text.includes('Готово на практике?'))
  assert.equal(tree.props.userId,'live:7')
  const finish=find(tree,node=>node.type==='Tap' && node.props.disabled===false).props.onClick

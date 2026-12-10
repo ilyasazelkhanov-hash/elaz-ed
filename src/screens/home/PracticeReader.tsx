@@ -25,6 +25,15 @@ export type PracticeReaderProps = {
 }
 
 const READER_NAV_INSET = 76
+/** Room for the sticky reading progress above a step title. */
+const STEP_INSET = 34
+/** Scrolls only the reader's own scroller: scrollIntoView would also move the fixed app shell. */
+function scrollToStep(node: HTMLElement | null | undefined) {
+ if (!node) return
+ const scroller = node.closest<HTMLElement>('.scroll')
+ if (!scroller) { node.scrollIntoView({block: 'start'}); return }
+ scroller.scrollTo({top: scroller.scrollTop + node.getBoundingClientRect().top - scroller.getBoundingClientRect().top - STEP_INSET})
+}
 const PUBLISHED_PRACTICE = '\n\n## Дополнительная практика\n\n'
 /** Only for a lesson whose text has no «Критерии готовности»: the old common checklist. */
 const FALLBACK_CRITERIA = ['Результат отвечает заданию и его ограничениям.', 'Факты и источники проверены, неподтверждённое отмечено.', 'Я могу объяснить своё решение и повторить его на другом примере.']
@@ -73,16 +82,41 @@ function Reader({course, lesson, index, total, userId, children, resumeStep, onS
  }
  const jump = (step: PracticeStep) => {
   reach(step)
-  sections.current[step]?.scrollIntoView({block: 'start'})
+  scrollToStep(sections.current[step])
  }
- // Resume where the learner stopped, then follow the step that crosses the upper third of the screen.
+ // Resume where the learner stopped. Markdown and the verified interaction arrive after the first frame and
+ // push the step down, so the scroll repeats until nothing above is loading and the position holds still,
+ // for at most five seconds.
+ // Any touch, wheel or key from the learner ends it at once.
  useEffect(() => {
-  const target = restoring.current && resumeStep ? sections.current[resumeStep] : null
-  let frame = 0
-  if (target) frame = requestAnimationFrame(() => { target.scrollIntoView({block: 'start'}); frame = requestAnimationFrame(() => { restoring.current = false }) })
-  else restoring.current = false
-  const stop = () => { if (frame) cancelAnimationFrame(frame) }
-  if (typeof IntersectionObserver !== 'function') return stop
+  if (!restoring.current || !resumeStep) { restoring.current = false; return }
+  let frame = 0, stable = 0, last = NaN
+  const started = Date.now()
+  const finish = () => {
+   restoring.current = false
+   if (frame) cancelAnimationFrame(frame)
+   frame = 0
+   for (const name of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.removeEventListener(name, finish)
+  }
+  const settle = () => {
+   const target = sections.current[resumeStep]
+   if (target) {
+    scrollToStep(target)
+    const top = target.getBoundingClientRect().top
+    const loading = !!target.closest('[data-og-lesson]')?.querySelector('.skeleton')
+    stable = !loading && Math.abs(top - last) < 1 ? stable + 1 : 0
+    last = top
+   }
+   if (stable >= 12 || Date.now() - started > 5000) { finish(); return }
+   frame = requestAnimationFrame(settle)
+  }
+  for (const name of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(name, finish, {passive: true})
+  frame = requestAnimationFrame(settle)
+  return finish
+ }, [])
+ // Then follow the step that crosses the upper third of the screen.
+ useEffect(() => {
+  if (typeof IntersectionObserver !== 'function') return
   const observer = new IntersectionObserver(entries => {
    if (restoring.current) return
    const entry = entries.find(item => item.isIntersecting)
@@ -90,7 +124,7 @@ function Reader({course, lesson, index, total, userId, children, resumeStep, onS
    if (step && (practiceSteps as readonly string[]).includes(step)) reach(step as PracticeStep)
   }, {rootMargin: '-25% 0px -65% 0px'})
   for (const step of practiceSteps) { const node = sections.current[step]; if (node) observer.observe(node) }
-  return () => { stop(); observer.disconnect() }
+  return () => observer.disconnect()
  }, [stepKey])
  const active = current && steps.includes(current) ? current : steps[0]
  const body = (step: PracticeStep): ReactNode => {

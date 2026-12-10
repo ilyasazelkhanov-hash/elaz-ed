@@ -146,7 +146,7 @@ test('the FAQ file has the five agreed questions, no owner placeholders on scree
  assert.deepEqual(faq.items.map(item => item.id), ['result', 'not-for', 'time', 'review', 'refund'])
  for (const course of practice.ogPracticeCourses) for (const item of coursePage.practiceFaq(course)) {
   assert.doesNotMatch(item.answer, /\{\w+\}|ЗАПОЛНИТЬ/, `${course.key}/${item.id}`)
-  assert.doesNotMatch(item.question + item.answer, /[–—]/)
+  assert.doesNotMatch(item.question + item.answer, /[\u2013\u2014]/)
  }
  assert.match(faq.review, /Владелец утверждает/)
 })
@@ -159,7 +159,7 @@ test('the end of the trial lesson names the next lesson and offers the price; a 
  const end = nodes(reader.props.children).find(node => node.props?.['data-trial-end'])
  assert.ok(end)
  assert.equal(text(nodes(end).find(node => node.props?.['data-trial-next'])), `Дальше: урок 2 · ${h.second.title.replace(/^\d+\.\s*/, '')} · ${h.second.minutes} мин`)
- assert.match(text(end), /^Бесплатный пробный урокСейчас: пробный урок «/)
+ assert.match(text(end), /^Бесплатный пробный урокВ этом уроке: составишь бриф\./)
  assert.ok(nodes(end).some(node => node.type?.name === 'CoursePrice'))
  assert.ok(nodes(end).some(node => node.type?.name === 'CoursePaymentAction'))
  assert.ok(reader.props.onStep && reader.props.resumeStep === undefined)

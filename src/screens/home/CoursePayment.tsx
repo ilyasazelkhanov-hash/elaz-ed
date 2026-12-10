@@ -124,9 +124,9 @@ export function PriceNote({stars}: {stars: number}) {
 /** Price plaque for course cards and the program header: the current price, the regular one struck out during a discount, and the friends option. */
 export function CoursePrice({course, className = ''}: {course: Course | null; className?: string}) {
  const offer = practiceOffer(course)
- if (!course || course.access || offer.stars === null) return offer.available && !course?.access ? <span className={'inline-flex rounded-full bg-card2 px-3 py-1 text-sm font-semibold text-ink '+className} data-course-price>{offer.label}</span> : null
+ if (!course || course.access || offer.stars === null) return offer.available && !course?.access ? <span className={'inline-flex rounded-xl bg-card2 px-3 py-1 text-sm font-semibold text-ink '+className} data-course-price>{offer.label}</span> : null
  const {discount} = offer
- return <span className={'inline-flex flex-wrap items-baseline gap-x-1.5 rounded-full bg-card2 px-3 py-1 text-sm font-semibold text-ink '+className} data-course-price={discount ? 'discount' : 'regular'}>
+ return <span className={'inline-flex flex-wrap items-baseline gap-x-1.5 rounded-xl bg-card2 px-3 py-1 text-sm font-semibold text-ink '+className} data-course-price={discount ? 'discount' : 'regular'}>
   {discount && <><span className="sr-only">Обычная цена </span><s className="font-normal text-mute">{discount.regular} ⭐</s><span className="sr-only">, сейчас </span></>}
   <span className="whitespace-nowrap">{offer.stars} ⭐</span>
   {discount?.until && <span className="font-normal text-mute">до {discount.until}</span>}

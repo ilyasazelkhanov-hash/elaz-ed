@@ -68,7 +68,8 @@
 .og-reader-steps button[aria-current=step]{border-color:var(--color-violet);background:var(--color-violet);color:var(--color-on-violet)}
 .og-reader-steps button[aria-current=step] span{background:var(--color-on-violet);color:var(--color-violet)}
 .og-reader-steps button:focus-visible,.og-reader-answer-toggle:focus-visible{outline:2px solid var(--color-violet);outline-offset:3px}
-.og-reader-step{margin-top:24px;scroll-margin-top:12px}
+.og-reader-step{margin-top:24px;scroll-margin-top:34px}
+.og-reader-stepped .og-reader-content .prose-ed>:first-child{margin-top:0}
 .og-reader-step-title{display:flex;flex-direction:column;gap:4px;margin:0 4px 12px;font-family:var(--font-display);font-size:20px;font-weight:600;line-height:1.2}
 .og-reader-step-title span{font-family:var(--font-sans);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--color-violet)}
 .og-reader-stepped .og-reader-step .og-reader-content{border-radius:21px;padding-top:20px;padding-bottom:22px}
