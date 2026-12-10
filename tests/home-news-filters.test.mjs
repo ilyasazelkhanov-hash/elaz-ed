@@ -56,6 +56,9 @@ async function feedPresentation() {
   toggleFollowedTopic() {}, toggleSavedPost() {}, track(name, props, id) { state.tracked.push({ name, props, id }) },
   Tap: ({ children, onClick, feedback, ...props }) => { state.clicks.push({ ...props, onClick, children }); return createElement('button', props, children) },
  }
+ // Focus moves after the next frame; the harness records the scheduled callbacks.
+ state.frames = []
+ globalThis.requestAnimationFrame = callback => state.frames.push(callback)
  const { Feed } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}#fixture-${++feedHarnessId}`)
  return { state, render: (lessons, compact = true) => { state.clicks = []; state.covers = []; return renderToStaticMarkup(createElement(Feed, { lessons, compact })) } }
 }
@@ -198,6 +201,12 @@ test('archive rubric chips collapse only known duplicate categories, keep NEWS v
  assert.equal(articles(html), 1)
  state.clicks.find(button => button['aria-label'] === 'Сбросить выбранные фильтры').onClick()
  assert.equal(state.view.category, 'Все'); assert.equal(state.view.section, 'news')
+ // «Сбросить» disappears with the selection, so focus returns to the chosen segment instead of the page body.
+ assert.equal(state.frames.length, 1)
+ state.frames[0]()
+ const source = await readFile(new URL('../src/screens/home/Feed.tsx', import.meta.url), 'utf8')
+ assert.match(source, /<div ref=\{segments\} className="reader-filter-tabs mb-3" role="group" aria-label="Раздел ленты">/)
+ assert.match(source, /segments\.current\?\.querySelector<HTMLElement>\('\[aria-pressed="true"\]'\)\?\.focus\(\{ preventScroll: true \}\)/)
 })
 
 test('search opens from the icon, filters loaded cards by title, lead and publisher and resets with the selection', async () => {

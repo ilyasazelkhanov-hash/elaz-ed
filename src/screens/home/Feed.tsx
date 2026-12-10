@@ -144,7 +144,12 @@ export function Feed({ lessons, scroller, compact = false }: { lessons: Card[]; 
     setHomeWindow({ key: selectionKey, count: visibleLimit + 3 })
     if (ordered.length <= visibleLimit) void remote.load(true)
   }
-  const reset = () => set({ ...defaultBlogView, section })
+  const segments = useRef<HTMLDivElement>(null)
+  // «Сбросить» disappears with the selection: keep keyboard and screen reader focus on the chosen segment.
+  const reset = () => {
+    set({ ...defaultBlogView, section })
+    if (!compact) requestAnimationFrame(() => segments.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true }))
+  }
   const open = (card: Card, kind: 'hero' | 'row') => {
     useNewsQueue.getState().set(ordered)
     track('news_open', { source: compact ? 'home' : 'blog', position: ordered.indexOf(card) + 1, card: kind, section: compact ? newsSectionOf(card) : section }, card.id)
@@ -171,7 +176,7 @@ export function Feed({ lessons, scroller, compact = false }: { lessons: Card[]; 
   const renderCard = (card: Card, hero: boolean) => hero ? <NewsHeroCard key={card.id} card={card} onOpen={open}/> : <NewsRowCard key={card.id} card={card} onOpen={open}/>
   return <section aria-label={compact ? 'Последние новости' : 'Лента новостей'}>
     {searching && <label className="mb-3 flex min-h-12 items-center gap-3 rounded-2xl border border-line bg-card px-4"><Search size={18} className="shrink-0 text-mute" aria-hidden="true"/><input id="news-search" type="search" aria-label="Поиск в новостях" placeholder="Название, тема или издатель" className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none" value={query} onChange={e => set({ query: e.target.value })}/>{query && <Tap aria-label="Очистить поиск" onClick={() => set({ query: '' })} className="grid h-11 w-11 shrink-0 place-items-center"><X size={17}/></Tap>}</label>}
-    {!compact && <div className="reader-filter-tabs mb-3" role="group" aria-label="Раздел ленты">{sections.map(([id, label]) => <Tap key={id} aria-pressed={section === id} onClick={() => set({ section: id, category: 'Все' })}>{label}</Tap>)}</div>}
+    {!compact && <div ref={segments} className="reader-filter-tabs mb-3" role="group" aria-label="Раздел ленты">{sections.map(([id, label]) => <Tap key={id} aria-pressed={section === id} onClick={() => set({ section: id, category: 'Все' })}>{label}</Tap>)}</div>}
     {!compact && (categories.length > 2 || category !== 'Все') && <div className="no-bar -mx-5 mb-3 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Рубрики">{categories.map(item => <Tap key={item} aria-pressed={selectedCategory === item} onClick={() => set({ category: item })} className={`min-h-11 shrink-0 rounded-full border px-4 text-sm ${selectedCategory === item ? 'border-violet bg-violet text-on-violet' : 'border-line bg-card text-mute'}`}>{item}</Tap>)}</div>}
     {activeFilters && <div className="mb-3 flex items-center justify-between gap-2"><p className="min-w-0 break-words text-xs text-mute" role="status">{filterSummary}</p><Tap onClick={reset} aria-label="Сбросить выбранные фильтры" className="min-h-11 shrink-0 px-2 text-xs font-semibold text-violet">Сбросить</Tap></div>}
     {!compact && currentTopic && <div className="mb-3 rounded-2xl border border-line bg-card p-4"><p className="text-sm leading-relaxed text-mute">{currentTopic.beginner}</p><Tap aria-pressed={followed.includes(currentTopic.id)} onClick={() => { if (me) toggleFollowedTopic(me.id, currentTopic.id) }} className="mt-2 flex min-h-11 items-center gap-1.5 text-sm font-semibold text-violet">{followed.includes(currentTopic.id) ? <Check size={16}/> : <Plus size={16}/>}{followed.includes(currentTopic.id) ? 'В моих темах' : 'Добавить в мои темы'}</Tap></div>}
