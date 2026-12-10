@@ -35,13 +35,13 @@ test('the author page carries a complete link preview and one canonical address'
 
 test('the page works without JavaScript, links only to known addresses and follows the copy rules', () => {
  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
- // The scene module left the live page on 10 December 2026: the first screen speaks to teams, not to learners.
+ // 10 December 2026: the page became a one-offer landing for teams. The learner scene and the brief form left it,
+ // the only script of its own shows the phone dock with the same single action.
  assert.equal(scripts.length, 3)
  assert.match(scripts[0][1], /type="application\/ld\+json"/)
  assert.equal(scripts[1][1], ' defer src="/entry-source.js" data-default="me"'); assert.equal(scripts[1][2], '')
- assert.deepEqual(scripts.slice(2).map(script => script[1]), [' defer src="/expert/brief.js"'])
- assert.match(html, /<form class="card" data-og-brief[^>]+ hidden>/)
- assert.doesNotMatch(html, /data-og-scene/)
+ assert.deepEqual(scripts.slice(2).map(script => script[1]), [' defer src="/expert/dock.js"'])
+ assert.doesNotMatch(html, /data-og-scene|data-og-brief/)
  const data = JSON.parse(scripts[0][2])
  assert.equal(data['@type'], 'ProfilePage'); assert.equal(data.mainEntity['@type'], 'Person'); assert.equal(data.mainEntity.name, content.name)
  for (const link of data.mainEntity.sameAs ?? []) assert.match(link, /^https:\/\/t\.me\/(?:OGCRE8R|elazart)$/)
@@ -66,23 +66,32 @@ test('the page works without JavaScript, links only to known addresses and follo
  assert.ok(html.includes(`<p class="note">${content.note}</p>`))
 })
 
-test('both buttons repeat after the content', () => {
- const withoutStudio = buildExpertPage({...content, modules: []}, {siteUrl: SITE})
- const buttons = [...withoutStudio.matchAll(/<a class="btn (main|alt)" href="([^"]+)"/g)].map(match => `${match[1]} ${match[2]}`)
- assert.deepEqual(buttons, [`main ${content.primary.href}`, `alt ${content.secondary.href}`, `main ${content.primary.href}`, `alt ${content.secondary.href}`])
+test('one action: the main button repeats in the hero, the final block and the phone dock, the learner link stays secondary', () => {
+ const buttons = [...html.matchAll(/<a class="btn main[^"]*" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(match => `${match[1]} ${match[2]}`)
+ assert.deepEqual(buttons, Array(3).fill(`${content.primary.href} ${content.primary.label}`))
+ assert.doesNotMatch(html, /class="btn alt"/)
+ assert.equal((html.match(new RegExp(`href="${content.secondary.href}"`, 'g')) ?? []).length, 1)
+ assert.match(html, /<div class="xp-dock" data-xp-dock hidden>/)
+ assert.equal((html.match(/data-xp-cta/g) ?? []).length, 2)
+ // The first screen: offer, explanation, button, then the example of a pilot goal, marked as an example.
+ const hero = html.slice(html.indexOf('<header class="xp-hero">'), html.indexOf('</header>'))
+ assert.ok(hero.indexOf('<h1>') < hero.indexOf('data-xp-cta') && hero.indexOf('data-xp-cta') < hero.indexOf('xp-plan'))
+ assert.match(hero, /Пример/)
+ for (const offer of content.offers) assert.ok(html.includes(`<span class="xp-term">${offer.term}</span>`))
+ assert.doesNotMatch(visible(html), /₸|\$|руб/, 'prices are discussed in person')
 })
 
 test('cases appear only when the content file lists them, and nothing is shown for an empty list', () => {
  const without = buildExpertPage({...content, cases: []}, {siteUrl: SITE})
- assert.ok(!without.includes(`<h2>${content.casesTitle}</h2>`))
+ assert.ok(!without.includes(`>${content.casesTitle}</h2>`))
  const withCase = buildExpertPage({...content, cases: [sampleCase]}, {siteUrl: SITE})
- assert.ok(withCase.includes(`<h2>${content.casesTitle}</h2>`))
+ assert.ok(withCase.includes(`<h2 id="xp-cases">${content.casesTitle}</h2>`))
  assert.ok(withCase.includes('<b>Клуб для школы &lt;b&gt;дизайна&lt;/b&gt;</b><small>Школа &amp; партнёры</small><span>Запустили приложение за три недели.</span>'))
  assert.doesNotMatch(visible(withCase), /[<>]/)
  // Optional blocks disappear together with their headings.
- const bare = buildExpertPage({...content, facts: [], principles: [], channel: null, cases: [], demos: []})
- assert.ok(!bare.includes('class="facts"') && !bare.includes(`<h2>${content.principlesTitle}</h2>`) && !bare.includes(content.channel.href))
- assert.equal((bare.match(/<h2>/g) ?? []).length, 1)
+ const bare = buildExpertPage({...content, pains: [], proofFacts: [], faq: [], cases: [], demos: [], hero: {...content.hero, example: null}})
+ assert.ok(!bare.includes('class="xp-facts"') && !bare.includes(`>${content.faqTitle}</h2>`) && !bare.includes(`>${content.painsTitle}</h2>`) && !bare.includes('xp-plan'))
+ assert.equal((bare.match(/<h2 /g) ?? []).length, 3)
 })
 
 test('a broken or unsafe content file stops the build', () => {
@@ -217,4 +226,16 @@ test('clipboard failure offers selected text and an edit clears the stale manual
  assert.equal(manualText.value, '')
  assert.equal(status.textContent, '')
  assert.equal(navigation.length, 0)
+})
+
+test('the phone dock hides while an in-page button is on screen and shows once both are gone', () => {
+ const script = readFileSync(new URL('public/expert/dock.js', root), 'utf8')
+ const dock = {hidden: true}, hero = {name: 'hero'}, final = {name: 'final'}
+ let callback
+ class IntersectionObserver { constructor(fn) { callback = fn } observe() {} }
+ const document = {querySelector: () => dock, querySelectorAll: () => [hero, final]}
+ runInNewContext(script, {document, window: {IntersectionObserver}, IntersectionObserver, Set})
+ callback([{target: hero, isIntersecting: true}, {target: final, isIntersecting: false}]); assert.equal(dock.hidden, true)
+ callback([{target: hero, isIntersecting: false}]); assert.equal(dock.hidden, false)
+ callback([{target: final, isIntersecting: true}]); assert.equal(dock.hidden, true)
 })

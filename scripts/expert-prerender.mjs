@@ -51,18 +51,42 @@ export function checkExpert(source) {
   if (!demoLinks.has(item?.id)) throw new Error('Expert page: ' + field + ' must reference a known demo')
   return {id: item.id, label: text(item.label, field + '.label', 40), text: text(item.text, field + '.text', 200)}
  })
+ const hero = source.hero, example = hero?.example
  return {
   modules,
   name: text(source.name, 'name', 60),
   tagline: text(source.tagline, 'tagline', 60),
   description,
+  // The first sentence is also the author line on course pages in the app (src/lib/course-page.ts).
   lead: text(source.lead, 'lead', 400),
-  facts: list(source.facts ?? [], 'facts', 0, 4).map((item, index) => text(item, `facts[${index}]`, 40)),
+  hero: {
+   eyebrow: text(hero?.eyebrow, 'hero.eyebrow', 60),
+   title: text(hero?.title, 'hero.title', 90),
+   text: text(hero?.text, 'hero.text', 260),
+   example: example == null ? null : {
+    label: text(example.label, 'hero.example.label', 60),
+    process: text(example.process, 'hero.example.process', 60),
+    before: text(example.before, 'hero.example.before', 40),
+    after: text(example.after, 'hero.example.after', 40),
+    measure: text(example.measure, 'hero.example.measure', 60),
+   },
+  },
   primary: button(source.primary, 'primary'),
   secondary: button(source.secondary, 'secondary'),
+  painsTitle: text(source.painsTitle, 'painsTitle', 60),
+  pains: list(source.pains ?? [], 'pains', 0, 4).map((item, index) => text(item, `pains[${index}]`, 140)),
   offersTitle: text(source.offersTitle, 'offersTitle', 60),
   offers: list(source.offers, 'offers', 1, 4).map((item, index) => ({
-   title: text(item?.title, `offers[${index}].title`, 80), text: text(item?.text, `offers[${index}].text`, 320), ...button(item, `offers[${index}]`),
+   title: text(item?.title, `offers[${index}].title`, 60),
+   who: text(item?.who, `offers[${index}].who`, 100),
+   text: text(item?.text, `offers[${index}].text`, 240),
+   term: text(item?.term, `offers[${index}].term`, 30),
+  })),
+  offersNote: source.offersNote == null ? '' : text(source.offersNote, 'offersNote', 200),
+  proofTitle: text(source.proofTitle, 'proofTitle', 60),
+  proofText: text(source.proofText, 'proofText', 400),
+  proofFacts: list(source.proofFacts ?? [], 'proofFacts', 0, 4).map((item, index) => ({
+   value: text(item?.value, `proofFacts[${index}].value`, 8), label: text(item?.label, `proofFacts[${index}].label`, 60),
   })),
   casesTitle: text(source.casesTitle, 'casesTitle', 60),
   cases: list(source.cases ?? [], 'cases', 0, 6).map((item, index) => ({
@@ -72,48 +96,55 @@ export function checkExpert(source) {
   })),
   demosTitle: demos.length ? text(source.demosTitle, 'demosTitle', 60) : '',
   demos,
-  principlesTitle: text(source.principlesTitle, 'principlesTitle', 60),
-  principles: list(source.principles ?? [], 'principles', 0, 5).map((item, index) => ({
-   title: text(item?.title, `principles[${index}].title`, 80), text: text(item?.text, `principles[${index}].text`, 320),
-  })),
-  channel: source.channel == null ? null : {
-   title: text(source.channel.title, 'channel.title', 60), text: text(source.channel.text, 'channel.text', 200), ...button(source.channel, 'channel'),
-  },
+  faqTitle: text(source.faqTitle, 'faqTitle', 60),
+  faq: list(source.faq ?? [], 'faq', 0, 6).map((item, index) => ({q: text(item?.q, `faq[${index}].q`, 100), a: text(item?.a, `faq[${index}].a`, 300)})),
+  finalTitle: text(source.finalTitle, 'finalTitle', 60),
+  finalText: text(source.finalText, 'finalText', 240),
   note: text(source.note, 'note', 240),
  }
 }
 
 const external = link => link.startsWith('https://') ? ' rel="noopener"' : ''
-const cta = content => `<div class="cta"><a class="btn main" href="${e(content.primary.href)}"${external(content.primary.href)}>${e(content.primary.label)}</a><a class="btn alt" href="${e(content.secondary.href)}"${external(content.secondary.href)}>${e(content.secondary.label)}</a></div>`
+const mainButton = (content, extra = '') => `<a class="btn main${extra}" href="${e(content.primary.href)}"${external(content.primary.href)}>${e(content.primary.label)}</a>`
+const exampleCard = example => `<figure class="xp-plan" aria-label="${e(example.label)}">
+<figcaption>${e(example.label)}</figcaption>
+<p class="xp-proc">${e(example.process)}</p>
+<div class="xp-row"><span>Сейчас</span><b>${e(example.before)}</b><i class="xp-bar xp-was" aria-hidden="true"></i></div>
+<div class="xp-row"><span>Цель</span><b>${e(example.after)}</b><i class="xp-bar xp-goal" aria-hidden="true"></i></div>
+<p class="xp-measure">${e(example.measure)}</p>
+</figure>`
 
 function expertPage(content) {
  const title = `${content.name}: ${content.tagline}`
- const sameAs = [...new Set([content.primary.href, content.secondary.href, content.channel?.href].filter(link => link?.startsWith('https://t.me/')))]
+ const sameAs = [...new Set([content.primary.href, content.secondary.href].filter(link => link?.startsWith('https://t.me/')))]
  const modules = content.modules.map(id => studioModules[id])
  const studio = modules.map(module => module.render({contact: 'https://t.me/elazart'})).join('\n')
+ const section = (id, heading, inner) => `<section class="xp-sec" aria-labelledby="xp-${id}"><h2 id="xp-${id}">${e(heading)}</h2>${inner}</section>`
  const sections = [
-  `<h2>${e(content.offersTitle)}</h2>
-<ul class="plain">${content.offers.map(offer => `<li class="card"><a href="${e(offer.href)}"${external(offer.href)}><b>${e(offer.title)}</b><span>${e(offer.text)}</span><small>${e(offer.label)}</small></a></li>`).join('')}</ul>`,
-  content.cases.length ? `<h2>${e(content.casesTitle)}</h2>
-<ul class="plain">${content.cases.map(item => `<li class="card"><b>${e(item.title)}</b>${item.client ? `<small>${e(item.client)}</small>` : ''}<span>${e(item.result)}</span></li>`).join('')}</ul>` : '',
-  content.demos.length ? `<h2>${e(content.demosTitle)}</h2>
-<ul class="plain">${content.demos.map(demo => `<li class="card"><a href="${e(demoLinks.get(demo.id))}"><b>${e(demo.label)}</b><span>${e(demo.text)}</span></a></li>`).join('')}</ul>` : '',
-  content.principles.length ? `<h2>${e(content.principlesTitle)}</h2>
-<ol class="steps">${content.principles.map(item => `<li><div><b>${e(item.title)}</b><span>${e(item.text)}</span></div></li>`).join('')}</ol>` : '',
-  content.channel ? `<h2>${e(content.channel.title)}</h2>
-<ul class="plain"><li class="card"><a href="${e(content.channel.href)}"${external(content.channel.href)}><b>${e(content.channel.label)}</b><span>${e(content.channel.text)}</span></a></li></ul>` : '',
+  content.pains.length ? section('pains', content.painsTitle, `<ul class="xp-pains">${content.pains.map(item => `<li>${e(item)}</li>`).join('')}</ul>`) : '',
+  section('offers', content.offersTitle, `<ol class="xp-offers">${content.offers.map(offer => `<li><div class="xp-offer-top"><b>${e(offer.title)}</b><span class="xp-term">${e(offer.term)}</span></div><small>${e(offer.who)}</small><p>${e(offer.text)}</p></li>`).join('')}</ol>${content.offersNote ? `<p class="xp-aside">${e(content.offersNote)}</p>` : ''}`),
+  section('proof', content.proofTitle, `<p>${e(content.proofText)}</p>${content.proofFacts.length ? `<ul class="xp-facts">${content.proofFacts.map(fact => `<li><b>${e(fact.value)}</b><span>${e(fact.label)}</span></li>`).join('')}</ul>` : ''}${content.demos.length ? `<h3>${e(content.demosTitle)}</h3><ul class="xp-demos">${content.demos.map(demo => `<li><a href="${e(demoLinks.get(demo.id))}"><b>${e(demo.label)}</b><span>${e(demo.text)}</span></a></li>`).join('')}</ul>` : ''}`),
+  content.cases.length ? section('cases', content.casesTitle, `<ul class="plain">${content.cases.map(item => `<li class="card"><b>${e(item.title)}</b>${item.client ? `<small>${e(item.client)}</small>` : ''}<span>${e(item.result)}</span></li>`).join('')}</ul>`) : '',
+  studio,
+  content.faq.length ? section('faq', content.faqTitle, `<div class="xp-faq">${content.faq.map(item => `<details><summary>${e(item.q)}</summary><p>${e(item.a)}</p></details>`).join('')}</div>`) : '',
  ].filter(Boolean)
  return {
-  headAssets: modules.map(module => module.assets).join('\n'),
+  headAssets: [`<link rel="stylesheet" href="/expert/ilyas.css">`, `<script defer src="/expert/dock.js"></script>`, ...modules.map(module => module.assets)].join('\n'),
   pathname: EXPERT_PATH, title, description: content.description, image: '/og/ilyas.png', type: 'profile', note: content.note, sourceDefault: 'me',
   ld: {'@context': 'https://schema.org', '@type': 'ProfilePage', inLanguage: 'ru', mainEntity: {'@type': 'Person', name: content.name, description: content.description, ...(sameAs.length ? {sameAs} : {})}},
-  body: `<p class="crumbs"><a href="/start">OG CRE8R²</a> · Автор</p>
-<h1>${e(title)}</h1>
-<p class="lead">${e(content.lead)}</p>
-${studio}
-${content.facts.length ? `<ul class="facts">${content.facts.map(fact => `<li>${e(fact)}</li>`).join('')}</ul>\n` : ''}${cta(content)}
+  body: `<header class="xp-hero">
+<div class="xp-hero-copy">
+<p class="xp-eyebrow">${e(content.hero.eyebrow)}</p>
+<h1>${e(content.hero.title)}</h1>
+<p class="lead">${e(content.hero.text)}</p>
+<div class="cta" data-xp-cta>${mainButton(content)}</div>
+</div>
+${content.hero.example ? exampleCard(content.hero.example) : ''}
+</header>
 ${sections.join('\n')}
-${cta(content)}`,
+<section class="xp-final" aria-labelledby="xp-final"><h2 id="xp-final">${e(content.finalTitle)}</h2><p>${e(content.finalText)}</p><div class="cta" data-xp-cta>${mainButton(content)}</div></section>
+<p class="xp-learn"><a href="${e(content.secondary.href)}"${external(content.secondary.href)}>${e(content.secondary.label)}</a></p>
+<div class="xp-dock" data-xp-dock hidden>${mainButton(content, ' xp-dock-btn')}</div>`,
  }
 }
 
