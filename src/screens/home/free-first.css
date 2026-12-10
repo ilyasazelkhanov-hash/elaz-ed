@@ -3,11 +3,6 @@
 .reader-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .reader-topic { min-width: 0; min-height: 74px; border: 1px solid var(--color-line); border-radius: 19px; background: var(--color-card); padding: 13px; text-align: left; }
 .reader-topic > span { display: block; font-size: 14px; line-height: 1.4; font-weight: 600; }
-.reader-post { position: relative; overflow: hidden; border: 1px solid var(--color-line); border-radius: 24px; background: var(--color-card); }
-.reader-post-open { display: block; width: 100%; text-align: left; }
-.reader-post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; line-height: 1.5; color: var(--color-mute); }
-.reader-post-heading { font-size: 20px; font-weight: 650; line-height: 1.35; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.reader-post-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--color-line); padding: 5px 10px 5px 18px; }
 .reader-filter-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; border-radius: 17px; border: 1px solid var(--color-line); background: var(--color-card); padding: 4px; }
 .reader-filter-tabs button { min-width: 0; min-height: 44px; border-radius: 12px; font-size: 13px; font-weight: 600; }
 .reader-filter-tabs button[aria-pressed='true'] { color: var(--color-ink); background: color-mix(in srgb, var(--color-violet) 16%, var(--color-card)); }
@@ -18,22 +13,13 @@
 @media (min-width: 480px) { .reader-topics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 340px) { .reader-filter-tabs button { font-size: 12px; } }
 
-/* Editorial micro-interactions: keyboard and touch keep the same stable targets. */
-.reader-post { transition:border-color 180ms ease,box-shadow 180ms ease,transform 220ms cubic-bezier(.2,.7,.2,1); }
-.reader-post:focus-within { border-color:var(--color-violet); }
+/* Segment micro-interaction: keyboard and touch keep the same stable targets. */
 .reader-filter-tabs button { transition:background-color 180ms ease,color 180ms ease; }
-@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
- .reader-post:hover { transform:translateY(-2px); border-color:color-mix(in srgb,var(--color-violet) 35%,var(--color-line)); box-shadow:0 10px 24px -18px color-mix(in srgb,var(--color-violet) 45%,transparent); }
- .reader-post-bottom button:first-child svg { transition:transform 180ms ease; }
- .reader-post-bottom button:first-child:hover svg { transform:translate(2px,-2px); }
-}
 @media (prefers-reduced-motion:reduce) {
- .reader-post,.reader-filter-tabs button,.reader-post-bottom button svg { transition:none!important; transform:none!important; }
+ .reader-filter-tabs button { transition:none!important; transform:none!important; }
 }
 
-/* Content first: advanced controls are opt-in, with visible filter status. */
-.reader-filter-disclosure[open] { border-bottom:1px solid var(--color-line); }
-.reader-filter-disclosure > summary:focus-visible, .course-discovery summary:focus-visible { outline:2px solid var(--color-violet); outline-offset:2px; border-radius:8px; }
+.course-discovery summary:focus-visible { outline:2px solid var(--color-violet); outline-offset:2px; border-radius:8px; }
 
 
 /* News v2 feed: one hero per day, compact rows, the whole card opens the article. */
