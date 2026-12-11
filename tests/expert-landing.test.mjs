@@ -91,9 +91,25 @@ test('cases appear only when the content file lists them, and nothing is shown f
  assert.ok(withCase.includes('<b>Клуб для школы &lt;b&gt;дизайна&lt;/b&gt;</b><small>Школа &amp; партнёры</small><span>Запустили приложение за три недели.</span>'))
  assert.doesNotMatch(visible(withCase), /[<>]/)
  // Optional blocks disappear together with their headings.
- const bare = buildExpertPage({...content, pains: [], proofFacts: [], faq: [], cases: [], demos: [], hero: {...content.hero, example: null}})
+ const bare = buildExpertPage({...content, pains: [], proofFacts: [], faq: [], cases: [], demos: [], organizations: [], hero: {...content.hero, example: null}})
  assert.ok(!bare.includes('class="xp-facts"') && !bare.includes(`>${content.faqTitle}</h2>`) && !bare.includes(`>${content.painsTitle}</h2>`) && !bare.includes('xp-plan'))
  assert.equal((bare.match(/<h2 /g) ?? []).length, 3)
+})
+
+test('the organizations section lists each name once and expands without JavaScript', () => {
+ const block = html.match(/<section[^>]*aria-labelledby="xp-organizations"[\s\S]*?<\/section>/)?.[0]
+ assert.ok(block)
+ assert.equal(content.organizations.length, 29)
+ assert.equal((block.match(/<li>/g) ?? []).length, 29)
+ assert.equal(new Set(block.match(/<li>[^<]+<\/li>/g)).size, 29)
+ assert.match(block, /<details class="xp-org-more"><summary>Все организации \(29\)<\/summary>/)
+ assert.ok(block.indexOf('BCC HUB') < block.indexOf('<details'))
+ assert.ok(block.indexOf('Documentolog') > block.indexOf('<details'))
+ assert.doesNotMatch(block, /<a\b|<img\b/)
+ const custom = buildExpertPage({...content, organizations: ['<b>Студия</b>', '<b>Студия</b>']})
+ assert.match(custom, /<li>&lt;b&gt;Студия&lt;\/b&gt;<\/li>/)
+ assert.doesNotMatch(custom, /xp-org-more/)
+ assert.doesNotMatch(buildExpertPage({...content, organizations: []}), /xp-organizations/)
 })
 
 test('a broken or unsafe content file stops the build', () => {

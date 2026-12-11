@@ -177,3 +177,12 @@ main>*{box-sizing:border-box}
 }
 @media (min-width:1120px){.xp-final{margin-left:auto;margin-right:auto}}
 @media (max-width:359px){.xp-facts{grid-template-columns:minmax(0,1fr)}}
+
+/* Organization names use the page’s existing palette and wrap on small screens. */
+.xp-org-intro{color:var(--mute);margin:0 0 14px}
+.xp-org-pills{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0}
+.xp-org-pills li{min-width:0;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 13px;border-radius:999px;font-size:.92rem;font-weight:630}
+.xp-org-more{margin-top:10px}
+.xp-org-more summary{cursor:pointer;min-height:44px;padding:11px 4px;color:var(--ink);width:fit-content;max-width:100%;font-weight:650}
+.xp-org-more summary:focus-visible{outline:2px solid var(--violet);outline-offset:3px;border-radius:8px}
+.xp-org-more .xp-org-pills{margin-top:8px}

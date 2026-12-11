@@ -74,7 +74,7 @@
       "label": "файлов автотестов"
     }
   ],
-  "casesTitle": "С кем я работал",
+  "casesTitle": "Проекты и роли",
   "cases": [
     {
       "title": "Финтех-хакатон: ИИ проверяет ТЗ",
@@ -161,5 +161,36 @@
   "proofLink": {
     "label": "Открыть курсы OG CRE8R² в Telegram",
     "href": "https://t.me/elazart_bot?start=open_courses_start"
-  }
+  },
+  "organizations": [
+    "BCC HUB",
+    "AlmaU",
+    "Astana Hub",
+    "Nazarbayev University",
+    "ERG",
+    "1FIT",
+    "Nur Otan",
+    "QazInnovations",
+    "MARS",
+    "QADAM",
+    "НПП «Атамекен»",
+    "MOST IT Hub",
+    "iKOMEK 109",
+    "Арт-студия MiA",
+    "Телевидение «Акцент»",
+    "Documentolog",
+    "Enactus",
+    "DigitalBusiness.kz",
+    "Байтурсынов университет",
+    "Торайгыров университет",
+    "КарТУ им. Сагинова",
+    "КИнЭУ",
+    "ИнЭУ",
+    "РИУ",
+    "КМУ",
+    "АРУ им. Жубанова",
+    "ISFT",
+    "ХГТВК",
+    "АВПК"
+  ]
 }
