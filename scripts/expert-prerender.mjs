@@ -81,7 +81,7 @@ export function checkExpert(source) {
    eyebrow: text(hero?.eyebrow, 'hero.eyebrow', 60),
    title: text(hero?.title, 'hero.title', 90),
    text: text(hero?.text, 'hero.text', 260),
-   shots: list(hero?.shots ?? [], 'hero.shots', 0, 3).map((item, index) => shot(item, `hero.shots[${index}]`)),
+   shots: list(hero?.shots ?? [], 'hero.shots', 0, 1).map((item, index) => shot(item, `hero.shots[${index}]`)),
    example: example == null ? null : {
     label: text(example.label, 'hero.example.label', 60),
     process: text(example.process, 'hero.example.process', 60),
@@ -92,7 +92,6 @@ export function checkExpert(source) {
   },
   primary: button(source.primary, 'primary'),
   secondary: button(source.secondary, 'secondary'),
-  marquee: list(source.marquee ?? [], 'marquee', 0, 10).map((item, index) => text(item, `marquee[${index}]`, 40)),
   painsTitle: text(source.painsTitle, 'painsTitle', 60),
   pains: list(source.pains ?? [], 'pains', 0, 4).map((item, index) => text(item, `pains[${index}]`, 140)),
   offersTitle: text(source.offersTitle, 'offersTitle', 60),
@@ -135,54 +134,56 @@ const organizationPills = (names, logos) => `<ul class="xp-org-pills">${names.ma
 }).join('')}</ul>`
 const organizationList = (names, logos) => {
  const featured = names.slice(0, 6), rest = names.slice(6)
- return `<p class="xp-org-intro">Бизнес. Образование. Сообщества.</p>${organizationPills(featured, logos)}${rest.length ? `<details class="xp-org-more"><summary>Все организации (${names.length})</summary>${organizationPills(rest, logos)}</details>` : ''}`
+ return `<p class="xp-org-intro">Организации из моих проектов, мероприятий и образовательных программ.</p>${organizationPills(featured, logos)}${rest.length ? `<details class="xp-org-more"><summary>Все организации (${names.length})</summary>${organizationPills(rest, logos)}</details>` : ''}`
 }
 
 const mainButton = (content, extra = '') => `<a class="btn main${extra}" href="${e(content.primary.href)}"${external(content.primary.href)}>${e(content.primary.label)}</a>`
-const exampleCard = example => `<figure class="xp-plan" aria-label="${e(example.label)}">
-<figcaption>${e(example.label)}</figcaption>
-<p class="xp-proc">${e(example.process)}</p>
-<div class="xp-row"><span>Сейчас</span><b>${e(example.before)}</b><i class="xp-bar xp-was" aria-hidden="true"></i></div>
-<div class="xp-row"><span>Цель</span><b>${e(example.after)}</b><i class="xp-bar xp-goal" aria-hidden="true"></i></div>
-<p class="xp-measure">${e(example.measure)}</p>
-</figure>`
+const exampleCard = example => `<details class="xp-plan">
+<summary>${e(example.label)}: ${e(example.process)}</summary>
+<dl><div><dt>Исходная точка</dt><dd>${e(example.before)}</dd></div><div><dt>Цель</dt><dd>${e(example.after)}</dd></div></dl>
+<p>${e(example.measure)}</p>
+</details>`
 
-const phone = (id, alt, {lazy = true, extra = ''} = {}) => `<span class="xp-phone${extra}"><img src="/expert/shots/${e(id)}.webp" width="585" height="1266" alt="${e(alt)}"${lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"'}></span>`
-const SHOT_ALT = {home: 'Главная OG CRE8R²', courses: 'Курсы OG CRE8R²', start: 'Бесплатный старт OG CRE8R²', coffee: 'Демо Mini App для кофейни', team: 'Демо Mini App для команды', academy: 'Демо Mini App для обучения'}
+const shotImage = (id, alt, eager = false) => `<img src="/expert/shots/${e(id)}.webp" width="585" height="1266" alt="${e(alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}>`
+const HERO_CAPTION = {home: 'Главная моего приложения в Telegram: следующий шаг и бонус дня.'}
+const SHOT_ALT = {home: 'Главная OG CRE8R²: следующий шаг и бонус дня', courses: 'Курсы OG CRE8R²', start: 'Бесплатный старт OG CRE8R²', coffee: 'Витрина демо для кофейни', team: 'Экран демо для команды', academy: 'Учебный маршрут в демо'}
 
 function expertPage(content) {
  const title = `${content.name}: ${content.tagline}`
  const sameAs = [...new Set([content.primary.href, content.secondary.href].filter(link => link?.startsWith('https://t.me/')))]
+ const handle = new URL(content.primary.href, 'https://t.me').pathname.match(/^\/(elazart|OGCRE8R|elazart_bot)$/)?.[1]
+ const contact = handle && content.primary.href.startsWith('https://t.me/') ? `<p class="xp-handle">@${e(handle)}</p>` : ''
  const modules = content.modules.map(id => studioModules[id])
  const studio = modules.map(module => module.render({contact: 'https://t.me/elazart'})).join('\n')
  const section = (id, heading, inner) => `<section class="xp-sec" aria-labelledby="xp-${id}"><h2 id="xp-${id}">${e(heading)}</h2>${inner}</section>`
+ const leadShot = content.hero.shots[0]
  const sections = [
-  content.pains.length ? section('pains', content.painsTitle, `<ul class="xp-pains" data-xp-reveal>${content.pains.map(item => `<li>${e(item)}</li>`).join('')}</ul>`) : '',
-  section('offers', content.offersTitle, `<ol class="xp-offers" data-xp-reveal>${content.offers.map(offer => `<li><div class="xp-offer-top"><b>${e(offer.title)}</b><span class="xp-term">${e(offer.term)}</span></div><small>${e(offer.who)}</small><p>${e(offer.text)}</p></li>`).join('')}</ol>${content.offersNote ? `<p class="xp-aside">${e(content.offersNote)}</p>` : ''}`),
+  content.pains.length ? section('pains', content.painsTitle, `<ul class="xp-pains">${content.pains.map(item => `<li>${e(item)}</li>`).join('')}</ul>`) : '',
+  section('offers', content.offersTitle, `<ol class="xp-offers">${content.offers.map(offer => `<li><div class="xp-offer-top"><h3>${e(offer.title)}</h3><span class="xp-term">${e(offer.term)}</span></div><p class="xp-who">${e(offer.who)}</p><p>${e(offer.text)}</p></li>`).join('')}</ol>${content.offersNote ? `<p class="xp-aside">${e(content.offersNote)}</p>` : ''}${content.hero.example ? exampleCard(content.hero.example) : ''}`),
+  section('proof', content.proofTitle, `<p class="xp-copy">${e(content.proofText)}</p>${content.proofFacts.length ? `<ul class="xp-facts">${content.proofFacts.map(fact => `<li><b>${e(fact.value)}</b><span>${e(fact.label)}</span></li>`).join('')}</ul>` : ''}${content.proofScreens.length ? `<div class="xp-screens">${content.proofScreens.map(item => `<figure>${shotImage(item.shot, SHOT_ALT[item.shot])}<figcaption>${e(item.caption)}</figcaption></figure>`).join('')}</div>` : ''}${content.proofLink ? `<p class="xp-more"><a href="${e(content.proofLink.href)}"${external(content.proofLink.href)}>${e(content.proofLink.label)}</a></p>` : ''}`),
+  content.cases.length ? section('cases', content.casesTitle, `<ul class="xp-cases">${content.cases.map(item => `<li>${item.client ? `<p class="xp-kicker">${e(item.client)}</p>` : ''}<h3>${e(item.title)}</h3><p>${e(item.result)}</p></li>`).join('')}</ul>`) : '',
+  content.demos.length ? section('demos', content.demosTitle, `<p class="xp-copy">Открываются в браузере, без регистрации, реальных заказов и оплат. Вернуться сюда можно кнопкой браузера «Назад».</p><ul class="xp-demos">${content.demos.map(demo => `<li><a href="${e(demoLinks.get(demo.id))}" aria-label="Открыть демо: ${e(demo.label)}">${demo.shot ? `<span class="xp-demo-shot">${shotImage(demo.shot, '')}</span>` : ''}<span class="xp-demo-copy"><strong>${e(demo.label)}</strong><span>${e(demo.text)}</span><span class="xp-demo-link">Открыть демо <span aria-hidden="true">→</span></span></span></a></li>`).join('')}</ul>`) : '',
   content.organizations.length ? section('organizations', 'Работал с', organizationList(content.organizations, content.organizationLogos)) : '',
-  section('proof', content.proofTitle, `<p>${e(content.proofText)}</p>${content.proofScreens.length ? `<ul class="xp-screens" data-xp-reveal>${content.proofScreens.map(item => `<li>${phone(item.shot, SHOT_ALT[item.shot])}<span>${e(item.caption)}</span></li>`).join('')}</ul>` : ''}${content.proofFacts.length ? `<ul class="xp-facts" data-xp-reveal>${content.proofFacts.map(fact => `<li><b data-xp-count>${e(fact.value)}</b><span>${e(fact.label)}</span></li>`).join('')}</ul>` : ''}${content.proofLink ? `<p class="xp-more"><a href="${e(content.proofLink.href)}"${external(content.proofLink.href)}>${e(content.proofLink.label)}</a></p>` : ''}`),
-  content.demos.length ? section('demos', content.demosTitle, `<ul class="xp-demos" data-xp-reveal>${content.demos.map(demo => `<li><a href="${e(demoLinks.get(demo.id))}">${demo.shot ? phone(demo.shot, SHOT_ALT[demo.shot]) : ''}<b>${e(demo.label)}</b><span>${e(demo.text)}</span></a></li>`).join('')}</ul>`) : '',
-  content.cases.length ? section('cases', content.casesTitle, `<ul class="plain">${content.cases.map(item => `<li class="card"><b>${e(item.title)}</b>${item.client ? `<small>${e(item.client)}</small>` : ''}<span>${e(item.result)}</span></li>`).join('')}</ul>`) : '',
   studio,
-  content.faq.length ? section('faq', content.faqTitle, `<div class="xp-faq" data-xp-reveal>${content.faq.map(item => `<details><summary>${e(item.q)}</summary><p>${e(item.a)}</p></details>`).join('')}</div>`) : '',
+  content.faq.length ? section('faq', content.faqTitle, `<div class="xp-faq">${content.faq.map(item => `<details><summary>${e(item.q)}</summary><p>${e(item.a)}</p></details>`).join('')}</div>`) : '',
  ].filter(Boolean)
  return {
   headAssets: [`<link rel="stylesheet" href="/expert/ilyas.css">`, `<script defer src="/expert/ilyas.js"></script>`, ...modules.map(module => module.assets)].join('\n'),
   pathname: EXPERT_PATH, title, description: content.description, image: '/og/ilyas.png', type: 'profile', note: content.note, sourceDefault: 'me',
   ld: {'@context': 'https://schema.org', '@type': 'ProfilePage', inLanguage: 'ru', mainEntity: {'@type': 'Person', name: content.name, description: content.description, ...(sameAs.length ? {sameAs} : {})}},
   body: `<header class="xp-hero">
+<div class="xp-mast"><p>${e(content.hero.eyebrow)}</p><nav aria-label="На этой странице"><a href="#xp-offers">Услуги</a>${content.cases.length ? '<a href="#xp-cases">Опыт</a>' : ''}${content.demos.length ? '<a href="#xp-demos">Демо</a>' : ''}</nav></div>
 <div class="xp-hero-copy">
-<p class="xp-eyebrow">${e(content.hero.eyebrow)}</p>
+<p class="xp-kicker">${e(content.tagline)}</p>
 <h1>${e(content.hero.title)}</h1>
 <p class="lead">${e(content.hero.text)}</p>
 <div class="cta" data-xp-cta>${mainButton(content)}</div>
+${contact}
 </div>
-${content.hero.shots.length ? `<div class="xp-stage" aria-hidden="true">${content.hero.shots.map((id, index) => phone(id, '', {lazy: false, extra: ` xp-p${index + 1}`})).join('')}</div>` : ''}
+${leadShot ? `<figure class="xp-stage">${shotImage(leadShot, SHOT_ALT[leadShot], true)}<figcaption><b>OG CRE8R²</b><span>${e(HERO_CAPTION[leadShot] ?? SHOT_ALT[leadShot])}</span></figcaption></figure>` : ''}
 </header>
-${content.marquee.length ? `<div class="xp-marquee" aria-label="Что внутри OG CRE8R²"><ul>${[...content.marquee, ...content.marquee].map((item, index) => `<li${index >= content.marquee.length ? ' aria-hidden="true"' : ''}>${e(item)}</li>`).join('')}</ul></div>` : ''}
-${content.hero.example ? `<div class="xp-sec xp-goal-sec" data-xp-reveal>${exampleCard(content.hero.example)}</div>` : ''}
 ${sections.join('\n')}
-<section class="xp-final" aria-labelledby="xp-final"><h2 id="xp-final">${e(content.finalTitle)}</h2><p>${e(content.finalText)}</p><div class="cta" data-xp-cta>${mainButton(content)}</div></section>
+<section class="xp-final" aria-labelledby="xp-final"><h2 id="xp-final">${e(content.finalTitle)}</h2><p>${e(content.finalText)}</p><div class="cta" data-xp-cta>${mainButton(content)}</div>${contact}</section>
 <p class="xp-learn"><a href="${e(content.secondary.href)}"${external(content.secondary.href)}>${e(content.secondary.label)}</a></p>
 <div class="xp-dock" data-xp-dock hidden>${mainButton(content, ' xp-dock-btn')}</div>`,
  }
