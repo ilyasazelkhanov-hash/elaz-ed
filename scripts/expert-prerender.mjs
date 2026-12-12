@@ -145,6 +145,12 @@ const exampleCard = example => `<details class="xp-plan">
 </details>`
 
 const shotImage = (id, alt, eager = false) => `<img src="/expert/shots/${e(id)}.webp" width="585" height="1266" alt="${e(alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}>`
+const ribbonTags = ['Telegram Mini App', 'Курсы с практикой', 'Бесплатный старт', 'Отраслевые демо', 'Автотесты перед выпуском']
+const ribbonItems = ribbonTags.map(label => `<li>${e(label)}</li>`).join('')
+const ribbon = `<div class="xp-ribbon" data-xp-ribbon>
+<div class="xp-ribbon-window"><div class="xp-ribbon-track"><ul aria-label="Что внутри OG CRE8R²">${ribbonItems}</ul><ul class="xp-ribbon-copy" aria-hidden="true">${ribbonItems}</ul></div></div>
+<button class="xp-ribbon-toggle" type="button" aria-pressed="true" aria-label="Движение ленты" hidden><span aria-hidden="true"></span></button>
+</div>`
 const HERO_CAPTION = {home: 'Главная моего приложения в Telegram: следующий шаг и бонус дня.'}
 const SHOT_ALT = {home: 'Главная OG CRE8R²: следующий шаг и бонус дня', courses: 'Курсы OG CRE8R²', start: 'Бесплатный старт OG CRE8R²', coffee: 'Витрина демо для кофейни', team: 'Экран демо для команды', academy: 'Учебный маршрут в демо'}
 
@@ -182,6 +188,7 @@ ${contact}
 </div>
 ${leadShot ? `<figure class="xp-stage">${shotImage(leadShot, SHOT_ALT[leadShot], true)}<figcaption><b>OG CRE8R²</b><span>${e(HERO_CAPTION[leadShot] ?? SHOT_ALT[leadShot])}</span></figcaption></figure>` : ''}
 </header>
+${leadShot ? ribbon : ''}
 ${sections.join('\n')}
 <section class="xp-final" aria-labelledby="xp-final"><h2 id="xp-final">${e(content.finalTitle)}</h2><p>${e(content.finalText)}</p><div class="cta" data-xp-cta>${mainButton(content)}</div>${contact}</section>
 <p class="xp-learn"><a href="${e(content.secondary.href)}"${external(content.secondary.href)}>${e(content.secondary.label)}</a></p>

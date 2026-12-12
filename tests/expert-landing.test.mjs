@@ -290,6 +290,15 @@ test('proof facts and headline start complete; experience, demo and logos are di
  const positions = order.map(id => html.indexOf(`id="xp-${id}"`))
  assert.ok(positions.every((position, i) => position >= 0 && (i === 0 || position > positions[i - 1])))
 })
+test('the feature ribbon has a static list, an ignored duplicate and an optional accessible switch', () => {
+ assert.match(html, /<ul aria-label="Что внутри OG CRE8R²"><li>Telegram Mini App<\/li>/)
+ assert.match(html, /<ul class="xp-ribbon-copy" aria-hidden="true">/)
+ assert.match(html, /<button class="xp-ribbon-toggle" type="button" aria-pressed="true" aria-label="Движение ленты" hidden>/)
+ const css = readFileSync(new URL('public/expert/ilyas.css', root), 'utf8')
+ assert.match(css, /prefers-reduced-motion:no-preference/)
+ assert.match(css, /animation-play-state:paused/)
+})
+
 test('every screenshot on the page exists, has its size and a text alternative where it is not decorative', () => {
  for (const [, id, rest] of html.matchAll(/<img src="\/expert\/shots\/([a-z]+)\.webp"([^>]*)>/g)) {
   assert.ok(SHOTS.has(id)); readFileSync(new URL(`public/expert/shots/${id}.webp`, root))
