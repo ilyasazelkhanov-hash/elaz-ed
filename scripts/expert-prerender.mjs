@@ -44,6 +44,17 @@ const list = (value, name, min, max) => {
 }
 const button = (value, name) => ({label: text(value?.label, `${name}.label`, 40), href: href(value?.href, `${name}.href`)})
 
+const organizationLogos = (source, names) => {
+ const result = Object.create(null)
+ for (const name of names) {
+  const logo = Object.hasOwn(source ?? {}, name) ? source[name] : null
+  if (logo == null) continue
+  if (typeof logo.file !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*\.webp$/.test(logo.file) || (logo.dark != null && typeof logo.dark !== 'boolean')) throw new Error('Expert page: invalid organization logo')
+  result[name] = {file: logo.file, dark: logo.dark === true}
+ }
+ return result
+}
+
 /** Returns a checked copy of the content file or throws: a broken page must stop the build, not reach the site. */
 export function checkExpert(source) {
  const modules = [...new Set(list(source?.modules ?? [], 'modules', 0, 2))]
@@ -58,6 +69,7 @@ export function checkExpert(source) {
   return {id: item.id, label: text(item.label, field + '.label', 40), text: text(item.text, field + '.text', 200), shot: item.shot == null ? '' : shot(item.shot, field + '.shot')}
  })
  const hero = source.hero, example = hero?.example
+ const organizations = [...new Set(list(source.organizations ?? [], 'organizations', 0, 60).map((name, index) => text(name, 'organizations[' + index + ']', 80)))]
  return {
   modules,
   name: text(source.name, 'name', 60),
@@ -98,7 +110,8 @@ export function checkExpert(source) {
   })),
   proofScreens: list(source.proofScreens ?? [], 'proofScreens', 0, 4).map((item, index) => ({shot: shot(item?.shot, `proofScreens[${index}].shot`), caption: text(item?.caption, `proofScreens[${index}].caption`, 60)})),
   proofLink: source.proofLink == null ? null : button(source.proofLink, 'proofLink'),
-  organizations: [...new Set(list(source.organizations ?? [], 'organizations', 0, 60).map((name, index) => text(name, `organizations[${index}]`, 80)))],
+  organizations,
+  organizationLogos: organizationLogos(source.organizationLogos, organizations),
   casesTitle: text(source.casesTitle, 'casesTitle', 60),
   cases: list(source.cases ?? [], 'cases', 0, 6).map((item, index) => ({
    title: text(item?.title, `cases[${index}].title`, 100),
@@ -116,10 +129,13 @@ export function checkExpert(source) {
 }
 
 const external = link => link.startsWith('https://') ? ' rel="noopener"' : ''
-const organizationPills = names => `<ul class="xp-org-pills">${names.map(name => `<li>${e(name)}</li>`).join('')}</ul>`
-const organizationList = names => {
+const organizationPills = (names, logos) => `<ul class="xp-org-pills">${names.map(name => {
+ const logo = logos[name]
+ return `<li>${logo ? `<span class="xp-org-logo${logo.dark ? ' xp-org-logo-dark' : ''}"><img src="/expert/partners/${e(logo.file)}" alt="" width="112" height="32" loading="lazy" decoding="async"></span>` : ''}<span>${e(name)}</span></li>`
+}).join('')}</ul>`
+const organizationList = (names, logos) => {
  const featured = names.slice(0, 6), rest = names.slice(6)
- return `<p class="xp-org-intro">Бизнес. Образование. Сообщества.</p>${organizationPills(featured)}${rest.length ? `<details class="xp-org-more"><summary>Все организации (${names.length})</summary>${organizationPills(rest)}</details>` : ''}`
+ return `<p class="xp-org-intro">Бизнес. Образование. Сообщества.</p>${organizationPills(featured, logos)}${rest.length ? `<details class="xp-org-more"><summary>Все организации (${names.length})</summary>${organizationPills(rest, logos)}</details>` : ''}`
 }
 
 const mainButton = (content, extra = '') => `<a class="btn main${extra}" href="${e(content.primary.href)}"${external(content.primary.href)}>${e(content.primary.label)}</a>`
@@ -143,7 +159,7 @@ function expertPage(content) {
  const sections = [
   content.pains.length ? section('pains', content.painsTitle, `<ul class="xp-pains" data-xp-reveal>${content.pains.map(item => `<li>${e(item)}</li>`).join('')}</ul>`) : '',
   section('offers', content.offersTitle, `<ol class="xp-offers" data-xp-reveal>${content.offers.map(offer => `<li><div class="xp-offer-top"><b>${e(offer.title)}</b><span class="xp-term">${e(offer.term)}</span></div><small>${e(offer.who)}</small><p>${e(offer.text)}</p></li>`).join('')}</ol>${content.offersNote ? `<p class="xp-aside">${e(content.offersNote)}</p>` : ''}`),
-  content.organizations.length ? section('organizations', 'Работал с', organizationList(content.organizations)) : '',
+  content.organizations.length ? section('organizations', 'Работал с', organizationList(content.organizations, content.organizationLogos)) : '',
   section('proof', content.proofTitle, `<p>${e(content.proofText)}</p>${content.proofScreens.length ? `<ul class="xp-screens" data-xp-reveal>${content.proofScreens.map(item => `<li>${phone(item.shot, SHOT_ALT[item.shot])}<span>${e(item.caption)}</span></li>`).join('')}</ul>` : ''}${content.proofFacts.length ? `<ul class="xp-facts" data-xp-reveal>${content.proofFacts.map(fact => `<li><b data-xp-count>${e(fact.value)}</b><span>${e(fact.label)}</span></li>`).join('')}</ul>` : ''}${content.proofLink ? `<p class="xp-more"><a href="${e(content.proofLink.href)}"${external(content.proofLink.href)}>${e(content.proofLink.label)}</a></p>` : ''}`),
   content.demos.length ? section('demos', content.demosTitle, `<ul class="xp-demos" data-xp-reveal>${content.demos.map(demo => `<li><a href="${e(demoLinks.get(demo.id))}">${demo.shot ? phone(demo.shot, SHOT_ALT[demo.shot]) : ''}<b>${e(demo.label)}</b><span>${e(demo.text)}</span></a></li>`).join('')}</ul>`) : '',
   content.cases.length ? section('cases', content.casesTitle, `<ul class="plain">${content.cases.map(item => `<li class="card"><b>${e(item.title)}</b>${item.client ? `<small>${e(item.client)}</small>` : ''}<span>${e(item.result)}</span></li>`).join('')}</ul>`) : '',

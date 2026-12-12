@@ -192,5 +192,89 @@
     "ISFT",
     "ХГТВК",
     "АВПК"
-  ]
+  ],
+  "organizationLogos": {
+    "BCC HUB": {
+      "file": "bcc-hub.webp"
+    },
+    "AlmaU": {
+      "file": "almau.webp"
+    },
+    "Astana Hub": {
+      "file": "astana-hub.webp"
+    },
+    "Nazarbayev University": {
+      "file": "nazarbayev-university.webp"
+    },
+    "ERG": {
+      "file": "erg.webp"
+    },
+    "1FIT": {
+      "file": "1fit.webp"
+    },
+    "Nur Otan": {
+      "file": "nur-otan.webp"
+    },
+    "QazInnovations": {
+      "file": "qazinnovations.webp"
+    },
+    "MARS": {
+      "file": "mars.webp"
+    },
+    "НПП «Атамекен»": {
+      "file": "atameken.webp"
+    },
+    "MOST IT Hub": {
+      "file": "most-it-hub.webp"
+    },
+    "iKOMEK 109": {
+      "file": "ikomek.webp"
+    },
+    "Телевидение «Акцент»": {
+      "file": "akcent.webp"
+    },
+    "Documentolog": {
+      "file": "documentolog.webp"
+    },
+    "Enactus": {
+      "file": "enactus.webp"
+    },
+    "DigitalBusiness.kz": {
+      "file": "digitalbusiness.webp"
+    },
+    "Байтурсынов университет": {
+      "file": "baitursynov.webp"
+    },
+    "Торайгыров университет": {
+      "file": "toraighyrov.webp"
+    },
+    "КарТУ им. Сагинова": {
+      "file": "saginov.webp"
+    },
+    "КИнЭУ": {
+      "file": "kineu.webp"
+    },
+    "ИнЭУ": {
+      "file": "ineu.webp"
+    },
+    "РИУ": {
+      "file": "riu.webp"
+    },
+    "КМУ": {
+      "file": "qmu.webp"
+    },
+    "АРУ им. Жубанова": {
+      "file": "zhubanov.webp",
+      "dark": true
+    },
+    "ISFT": {
+      "file": "isft.webp"
+    },
+    "ХГТВК": {
+      "file": "hgtk.webp"
+    },
+    "АВПК": {
+      "file": "avpk.webp"
+    }
+  }
 }
