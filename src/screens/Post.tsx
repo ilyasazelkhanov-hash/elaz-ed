@@ -1,3 +1,4 @@
+import { ReadingSize, useLargeText } from './ReadingSize'
 import { plainDashes } from '../lib/plain-dashes'
 import { CoverImage } from '../CoverImage'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, Heart, Send } from 'lucide-react'
@@ -42,6 +43,7 @@ function coverCaption(editorial: unknown, publisher: string) {
 
 /** Blog reading has no quiz, completion call or XP claim. */
 export function PostScreen({ id, post, preview, error, retry, like, share }: { id: number; post: Lesson | null; preview: Card | undefined; error: boolean; retry: () => void; like: () => void; share: () => void }) {
+  const large = useLargeText()
   const me = useStore(s => s.me)
   const pop = useStore(s => s.pop)
   const push = useStore(s => s.push)
@@ -99,14 +101,16 @@ export function PostScreen({ id, post, preview, error, retry, like, share }: { i
     return () => observer.disconnect()
   }, [postId, section])
 
-  return <section className="absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Новость">
+  return <section className="studio-article absolute inset-0 z-30 flex flex-col bg-bg" data-large={large} aria-label="Новость">
     <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 pb-3" style={{ paddingTop: 'calc(var(--top) + 12px)' }}>
       <Tap onClick={pop} aria-label="Назад" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft size={21}/></Tap>
       <span className="min-w-0 flex-1 font-display text-sm font-semibold">OG · {news ? 'Новости' : 'Разборы'}</span>
+      <ReadingSize/>
       <Tap onClick={save} disabled={!view} aria-label={isSaved ? 'Убрать из сохранённых' : 'Сохранить публикацию'} aria-pressed={isSaved} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card text-violet"><Bookmark size={19} fill={isSaved ? 'currentColor' : 'none'}/></Tap>
       <Tap onClick={share} disabled={!view} aria-label="Поделиться публикацией" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><Send size={19}/></Tap>
     </header>
     <article className="scroll selectable min-h-0 flex-1 px-5 pb-6 pt-5">
+      <div className="article-line" aria-hidden="true"/>
       {view && <>
         {view.cover_url && <CoverImage src={view.cover_url} loading="eager" className="aspect-video w-full rounded-2xl object-cover" figureClassName="mb-5" caption={caption} fallback={null}/>}
         <p className="flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-mute"><span className="font-semibold text-violet">{view.category || 'ИИ и инструменты'}</span>{date && <><span aria-hidden="true">·</span><time dateTime={day ?? undefined}>{date}</time></>}{minutes > 0 && <><span aria-hidden="true">·</span><span>{minutes} мин</span></>}</p>

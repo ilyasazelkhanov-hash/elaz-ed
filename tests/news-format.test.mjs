@@ -87,12 +87,12 @@ test('format_source_in_body: lone links, source labels, links to the source and 
  assert.ok(!codes(status).includes('format_source_in_body'))
 })
 
-test('format_length: brief 60-180 words, explainer 250-600 words', () => {
+test('format_length: brief 60-180 words, explainer 180-600 words', () => {
  const base = brief(), padding = count => base.body.replace('Зачем тебе:', `${words(count)}.\n\nЗачем тебе:`)
  rule('format_length', withBody(base, base.body.replace(/Зачем тебе: .*$/s, 'Зачем тебе: быстрее.').replace(/Бета на тарифах.*/, 'Бета.')))
  rule('format_length', withBody(base, padding(120)))
  assert.ok(!codes(withBody(base, padding(100))).includes('format_length'))
- rule('format_length', {...explainer(), body: explainer().body.replace(/## Чем Hydrogen не является[\s\S]*?(?=Доступ:)/, '')}, explainer())
+ rule('format_length', {...explainer(), body: words(179)}, explainer())
  rule('format_length', {...explainer(), body: explainer().body.replace('Зачем тебе:', `${words(320)}.\n\nЗачем тебе:`)}, explainer())
 })
 
@@ -252,4 +252,21 @@ test('NEWS-FORMAT.md carries the examples verbatim, every rule code and no long 
  for (const example of examples) for (const url of [example.cover_url, ...[...example.body.matchAll(/\]\((https:[^ )]+)/g)].map(match => match[1])]) {
   if (url.includes('/placeholder/')) assert.ok(readme.includes(url.split('/').pop()), `${url} is listed as a placeholder`)
  }
+})
+
+test('an illustrated walkthrough can use descriptive access and application headings', () => {
+ const source = explainer()
+ const body = source.body.replace('Доступ:', 'Кому доступно:').replace('Зачем тебе:', 'Как применить:')
+ assert.deepEqual(codes({...source, body}),[])
+ assert.ok(codes({...source, body:body.replace('Как применить:','')}).includes('format_structure'))
+})
+
+test('editorial advice checks the rendered lesson structure and avoids treating code as prose', async () => {
+ const {draftAdvice,writingPrompt} = await import('../src/lib/writing.ts')
+ const draft = 'Пример работы\n\n## Самостоятельная работа\n\nПодготовь ответ.\n\n## Критерии готовности\n\n- Сумма совпадает с чеком.\n\n## Проверь себя\n\nСумма не совпала. Что дальше?\n\n## Разбор ответа\n\nСравни строки.'
+ assert.deepEqual(draftAdvice('lesson','','',draft),[])
+ assert.ok(draftAdvice('lesson','','',draft.replace('## Разбор ответа','## Ответ')).some(s=>s.includes('Разбор ответа')))
+ assert.ok(draftAdvice('guide','Как собрать макет','Как собрать макет','Пример').some(s=>s.includes('повторяет')))
+ assert.deepEqual(draftAdvice('brief','','','~~~\nменяет правила игры\n~~~'),[])
+ assert.match(writingPrompt('lesson','Проверка сметы'),/Проверка сметы/)
 })

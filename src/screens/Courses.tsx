@@ -1,3 +1,4 @@
+import { ReadingSize, useLargeText } from './ReadingSize'
 import { ArrowLeft, BookOpen } from 'lucide-react'
 import { useEffect,useRef } from 'react'
 import { coursesPath,coursesUrl } from '../lib/learning-entry'
@@ -15,6 +16,7 @@ export function MainCoursesTab(){
 }
 export function CoursesScreen({path,source}:{path?:string;source?:'post'}){return <CourseWindow initialPath={path} source={source}/>}
 function CourseWindow({initialPath,source}:{initialPath?:string;source?:'post'}){
+ const large = useLargeText()
  const path=coursesPath(initialPath||'/og-practice')||'/og-practice'
  const scroller=useRef<HTMLElement>(null)
  const parts=path.split('/').filter(Boolean),area=parts[0]
@@ -30,8 +32,8 @@ function CourseWindow({initialPath,source}:{initialPath?:string;source?:'post'})
  useEffect(()=>{scroller.current?.scrollTo({top:0});scroller.current?.focus({preventScroll:true})},[path])
  const title=area==='start'?'Бесплатный старт':'Курсы с практикой'
  // «Моё обучение» в OG одно: практика курсов OG, как в профиле.
- return <section className="og-course-screen absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Курсы OG CRE8R">
-  <header className="flex shrink-0 items-center gap-3 border-b border-line px-5 pb-3" style={{paddingTop:'calc(var(--top) + 12px)'}}><Tap onClick={back} aria-label="Назад" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft size={21}/></Tap><p className="flex-1 font-display text-base font-semibold">{title}</p>{area==='start'&&<Tap onClick={()=>go('/og-practice')} aria-label="Моё обучение" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><BookOpen size={20}/></Tap>}</header>
+ return <section data-large={large} className="og-course-screen absolute inset-0 z-30 flex flex-col bg-bg" aria-label="Курсы OG CRE8R">
+  <header className="flex shrink-0 items-center gap-3 border-b border-line px-5 pb-3" style={{paddingTop:'calc(var(--top) + 12px)'}}><Tap onClick={back} aria-label="Назад" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft size={21}/></Tap><p className="flex-1 font-display text-base font-semibold">{title}</p>{area==='og-practice' && parts[2] && <ReadingSize/>}{area==='start'&&<Tap onClick={()=>go('/og-practice')} aria-label="Моё обучение" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card"><BookOpen size={20}/></Tap>}</header>
   <main ref={scroller} tabIndex={-1} key={path} className="scroll min-h-0 flex-1 px-5 py-5" style={{paddingBottom:'calc(32px + var(--bottom))'}}>
    {area==='start'?<FreeStart path={path} go={go}/>:<OGPractice path={area==='og-practice'?path:'/og-practice'} go={go} source={source}/>}
   </main>

@@ -6,6 +6,7 @@ import { learningNextStep, learningScope, readFreeAttempts, readLastFreeGuide } 
 import { readPracticeProgress, subscribePracticeProgress } from '../../lib/og-practice'
 import { useStore } from '../../store'
 import { Tap } from '../../ui'
+import { Orbit } from './Orbit'
 
 /** One next action; existing screens remain the authority for access and completion. */
 export function LearningNext() {
@@ -26,12 +27,15 @@ function LearningNextSession({user}: {user: number}) {
  }, [scope, user, stack.length])
  const change = (patch: Partial<PathwayChoice>) => {const value = {...choice, ...patch}; setChoice(value); writePathwayChoice(scope, value)}
  const next = learningNextStep({choice, courses, feed, attempts: readFreeAttempts(user, isDemo), lastFree: readLastFreeGuide(user, isDemo), progress: readPracticeProgress({userId: user, mode: isDemo ? 'demo' : 'live'})})
- return <section className="mx-5 mt-5 rounded-2xl border border-violet/20 bg-card p-4" aria-labelledby="learning-next-title" data-learning-next>
-  <p className="text-xs font-semibold text-violet">Следующий учебный шаг</p>
-  <h2 id="learning-next-title" className="mt-2 text-base font-semibold leading-snug">{next.title}</h2>
-  <p className="mt-2 text-xs leading-relaxed text-mute">{next.detail}</p>
-  <Tap className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-violet px-3 py-2 text-left text-sm font-semibold text-on-violet" onClick={() => push({type: 'learning', path: next.path})}>{next.label}<ArrowRight size={18} className="shrink-0" aria-hidden="true"/></Tap>
-  <details className="group mt-1">
+ return <section className="next-feature mx-5" aria-labelledby="learning-next-title" data-learning-next>
+  <div className="next-poster">
+   <Orbit/>
+   <p className="next-kicker">Следующий учебный шаг</p>
+   <h2 id="learning-next-title" className="mt-2 text-base font-semibold leading-snug">{next.title}</h2>
+   <p className="mt-2 text-xs leading-relaxed text-mute">{next.detail}</p>
+   <Tap className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-violet px-3 py-2 text-left text-sm font-semibold text-on-violet" onClick={() => push({type: 'learning', path: next.path})}>{next.label}<ArrowRight size={18} className="shrink-0" aria-hidden="true"/></Tap>
+  </div>
+  <details className="group">
    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs text-mute [&::-webkit-details-marker]:hidden">Почему этот шаг · изменить маршрут<ChevronDown size={15} aria-hidden="true" className="group-open:rotate-180"/></summary>
    <p className="text-xs leading-relaxed text-mute">{next.reason}</p>
    <fieldset className="mt-3"><legend className="text-xs font-semibold">Моя точка старта</legend><div className="mt-2 flex flex-wrap gap-2">{([['beginner', 'Начинаю с нуля'], ['experienced', 'Уже есть опыт']] as const).map(([value,label]) => <Tap key={value} aria-pressed={choice.audience === value} onClick={() => change({audience: value})} className={`min-h-11 rounded-xl border px-3 text-xs ${choice.audience === value ? 'border-violet text-violet' : 'border-line text-mute'}`}>{label}</Tap>)}</div></fieldset>

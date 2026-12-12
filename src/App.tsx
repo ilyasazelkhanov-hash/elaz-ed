@@ -1,3 +1,4 @@
+import './screens/home/studio.css'
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect, useRef, useState, type UIEvent } from 'react'
 import { ScreenBoundary, lazyScreen } from './ScreenBoundary'

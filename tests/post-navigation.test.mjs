@@ -29,6 +29,7 @@ const navUrl = await compile('../src/MainNav.tsx', { './store': storeFacade, './
 const { MainNav } = await import(navUrl)
 const { NavigationFrame } = await import(await compile('../src/NavigationFrame.tsx', { './MainNav': navUrl, './lib/navigation-scroll': new URL('../src/lib/navigation-scroll.ts', import.meta.url).href }))
 const { PostScreen } = await import(await compile('../src/screens/Post.tsx', {
+  './ReadingSize': moduleUrl('export const ReadingSize=()=>null, useLargeText=()=>false'),
   react: moduleUrl('export const useEffect=fn=>globalThis.__postNavigationHarness.effects.push(fn);export const useRef=value=>({current:value});export const useCallback=fn=>fn'),
   '../MainNav': navUrl, '../store': storeFacade, '../ui': ui,
   '../CoverImage': moduleUrl(`import {createElement} from ${JSON.stringify(import.meta.resolve('react'))};export const CoverImage=({caption})=>caption?createElement('figcaption',null,caption):null`),
