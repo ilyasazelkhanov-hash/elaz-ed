@@ -54,6 +54,7 @@ function setup() {
   react, 'react/jsx-runtime': jsxRuntime, '../store': { useStore },
   '../lib/app-navigation': { backWithinApp: fallback => fallback(), entryOverHome },
   '../lib/og-course-access': { practiceKeyForCourse }, '../lib/learning-entry': { coursesPath, coursesUrl },
+  './ReadingSize': { ReadingSize: 'button', useLargeText: () => false },
   '../ui': { Tap: 'button' },
   './home/OGPractice': { OGPractice: 'practice' }, './home/FreeStart': { FreeStart: 'free-start' },
   'lucide-react': { ArrowLeft: 'arrow', BookOpen: 'book' }, './courses/course-window.css': {},

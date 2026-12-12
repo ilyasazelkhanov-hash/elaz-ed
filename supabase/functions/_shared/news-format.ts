@@ -14,7 +14,7 @@ export type NewsCoverKind = typeof NEWS_COVER_KINDS[number]
 
 export const NEWS_FORMAT_LIMITS = {
  brief: { minWords: 60, maxWords: 180, maxHeadings: 2, minImages: 0, maxImages: 1 },
- explainer: { minWords: 250, maxWords: 600, maxHeadings: 4, minImages: 1, maxImages: 3 },
+ explainer: { minWords: 180, maxWords: 600, maxHeadings: 4, minImages: 1, maxImages: 3 },
  // The API keeps 120 characters of a title; the standard asks for a shorter, concrete one.
  title: { min: 40, max: 90 },
  // The API and the editor store at most 200 characters of a subtitle; a longer lead would be cut mid-word on the next save.
@@ -45,7 +45,7 @@ export const NEWS_BANNED_PHRASES = ['Редакционный вывод', 'Эт
 /** Template headings from the old batches. «Зачем тебе» and «Доступ» replace all of them. */
 const TEMPLATE_HEADINGS = ['идея для практики', 'важные границы', 'где попробовать', 'что проверить', 'не путать', 'статус важен', 'редакционный вывод', 'источники', 'первоисточники', 'кому пригодится', 'кому это полезно']
 const BRIEF_HEADINGS = ['что нового', 'доступ']
-const SKELETON_HEADINGS = new Set(['что нового', 'доступ', 'зачем тебе'])
+const SKELETON_HEADINGS = new Set(['что нового', 'доступ', 'зачем тебе', 'кому доступно', 'условия доступа', 'сколько стоит', 'как применить', 'как повторить', 'как использовать'])
 /** Disclaimer markers. Two per text are fine; more means the text is defending itself instead of informing. */
 const HEDGE_MARKERS = [
  /не обеща/g, /не гарантир/g, /не подтвержда/g, /не означает/g, /не доказывает/g, /не измерен/g, /не заменяет/g,
@@ -187,8 +187,8 @@ export function newsFormatIssues(draft: NewsFormatDraft): NewsFormatIssue[] {
   const text = fold(line.replace(/\*\*|__/g, '').replace(/^\s*[-*+]\s+/, '').trim())
   return text.startsWith(`${name}:`) || text.startsWith(`${name}.`)
  })
- if (!hasPart('доступ')) add('format_structure', 'body', 'Нет «Доступ»: одной строки про тарифы, страны и бету. Это единственное место для ограничений.')
- if (!hasPart('зачем тебе')) add('format_structure', 'body', 'Нет строки «Зачем тебе:» с практической пользой в 1-2 предложениях.')
+ if (!hasPart('доступ') && !(format === 'explainer' && ['кому доступно', 'условия доступа', 'сколько стоит'].some(hasPart))) add('format_structure', 'body', 'Нет «Доступ»: одной строки про тарифы, страны и бету. Это единственное место для ограничений.')
+ if (!hasPart('зачем тебе') && !(format === 'explainer' && ['как применить', 'как повторить', 'как использовать'].some(hasPart))) add('format_structure', 'body', 'Нет строки «Зачем тебе:» с практической пользой в 1-2 предложениях.')
 
  const images = newsBodyImages(body)
  if (images.length < limits.minImages || images.length > limits.maxImages) add('format_inline_image', 'body', format === 'explainer' ? `В разборе ${countWord(images.length, ['картинка', 'картинки', 'картинок'])}, нужно ${limits.minImages}-${limits.maxImages}: кадры продукта с подписью «Кадр: Компания».` : `В короткой новости в тексте не больше одной картинки, здесь ${images.length}.`)

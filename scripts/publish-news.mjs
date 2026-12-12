@@ -1,3 +1,4 @@
+import {proseAdvice} from '../supabase/functions/_shared/prose-advice.ts'
 import {readFile,writeFile,mkdir,mkdtemp,rm,stat} from 'node:fs/promises'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -360,6 +361,7 @@ export async function runPublisher({payload,projectRef,query,publish=false,now=n
 export function publishWarnings(articles){
  const warnings=[]
  articles.forEach((article,index)=>{
+  for(const note of proseAdvice(article))warnings.push({index:index+1,...note})
   if(!isSelfHostedNewsMedia(article.cover_url))warnings.push({index:index+1,code:'cover_not_self_hosted',message:'Обложка лежит на чужом CDN. Сохрани кадр у нас (news-media или public/news), а исходный адрес укажи в editorial.cover_source_url.'})
   for(const image of newsBodyImages(article.body))if(!isSelfHostedNewsMedia(image.url))warnings.push({index:index+1,code:'inline_image_not_self_hosted',message:`Картинка «${image.alt.slice(0,40)}» лежит на чужом CDN. Сохрани её у нас.`})
  })

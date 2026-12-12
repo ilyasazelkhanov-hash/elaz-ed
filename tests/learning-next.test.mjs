@@ -42,7 +42,7 @@ test('home next-action UI has one primary CTA, route options remain accessible w
  let code=(await transformWithOxc(await readFile(path,'utf8'),path.pathname,{lang:'tsx',jsx:{runtime:'automatic'}})).code
  code=code.replace(/import \{([^}]+)\} from ["'](\.\.?\/[^"']+)["'];?/g,(_,names)=>`const {${names}}=globalThis.__learningNext;`)
  for(const name of ['react','react/jsx-runtime','lucide-react'])code=code.replaceAll(`from "${name}"`,`from ${JSON.stringify(import.meta.resolve(name))}`)
- globalThis.__learningNext={isDemo:false,learningScope,learningNextStep,readFreeAttempts,readLastFreeGuide,readPracticeProgress:()=>({done:[],lastLesson:null}),readPathwayChoice:()=>initial().choice,writePathwayChoice(){},subscribePracticeProgress:()=>()=>{},practiceGoals:[{id:'coding',label:'Приложение'}],useStore:selector=>selector({me:{id:1},courses:[],feed:[],stack:[],push(){}}),Tap:({children,...props})=>createElement('button',props,children)}
+ globalThis.__learningNext={Orbit:()=>null,isDemo:false,learningScope,learningNextStep,readFreeAttempts,readLastFreeGuide,readPracticeProgress:()=>({done:[],lastLesson:null}),readPathwayChoice:()=>initial().choice,writePathwayChoice(){},subscribePracticeProgress:()=>()=>{},practiceGoals:[{id:'coding',label:'Приложение'}],useStore:selector=>selector({me:{id:1},courses:[],feed:[],stack:[],push(){}}),Tap:({children,...props})=>createElement('button',props,children)}
  try{
   const {LearningNext}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
   const html=renderToStaticMarkup(createElement(LearningNext))

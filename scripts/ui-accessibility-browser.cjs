@@ -18,8 +18,7 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
    try {
     await page.route('**/telegram.org/**', route => route.abort())
     await page.goto(process.env.UI_ORIGIN || 'http://127.0.0.1:5173/?demo', {waitUntil:'domcontentloaded'})
-    await page.waitForLoadState('networkidle')
-    await page.waitForFunction(async()=> (await import('/src/store.ts')).useStore.getState().phase==='ok')
+    await page.locator('[data-learning-next]').waitFor({timeout:45000})
     if(scenario==='focus') {
      let releaseLesson
      const lessonPending = new Promise(resolve => { releaseLesson = resolve })
@@ -27,10 +26,10 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
       await lessonPending
       await route.continue()
      })
-     const homeOpener=page.getByRole('button',{name:/Читать публикацию:/}).first()
+     const homeOpener=page.getByRole('button',{name:/Читать:/}).first()
      await homeOpener.focus();await homeOpener.press('Enter')
      const articleDialog=page.getByRole('dialog',{name:'Публикация',exact:true})
-     const post=page.getByRole('region',{name:'Новость'})
+     const post=page.getByRole('region',{name:'Новость',exact:true})
      try {
       await articleDialog.getByRole('status').filter({hasText:'Загружаем'}).waitFor()
       assert.equal(await articleDialog.evaluate(el=>el===document.activeElement),true,'the dialog owns focus while the lesson chunk loads')
@@ -41,7 +40,7 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
      assert.equal(await homeOpener.evaluate(el=>el===document.activeElement),true,'Back restores the Home card')
      await page.getByRole('navigation',{name:'Основные разделы',exact:true}).getByRole('button',{name:'Новости',exact:true}).click()
      await page.getByRole('heading',{name:'Новости',level:1,exact:true}).waitFor()
-     const opener=page.getByRole('button',{name:/Читать публикацию:/}).first()
+     const opener=page.getByRole('button',{name:/Читать:/}).first()
      await opener.focus();await opener.press('Enter')
      await post.waitFor()
      assert.equal(await post.evaluate(el=>el.contains(document.activeElement)),true,'opening must focus the article')
@@ -70,7 +69,7 @@ const output = path.resolve(process.env.UI_ARTIFACT_DIR || 'test-results/ui-acce
      await page.evaluate(async()=> (await import('/src/store.ts')).useStore.getState().pop())
      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Поделиться публикацией')
      await page.keyboard.press('Escape')
-     await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')?.startsWith('Читать публикацию:'))
+     await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')?.startsWith('Читать:'))
      await page.waitForFunction(()=>document.querySelectorAll('[data-focus-layer]').length===0)
      assert.equal(await opener.evaluate(el=>el===document.activeElement),true,'Back restores the News card')
     } else if(scenario.startsWith('bonus')) {

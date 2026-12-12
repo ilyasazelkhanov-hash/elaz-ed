@@ -1,3 +1,4 @@
+import {withDemoNews} from './mockNews'
 // Демо-режим: тот же интерфейс, что у сервера, но всё живёт в localStorage. К настоящей базе не обращается.
 import seed from './seed.json'
 import {newestPosts} from './discovery'
@@ -126,6 +127,7 @@ function load(): DemoState {
 }
 
 let state = load()
+state.lessons = withDemoNews(state.lessons)
 const save = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(state))

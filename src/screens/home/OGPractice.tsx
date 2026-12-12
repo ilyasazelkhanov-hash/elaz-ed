@@ -79,7 +79,7 @@ export function OGPractice({path, go, source = 'course'}: {path: string; go: Rou
   <div className="mb-4 flex items-start gap-3">
    <div className="min-w-0 flex-1">
     <h1 className="font-display text-[26px] font-semibold leading-tight">Курсы с практикой</h1>
-    <p className="mt-2 text-sm leading-relaxed text-mute">Уроки с заданием на твоей задаче. В конце курса у тебя готовый проект.</p>
+    <p className="mt-2 text-sm leading-relaxed text-mute">Выбери, что хочешь создать. Каждый урок приближает тебя к готовому проекту.</p>
    </div>
    <Tap aria-label="Поиск и темы курсов" aria-expanded={searchOpen} aria-controls="og-course-search" onClick={() => setSearchOpen(value => !value)} className={'relative grid h-11 w-11 shrink-0 place-items-center rounded-full border ' + (searchOpen ? 'border-violet bg-violet text-on-violet' : 'border-line bg-card text-ink')}><Search size={18} aria-hidden="true"/>{filtered && !searchOpen && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-violet" aria-hidden="true"/>}</Tap>
   </div>
@@ -101,7 +101,10 @@ export function OGPractice({path, go, source = 'course'}: {path: string; go: Rou
    const matching = findPracticeMatchingLesson(item, query)
    return <article key={item.key} className="editorial-card overflow-hidden rounded-[22px] border border-line bg-card" data-editorial-card data-og-course={item.key}>
     <Tap onClick={() => go(practicePath(item.key))} className="block w-full text-left">
-     <PracticeArtwork courseKey={item.key} compact size="card"/>
+     <span className="catalog-photo">
+      <PracticeArtwork courseKey={item.key} compact size="card"/>
+      <span className="catalog-arrow" aria-hidden="true"><ArrowRight size={20}/></span>
+     </span>
      <span className="block p-4">
       <b className="block font-display text-[17px] font-semibold leading-snug">{item.title}</b>
       <span className="mt-1.5 block text-sm leading-relaxed text-mute">Результат: {practiceResult(item)}</span>

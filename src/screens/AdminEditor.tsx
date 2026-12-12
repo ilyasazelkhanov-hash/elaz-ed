@@ -1,3 +1,4 @@
+import { WritingDesk } from './WritingDesk'
 import { CoverImage } from '../CoverImage'
 import { Eye, Megaphone, Plus, X } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -236,6 +237,7 @@ export function EditorScreen({ lesson, kind }: { lesson: Lesson | null; kind: Ki
             </>
           )}
 
+          {!story && <WritingDesk genre={!post ? 'lesson' : newsDraft ? d.editorial?.format ?? 'brief' : 'guide'} title={d.title} subtitle={d.subtitle} body={d.body}/>}
           <Label hint={story ? `слайдов: ${slidesOf(d.body).length}` : 'Markdown'}>{story ? 'Слайды' : 'Текст'}</Label>
           <div className="no-bar mb-2 flex gap-1.5 overflow-x-auto">
             {(story ? [{ label: 'Новый слайд', wrap: ['\n\n---\n\n## ', ''] as [string, string] }, TOOLS[0], TOOLS[1]] : TOOLS).map((t) => (
@@ -249,7 +251,7 @@ export function EditorScreen({ lesson, kind }: { lesson: Lesson | null; kind: Ki
             ref={area}
             value={d.body}
             onChange={(e) => set('body', e.target.value)}
-            placeholder={story ? '# Первый слайд\n\nКороткая мысль.\n\n---\n\n## Второй слайд' : newsDraft ? '## Что нового\n\n- Факт с цифрой: лимит, цена, платформа\n\n## Доступ\n\nТарифы, страны, бета.\n\nЗачем тебе: польза в одном-двух предложениях.' : 'Текст материала. Заголовки - через ##, код - в тройных кавычках.'}
+            placeholder={story ? '# Первый слайд\n\nКороткая мысль.\n\n---\n\n## Второй слайд' : newsDraft && d.editorial?.format === 'explainer' ? 'Начни с конкретной ситуации. Покажи, что изменилось, кому доступно и как применить.' : newsDraft ? '## Что нового\n\n- Факт с цифрой: лимит, цена, платформа\n\n## Доступ\n\nТарифы, страны, бета.\n\nЗачем тебе: польза в одном-двух предложениях.' : 'Текст материала. Заголовки - через ##, код - в тройных кавычках.'}
             rows={story ? 8 : 12}
             className={`${field} resize-y font-mono text-[14.5px] leading-relaxed`}
           />
@@ -460,7 +462,7 @@ function EditorialFields({ value, onChange }: { value?: EditorialMetadata | null
       {value.kind === 'update' && <>
         <label className="mt-4 block text-sm font-semibold text-mute">Формат новости
           <select value={value.format ?? 'brief'} onChange={e => update('format', e.target.value as EditorialMetadata['format'])} className={`${field} mt-2`}>
-            <option value="brief">Короткая, 60-180 слов</option><option value="explainer">Разбор с кадрами, 250-600 слов</option>
+            <option value="brief">Короткая, 60-180 слов</option><option value="explainer">Разбор с кадрами, 180-600 слов</option>
           </select>
         </label>
         <label className="mt-4 block text-sm font-semibold text-mute">Чей кадр на обложке<input value={value.cover_credit ?? ''} onChange={e => update('cover_credit', e.target.value)} maxLength={40} placeholder="Например, Google" className={`${field} mt-2`}/></label>
